@@ -30,7 +30,10 @@
 
   #tabs { display: flex; background: #1f1b15; border-top: 1px solid #332c22; position: relative; z-index: 2; }
   #tabs button { flex: 1; background: none; border: none; padding: 8px 0 10px; font-size: 11px; opacity: .55; }
-  #tabs button b { display: block; font-size: 22px; }
+  #tabs button b { display: block; font-size: 22px; height: 26px; }
+  .ic { width: 1.3em; height: 1.3em; vertical-align: -0.3em; display: inline-block; }
+  #tabs .ic { width: 26px; height: 26px; vertical-align: 0; }
+  .ico .ic { width: 34px; height: 34px; }
   #tabs button.on { opacity: 1; color: #ff9a52; }
 
   .card { background: #ffffff0d; border: 1px solid #ffffff17; border-radius: 14px; padding: 10px; margin-bottom: 8px; }
@@ -70,6 +73,8 @@
   #map { position: relative; height: 720px; border-radius: 16px; overflow: hidden; border: 1px solid #3a3024;
     background: radial-gradient(circle at 20% 80%, #3a2a1855 0 18%, transparent 19%), radial-gradient(circle at 75% 35%, #2a332a66 0 14%, transparent 15%),
       repeating-linear-gradient(45deg, #ffffff05 0 2px, transparent 2px 22px), linear-gradient(180deg, #2b241b, #1c1812); }
+  #map.valley { background: radial-gradient(circle at 30% 70%, #5aff5a22 0 20%, transparent 21%), radial-gradient(circle at 70% 30%, #a66bff22 0 16%, transparent 17%),
+      repeating-linear-gradient(-45deg, #ffffff05 0 2px, transparent 2px 22px), linear-gradient(180deg, #1c2418, #14121a); border-color: #2a3a24; }
   #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .node { position: absolute; transform: translate(-50%, -50%); border: none; border-radius: 50%; width: 50px; height: 50px; font-size: 22px;
     display: grid; place-items: center; padding: 0; background: #3a332a; box-shadow: 0 3px 0 #0008; }
@@ -212,9 +217,22 @@ const ART = (() => {
     sniper: { skin: "#c8a080", hair: "#2a2a2a", style: "goggles", top: "#4d5a3a", legs: "#38402c", boots: "#22271b", arm: "#4d5a3a", weapon: "gun", ranged: true, w: 14 },
     boss:   { skin: "#b88a6a", hair: "#111111", style: "oni", mask: "#c0262a", top: "#2b1515", legs: "#1e1010", boots: "#110909", arm: "#b88a6a",
               weapon: "cleaver", w: 22, cape: "#5a1010" },
+    renji:   { skin: "#efc6a3", hair: "#2a3a5a", style: "short", top: "#2a4a6a", trim: "#9adfff", legs: "#1a2a3a", boots: "#10161e", arm: "#2a4a6a",
+               cape: "#3a6a9a", weapon: "katana", w: 15 },
+    yuki:    { skin: "#f6e0d0", hair: "#e8f4ff", style: "long", top: "#cfe6f5", trim: "#5ab8ff", legs: "#2a3a4a", boots: "#1a2430", arm: "#f6e0d0",
+               weapon: "orb", glow: "#9adfff", ranged: true, w: 13 },
+    goro:    { skin: "#c99a78", hair: "#7a3a1a", style: "short", top: "#6a4a2a", legs: "#3a2a1a", boots: "#201810", arm: "#8d99a6",
+               mechArm: true, weapon: "mech", w: 22 },
+    toxic:   { skin: "#8fb07a", hair: "#3a5a2a", style: "mohawk", top: "#4a5a2a", legs: "#2a3320", boots: "#1a2014", arm: "#8fb07a", weapon: "axe", w: 19 },
+    shade:   { skin: "#d8b090", style: "hood", hood: "#2a1840", mask: "#120a1e", top: "#221432", legs: "#160e22", boots: "#0d0814", arm: "#221432",
+               cape: "#2a1840", weapon: "kunai", ranged: true, w: 14 },
+    warlord: { skin: "#9ab08a", hair: "#111111", style: "oni", mask: "#3a8a3a", top: "#1a2a15", legs: "#141e10", boots: "#0a0f08", arm: "#9ab08a",
+               weapon: "cleaver", w: 22, cape: "#1a4a1a" },
+    violet:  { skin: "#e0b896", style: "hood", hood: "#5a2a9a", mask: "#1b1030", top: "#3a1a6a", legs: "#22163a", boots: "#140d22", arm: "#3a1a6a",
+               cape: "#6a2aaa", weapon: "katana", sparks: true, w: 18 },
   };
   PAL.kagari.ranged = true; PAL.hotaru.ranged = true; PAL.shiden.ranged = true;
-  const SCALE = { iwao: 1.2, boss: 1.45, troop: 0.75, troopGun: 0.75, troopShield: 0.8, robot: 1.15 };
+  const SCALE = { colossus: 2.2, goro: 1.2, toxic: 1.15, warlord: 1.45, violet: 1.4, iwao: 1.2, boss: 1.45, troop: 0.75, troopGun: 0.75, troopShield: 0.8, robot: 1.15 };
 
   function weapon(c, P, L, s) {
     const k = P.weapon;
@@ -386,7 +404,7 @@ const ART = (() => {
 
   function unit(c, kind, s) {
     if (kind === "dog") return dog(c, s);
-    if (kind === "robot") return robot(c, s);
+    if (kind === "robot" || kind === "colossus") return robot(c, s);
     humanoid(c, PAL[kind], Object.assign({ id: kind }, s));
   }
 
@@ -399,6 +417,9 @@ const ART = (() => {
     iwao:   { skin: "#d2a07c", hair: "#25272b", dk: "#0e0f11", iris: "#7d93a8", style: "spiky", fem: false, big: true, bg: "#2c363e" },
     hotaru: { skin: "#f7dfca", hair: "#21454b", dk: "#10282c", tip: "#d6ff6a", iris: "#8fe04a", style: "long", fem: true, bg: "#1d3a22" },
     shiden: { skin: "#e8c6a6", hair: "#d4d1e6", dk: "#8d89a8", iris: "#b07aff", style: "hood", fem: false, bg: "#2e1a4a" },
+    renji:  { skin: "#f3d0b0", hair: "#2a3a5a", dk: "#121a2a", iris: "#7fd3ff", style: "spiky", fem: false, bg: "#1a2a3e" },
+    yuki:   { skin: "#fbe6d8", hair: "#eef6ff", dk: "#9ab8d0", iris: "#5ab8ff", style: "long", fem: true, bg: "#1a3348" },
+    goro:   { skin: "#c99a78", hair: "#8a4a1a", dk: "#4a2208", iris: "#ff9a3a", style: "spiky", fem: false, big: true, bg: "#3e2a14" },
     boss:   { skin: "#c09070", hair: "#141010", dk: "#000000", iris: "#ffd23a", style: "oni", fem: false, bg: "#4a0e0e" },
   };
   function path(c, pts, close = true) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); if (close) c.closePath(); }
@@ -712,6 +733,231 @@ const ART = (() => {
 })();
 
 // =====================================================================
+//  SİMGELER — oyundaki bütün simgeler burada kodla çiziliyor (64x64).
+//  Kendi çizimini kullanmak için: dosyayı icons/ klasörüne koy ve
+//  ICON_FILES'a ekle, örn.  scrap: "icons/scrap.png"
+// =====================================================================
+const ICON_FILES = {};
+const ICON = (() => {
+  const TAU = Math.PI * 2, OL = "#1c1416", cache = {}, imgs = {};
+  const P = (c, pts) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); };
+  const out = (c, fill, w = 4) => { c.fillStyle = fill; c.fill(); c.lineWidth = w; c.strokeStyle = OL; c.lineJoin = "round"; c.stroke(); };
+  const circ = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); };
+  const rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+  const line = (c, pts, col, w) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.strokeStyle = col; c.lineWidth = w; c.lineCap = "round"; c.lineJoin = "round"; c.stroke(); };
+  const shine = (c, x, y, w, h) => { c.fillStyle = "#ffffff55"; c.beginPath(); c.ellipse(x, y, w, h, -0.5, 0, TAU); c.fill(); };
+  function star(c, x, y, R, r, n = 5) { const pts = []; for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, d = i % 2 ? r : R; pts.push([x + Math.cos(a) * d, y + Math.sin(a) * d]); } P(c, pts); }
+  function blade(c, rot, col = "#dfe6ee") {
+    c.save(); c.translate(32, 32); c.rotate(rot);
+    P(c, [[-5.5, 8], [5.5, 8], [5.5, -20], [0, -29], [-5.5, -20]]); out(c, col, 3.5);
+    line(c, [[0, 4], [0, -22]], "#9aa8b4", 2);
+    rr(c, -12, 7, 24, 7, 3); out(c, "#c9a24a", 3); rr(c, -4.5, 13, 9, 16, 3); out(c, "#3a2618", 3);
+    c.restore();
+  }
+  function gem(c, col, dk) {
+    P(c, [[32, 6], [54, 26], [32, 58], [10, 26]]); out(c, col);
+    P(c, [[10, 26], [54, 26], [32, 58]]); c.fillStyle = dk; c.fill();
+    line(c, [[10, 26], [54, 26]], OL, 3); line(c, [[22, 26], [32, 6], [42, 26]], "#ffffff88", 2);
+    shine(c, 24, 18, 5, 3);
+  }
+  function medal(c, col, dk) {
+    P(c, [[20, 4], [30, 4], [36, 26], [26, 26]]); out(c, "#c0262a", 3); P(c, [[44, 4], [34, 4], [28, 26], [38, 26]]); out(c, "#2a5aa8", 3);
+    circ(c, 32, 40, 18); out(c, col); circ(c, 32, 40, 11); c.strokeStyle = dk; c.lineWidth = 3; c.stroke(); star(c, 32, 40, 7, 3); c.fillStyle = dk; c.fill();
+  }
+  const D = {
+    scrap(c) { const pts = []; for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + Math.PI / 6; pts.push([32 + Math.cos(a) * 24, 32 + Math.sin(a) * 24]); } P(c, pts); out(c, "#9aa3ab");
+      circ(c, 32, 32, 9); out(c, "#3a3f46", 3); shine(c, 22, 18, 6, 3); },
+    food(c) { rr(c, 14, 12, 36, 42, 6); out(c, "#b8b0a2"); rr(c, 14, 22, 36, 20, 0); out(c, "#d0453a", 3);
+      line(c, [[18, 32], [46, 32]], "#ffd76a", 3); c.beginPath(); c.ellipse(32, 12, 18, 5, 0, 0, TAU); out(c, "#d8d2c6", 3); },
+    crystal(c) { gem(c, "#7ff0e4", "#2fb8aa"); },
+    diamond(c) { gem(c, "#9ad0ff", "#3a7fd0"); },
+    sword(c) { blade(c, Math.PI / 4); },
+    attack(c) { blade(c, Math.PI / 4); blade(c, -Math.PI / 4); },
+    research(c) { P(c, [[25, 6], [39, 6], [39, 24], [54, 52], [50, 58], [14, 58], [10, 52], [25, 24]]); out(c, "#dfe9ef");
+      P(c, [[17, 40], [47, 40], [53, 52], [50, 56], [14, 56], [11, 52]]); c.fillStyle = "#b06bff"; c.fill();
+      circ(c, 26, 48, 3); c.fillStyle = "#e6d0ff"; c.fill(); circ(c, 37, 44, 2); c.fill(); rr(c, 22, 3, 20, 6, 2); out(c, "#8a9096", 3); },
+    power(c) { rr(c, 14, 20, 36, 32, 9); out(c, "#f1c7a5"); for (let i = 0; i < 3; i++) line(c, [[24 + i * 9, 20], [24 + i * 9, 30]], OL, 3);
+      rr(c, 8, 30, 16, 12, 5); out(c, "#f1c7a5", 3); rr(c, 18, 50, 28, 10, 3); out(c, "#c0262a", 3); },
+    shield(c) { P(c, [[32, 4], [54, 12], [52, 34], [32, 60], [12, 34], [10, 12]]); out(c, "#6b7480");
+      P(c, [[32, 10], [47, 16], [46, 33], [32, 52]]); c.fillStyle = "#8d99a6"; c.fill(); line(c, [[32, 10], [32, 52]], "#3fe0d0", 3); },
+    hp(c) { c.beginPath(); c.moveTo(32, 56); c.bezierCurveTo(4, 36, 6, 10, 22, 10); c.bezierCurveTo(28, 10, 32, 16, 32, 20); c.bezierCurveTo(32, 16, 36, 10, 42, 10);
+      c.bezierCurveTo(58, 10, 60, 36, 32, 56); out(c, "#e8483a"); shine(c, 20, 22, 6, 4); },
+    star(c) { star(c, 32, 33, 27, 12); out(c, "#ffd23a"); shine(c, 26, 24, 5, 3); },
+    ki(c) { P(c, [[38, 4], [14, 36], [30, 36], [24, 60], [50, 26], [34, 26]]); out(c, "#5ff5e6"); },
+    gun(c) { circ(c, 32, 32, 24); out(c, "#fff3e6"); circ(c, 32, 32, 16); out(c, "#e8483a", 3); circ(c, 32, 32, 8); out(c, "#fff3e6", 3); circ(c, 32, 32, 3); c.fillStyle = "#e8483a"; c.fill(); },
+    time(c) { rr(c, 14, 4, 36, 7, 3); out(c, "#8a5a32", 3); rr(c, 14, 53, 36, 7, 3); out(c, "#8a5a32", 3);
+      P(c, [[18, 11], [46, 11], [34, 32], [46, 53], [18, 53], [30, 32]]); out(c, "#cfe8f0", 3);
+      P(c, [[22, 50], [42, 50], [32, 40]]); c.fillStyle = "#e0b060"; c.fill(); P(c, [[24, 16], [40, 16], [32, 26]]); c.fill(); },
+    troops(c) { circ(c, 32, 32, 25); out(c, "#26262e"); rr(c, 12, 24, 40, 14, 6); out(c, "#f1c7a5", 3);
+      circ(c, 24, 31, 3.5); c.fillStyle = OL; c.fill(); circ(c, 40, 31, 3.5); c.fill(); rr(c, 8, 16, 48, 7, 3); out(c, "#3a3f55", 3); },
+    camp(c) { P(c, [[32, 8], [58, 54], [6, 54]]); out(c, "#a07040"); P(c, [[32, 26], [42, 54], [22, 54]]); out(c, "#3a2618", 3); line(c, [[32, 8], [32, 2]], OL, 3); },
+    check(c) { circ(c, 32, 32, 25); out(c, "#5fd36e"); line(c, [[19, 33], [28, 42], [46, 22]], "#fff", 7); },
+    lock(c) { c.beginPath(); c.arc(32, 26, 13, Math.PI, 0); c.strokeStyle = OL; c.lineWidth = 10; c.stroke(); c.strokeStyle = "#9aa3ab"; c.lineWidth = 5; c.stroke();
+      rr(c, 12, 26, 40, 30, 6); out(c, "#ffc040"); circ(c, 32, 38, 4); c.fillStyle = OL; c.fill(); c.fillRect(30, 38, 4, 9); },
+    arena(c) { rr(c, 6, 20, 52, 36, 4); out(c, "#c8a070"); for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(15 + i * 11.3, 46, 4.5, Math.PI, 0); c.lineTo(19.5 + i * 11.3, 56); c.lineTo(10.5 + i * 11.3, 56); c.closePath(); c.fillStyle = "#3a2618"; c.fill(); }
+      for (let i = 0; i < 5; i++) c.fillRect(9 + i * 11, 26, 4, 7); line(c, [[32, 20], [32, 6]], OL, 3); P(c, [[32, 6], [46, 10], [32, 14]]); out(c, "#c0262a", 2); },
+    hammer(c) { c.save(); c.translate(32, 32); c.rotate(-0.6); rr(c, -4, -6, 8, 34, 3); out(c, "#8a5a32", 3); rr(c, -16, -22, 32, 16, 4); out(c, "#9aa3ab"); c.restore(); },
+    hq(c) { rr(c, 10, 22, 44, 34, 3); out(c, "#6f6a60"); rr(c, 27, 40, 10, 16, 2); out(c, "#2a2622", 3);
+      for (const x of [15, 41]) { rr(c, x, 28, 8, 7, 1); out(c, "#3fe0d0", 2); } line(c, [[20, 22], [20, 4]], OL, 3); P(c, [[20, 4], [36, 8], [20, 13]]); out(c, "#23232e", 2); },
+    quests(c) { rr(c, 14, 10, 36, 44, 4); out(c, "#f2e6c8"); rr(c, 8, 6, 48, 10, 5); out(c, "#d8c8a0", 3); rr(c, 8, 50, 48, 10, 5); out(c, "#d8c8a0", 3);
+      for (let i = 0; i < 4; i++) line(c, [[20, 23 + i * 7], [i === 3 ? 34 : 44, 23 + i * 7]], "#8a7050", 3); },
+    up(c) { P(c, [[32, 6], [56, 32], [42, 32], [42, 58], [22, 58], [22, 32], [8, 32]]); out(c, "#5fd36e"); },
+    bag(c) { rr(c, 12, 16, 40, 42, 10); out(c, "#8a5a32"); c.beginPath(); c.arc(32, 18, 10, Math.PI, 0); c.strokeStyle = OL; c.lineWidth = 5; c.stroke();
+      rr(c, 18, 32, 28, 16, 4); out(c, "#6b4428", 3); circ(c, 32, 32, 3); c.fillStyle = "#ffd76a"; c.fill(); },
+    story(c) { P(c, [[32, 16], [58, 10], [58, 52], [32, 58]]); out(c, "#f2e6c8"); P(c, [[32, 16], [6, 10], [6, 52], [32, 58]]); out(c, "#e8dcc0");
+      for (let i = 0; i < 3; i++) { line(c, [[12, 22 + i * 9], [27, 25 + i * 9]], "#a08a6a", 2); line(c, [[37, 25 + i * 9], [52, 22 + i * 9]], "#a08a6a", 2); } },
+    chest(c) { rr(c, 8, 28, 48, 28, 4); out(c, "#a0682a"); c.beginPath(); c.moveTo(8, 30); c.quadraticCurveTo(32, 4, 56, 30); c.closePath(); out(c, "#c07a30");
+      rr(c, 26, 26, 12, 12, 2); out(c, "#ffd23a", 3); line(c, [[8, 30], [56, 30]], OL, 3); },
+    trophy(c) { c.beginPath(); c.arc(16, 22, 9, 0, TAU); c.arc(48, 22, 9, 0, TAU); c.strokeStyle = OL; c.lineWidth = 8; c.stroke(); c.strokeStyle = "#ffd23a"; c.lineWidth = 3; c.stroke();
+      c.beginPath(); c.moveTo(14, 8); c.lineTo(50, 8); c.quadraticCurveTo(50, 40, 32, 42); c.quadraticCurveTo(14, 40, 14, 8); out(c, "#ffd23a");
+      rr(c, 28, 40, 8, 10, 1); out(c, "#d8a020", 3); rr(c, 18, 50, 28, 8, 3); out(c, "#8a5a32", 3); shine(c, 24, 18, 4, 6); },
+    skull(c) { circ(c, 32, 28, 22); out(c, "#efe8da"); rr(c, 20, 40, 24, 16, 4); out(c, "#efe8da");
+      circ(c, 24, 28, 6); c.fillStyle = OL; c.fill(); circ(c, 40, 28, 6); c.fill(); P(c, [[32, 34], [28, 41], [36, 41]]); c.fill();
+      for (let i = 0; i < 3; i++) line(c, [[26 + i * 6, 46], [26 + i * 6, 54]], OL, 2); },
+    map(c) { P(c, [[6, 12], [22, 6], [42, 12], [58, 6], [58, 52], [42, 58], [22, 52], [6, 58]]); out(c, "#e8dcb0");
+      line(c, [[22, 6], [22, 52]], "#b0a070", 2); line(c, [[42, 12], [42, 58]], "#b0a070", 2); line(c, [[14, 44], [26, 30], [36, 38], [48, 20]], "#c0262a", 3);
+      line(c, [[44, 16], [52, 24]], "#c0262a", 3); line(c, [[52, 16], [44, 24]], "#c0262a", 3); },
+    armor(c) { P(c, [[20, 6], [26, 12], [38, 12], [44, 6], [58, 14], [52, 30], [48, 28], [48, 58], [16, 58], [16, 28], [12, 30], [6, 14]]); out(c, "#5d6873");
+      line(c, [[32, 14], [32, 56]], OL, 3); line(c, [[18, 38], [46, 38]], "#3fe0d0", 3); },
+    charm(c) { c.beginPath(); c.arc(32, 22, 18, Math.PI * 0.9, Math.PI * 2.1); c.strokeStyle = OL; c.lineWidth = 6; c.stroke(); c.strokeStyle = "#c8a070"; c.lineWidth = 3; c.stroke();
+      for (let i = 0; i < 7; i++) { const a = Math.PI * 0.95 + i * Math.PI * 1.1 / 6; circ(c, 32 + Math.cos(a) * 18, 22 + Math.sin(a) * 18, 3.5); out(c, "#8a5a32", 2); }
+      P(c, [[32, 32], [44, 46], [32, 60], [20, 46]]); out(c, "#b06bff"); shine(c, 28, 42, 3, 2); },
+    workshop(c) { c.save(); c.translate(32, 32); c.rotate(-Math.PI / 4); rr(c, -5, -6, 10, 34, 4); out(c, "#9aa3ab");
+      c.beginPath(); c.arc(0, -14, 13, 0, TAU); out(c, "#9aa3ab"); rr(c, -5, -30, 10, 14, 1); c.fillStyle = "#15130f"; c.fill(); c.restore(); },
+    farm(c) { rr(c, 10, 44, 44, 14, 4); out(c, "#8a5a32"); line(c, [[32, 46], [32, 20]], OL, 6); line(c, [[32, 46], [32, 20]], "#4a9a3a", 3);
+      c.beginPath(); c.ellipse(21, 24, 12, 7, -0.5, 0, TAU); out(c, "#6fd46a", 3); c.beginPath(); c.ellipse(43, 18, 12, 7, 0.5, 0, TAU); out(c, "#6fd46a", 3); },
+    dojo(c) { rr(c, 14, 20, 7, 38, 2); out(c, "#c0262a", 3); rr(c, 43, 20, 7, 38, 2); out(c, "#c0262a", 3);
+      c.beginPath(); c.moveTo(4, 10); c.quadraticCurveTo(32, 16, 60, 10); c.lineTo(58, 18); c.quadraticCurveTo(32, 23, 6, 18); c.closePath(); out(c, "#2a1a14", 3); rr(c, 10, 26, 44, 6, 2); out(c, "#c0262a", 3); },
+    drill(c) { for (const x of [6, 30]) { P(c, [[x, 12], [x + 26, 32], [x, 52]]); out(c, "#ffb53a"); } },
+    bronze(c) { medal(c, "#d08a50", "#8a5028"); }, silver(c) { medal(c, "#d8dde2", "#8a9096"); }, gold(c) { medal(c, "#ffd23a", "#c09018"); },
+    bond(c) { for (const [x, col] of [[23, "#ff9a52"], [41, "#4fa3ff"]]) { circ(c, x, 32, 15); c.strokeStyle = OL; c.lineWidth = 10; c.stroke(); c.strokeStyle = col; c.lineWidth = 5; c.stroke(); } },
+    ticket(c) { c.beginPath(); c.moveTo(6, 16); c.lineTo(58, 16); c.lineTo(58, 26); c.arc(58, 32, 6, -Math.PI / 2, Math.PI / 2, true); c.lineTo(58, 48); c.lineTo(6, 48); c.lineTo(6, 38); c.arc(6, 32, 6, Math.PI / 2, -Math.PI / 2, true); c.closePath(); out(c, "#ffc040");
+      line(c, [[42, 20], [42, 44]], "#8a5a20", 2); star(c, 24, 32, 9, 4); c.fillStyle = "#c0262a"; c.fill(); },
+    refresh(c) { for (const r of [0, Math.PI]) { c.beginPath(); c.arc(32, 32, 19, r + 0.3, r + 2.6); c.strokeStyle = OL; c.lineWidth = 10; c.stroke(); c.strokeStyle = "#3fe0d0"; c.lineWidth = 5; c.stroke();
+      const a = r + 2.6, x = 32 + Math.cos(a) * 19, y = 32 + Math.sin(a) * 19; c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2); P(c, [[-9, -2], [9, -2], [0, 9]]); out(c, "#3fe0d0", 3); c.restore(); } },
+    list(c) { rr(c, 12, 10, 40, 50, 5); out(c, "#a07040"); rr(c, 17, 16, 30, 40, 2); out(c, "#f2e6c8", 3); rr(c, 24, 6, 16, 9, 3); out(c, "#9aa3ab", 3);
+      for (let i = 0; i < 3; i++) line(c, [[22, 26 + i * 9], [42, 26 + i * 9]], "#8a7050", 3); },
+    boss(c) { circ(c, 32, 34, 24); out(c, "#c0262a"); P(c, [[14, 20], [8, 2], [24, 14]]); out(c, "#f2e6c8", 3); P(c, [[50, 20], [56, 2], [40, 14]]); out(c, "#f2e6c8", 3);
+      P(c, [[17, 28], [29, 32], [17, 34]]); c.fillStyle = "#ffd23a"; c.fill(); P(c, [[47, 28], [35, 32], [47, 34]]); c.fill();
+      P(c, [[20, 44], [44, 44], [40, 52], [24, 52]]); out(c, "#2a1010", 3); for (const x of [26, 38]) { P(c, [[x - 3, 44], [x + 3, 44], [x, 50]]); c.fillStyle = "#fff"; c.fill(); } },
+    fire(c) { c.beginPath(); c.moveTo(32, 4); c.quadraticCurveTo(54, 26, 50, 42); c.quadraticCurveTo(46, 60, 32, 60); c.quadraticCurveTo(14, 60, 14, 42); c.quadraticCurveTo(14, 30, 24, 20); c.quadraticCurveTo(26, 30, 30, 30); c.quadraticCurveTo(26, 16, 32, 4); out(c, "#ff7a2a");
+      c.beginPath(); c.moveTo(32, 30); c.quadraticCurveTo(44, 42, 40, 50); c.quadraticCurveTo(36, 58, 32, 58); c.quadraticCurveTo(24, 58, 24, 48); c.quadraticCurveTo(26, 38, 32, 30); c.fillStyle = "#ffe07a"; c.fill(); },
+    stun(c) { c.beginPath(); for (let i = 0; i < 60; i++) { const a = i * 0.25, r = 2 + i * 0.38; c.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r * 0.6); } c.strokeStyle = OL; c.lineWidth = 7; c.stroke(); c.strokeStyle = "#ffd23a"; c.lineWidth = 3; c.stroke();
+      star(c, 50, 14, 9, 4); out(c, "#ffd23a", 2); star(c, 12, 48, 7, 3); out(c, "#ffd23a", 2); },
+    reactor(c) { rr(c, 18, 10, 28, 46, 6); out(c, "#4c5560"); circ(c, 32, 33, 10); out(c, "#3fe0d0", 3); shine(c, 29, 30, 3, 2); rr(c, 14, 50, 36, 8, 3); out(c, "#3a3f46", 3); },
+    lab(c) { D.research(c); },
+    summon(c) { const g = c.createRadialGradient(32, 32, 2, 32, 32, 26); g.addColorStop(0, "#ffffff"); g.addColorStop(0.4, "#d6b3ff"); g.addColorStop(1, "#6a2aaa");
+      circ(c, 32, 32, 22); out(c, g); star(c, 50, 12, 9, 3.5); out(c, "#ffd23a", 2); star(c, 12, 50, 7, 3); out(c, "#ffd23a", 2); star(c, 32, 32, 9, 4); c.fillStyle = "#fff"; c.fill(); },
+    settings(c) { for (let i = 0; i < 8; i++) { c.save(); c.translate(32, 32); c.rotate(i * TAU / 8); rr(c, -6, -28, 12, 14, 3); out(c, "#9aa3ab", 3); c.restore(); }
+      circ(c, 32, 32, 18); out(c, "#9aa3ab"); circ(c, 32, 32, 7); out(c, "#3a3f46", 3); },
+    sound(c) { P(c, [[8, 24], [20, 24], [34, 10], [34, 54], [20, 40], [8, 40]]); out(c, "#9aa3ab");
+      for (const r of [10, 18]) { c.beginPath(); c.arc(36, 32, r, -0.9, 0.9); c.strokeStyle = OL; c.lineWidth = 7; c.stroke(); c.strokeStyle = "#3fe0d0"; c.lineWidth = 3; c.stroke(); } },
+    music(c) { line(c, [[24, 46], [24, 12], [50, 6], [50, 40]], OL, 8); line(c, [[24, 46], [24, 12], [50, 6], [50, 40]], "#ffd76a", 3);
+      c.beginPath(); c.ellipse(18, 46, 9, 7, -0.4, 0, TAU); out(c, "#ffd76a", 3); c.beginPath(); c.ellipse(44, 40, 9, 7, -0.4, 0, TAU); out(c, "#ffd76a", 3); },
+  };
+  // emoji → simge adı (metinlerdeki emojiler otomatik değiştirilir)
+  const MAP = { "🔩": "scrap", "🥫": "food", "💠": "crystal", "🗡": "sword", "⚔": "attack", "🔬": "research", "💪": "power", "🛡": "shield", "❤": "hp", "⭐": "star",
+    "⚡": "ki", "🎯": "gun", "⏱": "time", "🥷": "troops", "⛺": "camp", "✅": "check", "✔": "check", "🔒": "lock", "🏟": "arena", "🔨": "hammer", "🏚": "hq", "📜": "quests",
+    "⬆": "up", "🎒": "bag", "📖": "story", "🎁": "chest", "🏆": "trophy", "☠": "skull", "🗺": "map", "🦺": "armor", "📿": "charm", "🔧": "workshop", "🌱": "farm",
+    "⛩": "dojo", "⏩": "drill", "🥉": "bronze", "🥈": "silver", "🥇": "gold", "💎": "diamond", "🤝": "bond", "🎫": "ticket", "🔄": "refresh", "📋": "list", "👺": "boss",
+    "🔥": "fire", "💫": "stun", "⚙": "settings", "✨": "summon", "🔊": "sound", "🎵": "music" };
+  const RE = new RegExp("(" + Object.keys(MAP).join("|") + ")\\uFE0F?", "gu");
+  function url(name) {
+    if (ICON_FILES[name]) return ICON_FILES[name];
+    if (cache[name]) return cache[name];
+    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const c = cv.getContext("2d");
+    (D[name] || D.star)(c); return cache[name] = cv.toDataURL();
+  }
+  function img(name) { if (!imgs[name]) { imgs[name] = new Image(); imgs[name].src = url(name); } return imgs[name]; }
+  const nameOf = e => MAP[e.replace(/️/g, "")];
+  const html = s => String(s).replace(RE, (m, e) => `<img class="ic" src="${url(MAP[e])}" alt="">`);
+  // canvas'a simge çiz (x,y = merkez)
+  function draw(c, nameOrEmoji, x, y, size) { const n = D[nameOrEmoji] ? nameOrEmoji : nameOf(nameOrEmoji); if (!n) return; const im = img(n); if (im.complete) c.drawImage(im, x - size / 2, y - size / 2, size, size); }
+  return { url, img, html, draw, nameOf, names: Object.keys(D) };
+})();
+const setHTML = (el, h) => { el.innerHTML = ICON.html(h); };
+
+// =====================================================================
+//  SES — efektler ve müzik kodla üretiliyor (Web Audio, dosya yok).
+// =====================================================================
+const SND = (() => {
+  let ac = null, master, sfxBus, musBus, noiseBuf, track = null, step = 0, timer = null, nextT = 0;
+  const last = {};
+  const opts = () => (typeof S !== "undefined" && S.opts) || { sfx: true, music: true };
+  function init() {
+    if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    ac = new AC(); master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
+    sfxBus = ac.createGain(); sfxBus.connect(master); musBus = ac.createGain(); musBus.gain.value = 0.32; musBus.connect(master);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    applyOpts(); if (track) startLoop();
+  }
+  ["pointerdown", "touchstart", "keydown"].forEach(e => addEventListener(e, init, { passive: true }));
+  function applyOpts() { if (!ac) return; sfxBus.gain.value = opts().sfx ? 1 : 0; musBus.gain.value = opts().music ? 0.32 : 0; }
+
+  function tone(f, dur, { type = "sine", vol = 0.3, slide = 0, t = 0, bus = sfxBus, attack = 0.005 } = {}) {
+    const t0 = ac.currentTime + t, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + attack); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function noise(dur, { vol = 0.3, freq = 1200, q = 1, type = "bandpass", t = 0, bus = sfxBus, sweep = 0 } = {}) {
+    const t0 = ac.currentTime + t, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf; f.type = type; f.frequency.setValueAtTime(freq, t0); f.Q.value = q; if (sweep) f.frequency.exponentialRampToValueAtTime(freq * sweep, t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(f); f.connect(g); g.connect(bus); s.start(t0); s.stop(t0 + dur + 0.05);
+  }
+  const FX = {
+    click: () => tone(660, 0.06, { type: "triangle", vol: 0.15 }),
+    coin: () => { tone(988, 0.08, { type: "square", vol: 0.08 }); tone(1319, 0.18, { type: "square", vol: 0.08, t: 0.07 }); },
+    build: () => { for (let i = 0; i < 3; i++) { noise(0.05, { vol: 0.35, freq: 900, q: 3, t: i * 0.12 }); tone(180, 0.06, { type: "square", vol: 0.1, t: i * 0.12 }); } },
+    slash: () => noise(0.12, { vol: 0.25, freq: 3000, q: 0.8, sweep: 0.3 }),
+    hit: () => { tone(140, 0.1, { type: "square", vol: 0.12, slide: 0.5 }); noise(0.06, { vol: 0.2, freq: 600 }); },
+    shoot: () => { tone(900, 0.08, { type: "sawtooth", vol: 0.06, slide: 0.3 }); noise(0.05, { vol: 0.15, freq: 2500 }); },
+    fire: () => noise(0.35, { vol: 0.25, freq: 500, q: 0.6, sweep: 3 }),
+    heal: () => [784, 988, 1175].forEach((f, i) => tone(f, 0.25, { vol: 0.07, t: i * 0.06 })),
+    bolt: () => { noise(0.25, { vol: 0.35, freq: 4000, q: 0.5, sweep: 0.2 }); tone(80, 0.3, { type: "sawtooth", vol: 0.12, slide: 0.5 }); },
+    skill: () => { tone(440, 0.15, { type: "triangle", vol: 0.12, slide: 2 }); },
+    ult: () => { tone(110, 0.9, { type: "sawtooth", vol: 0.12, slide: 4, attack: 0.05 }); noise(0.9, { vol: 0.2, freq: 300, sweep: 8 }); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4, { type: "triangle", vol: 0.1, t: 0.3 + i * 0.07 })); },
+    taiko: () => { tone(90, 0.35, { vol: 0.5, slide: 0.5 }); noise(0.08, { vol: 0.2, freq: 200 }); },
+    win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.7 : 0.18, { type: "square", vol: 0.07, t: i * 0.13 })),
+    lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.4, { type: "triangle", vol: 0.12, t: i * 0.22 })),
+    star: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.3, { type: "triangle", vol: 0.1, t: i * 0.08 })),
+    summon: () => { noise(1.2, { vol: 0.25, freq: 200, sweep: 20 }); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.5, { type: "triangle", vol: 0.08, t: 0.6 + i * 0.09 })); },
+  };
+  function play(name) {
+    if (!ac || !opts().sfx || ac.state !== "running") return;
+    const now = performance.now(); if (now - (last[name] || 0) < 45) return; last[name] = now;
+    try { FX[name] && FX[name](); } catch {}
+  }
+
+  // ---- müzik: Japon "In" gamı (D Eb G A Bb) ----
+  const IN = [146.8, 155.6, 196, 220, 233.1];
+  const note = i => IN[((i % 5) + 5) % 5] * Math.pow(2, Math.floor(i / 5));
+  const SONGS = {
+    base: { bpm: 84, len: 32, mel: [5, null, 7, 8, 7, null, 5, null, 4, null, 2, null, 4, 5, null, null, 5, null, 7, 9, 10, null, 9, 7, 8, null, 7, 5, 4, null, null, null],
+            bass: [0, null, null, null, null, null, null, null, 2, null, null, null, null, null, null, null, 0, null, null, null, null, null, null, null, -1, null, null, null, 0, null, null, null] },
+    battle: { bpm: 132, len: 32, mel: [10, null, 9, 10, 12, null, 10, 9, 8, null, 7, null, 8, 9, 10, null, 10, null, 12, 13, 12, null, 10, 9, 8, 7, 8, 9, 10, null, null, null],
+              bass: [0, null, 0, 2, 0, null, 0, 2, 3, null, 3, 2, 0, null, -1, null, 0, null, 0, 2, 0, null, 0, 2, 3, null, 4, 3, 2, null, 0, null],
+              drum: [1, 0, 0, 1, 2, 0, 1, 0, 1, 0, 0, 1, 2, 0, 1, 1] },
+  };
+  function schedule() {
+    if (!ac || !track) return;
+    const song = SONGS[track], sp = 60 / song.bpm / 2;
+    while (nextT < ac.currentTime + 0.25) {
+      const i = step % song.len, t = Math.max(0, nextT - ac.currentTime);
+      const m = song.mel[i]; if (m !== null) { tone(note(m), sp * 3, { type: "triangle", vol: 0.16, t, bus: musBus, attack: 0.003 }); tone(note(m) * 2, sp * 1.2, { type: "sine", vol: 0.04, t, bus: musBus }); }
+      const b = song.bass[i]; if (b !== null) tone(note(b) / 2, sp * (track === "base" ? 7 : 1.8), { type: track === "base" ? "sine" : "square", vol: track === "base" ? 0.2 : 0.07, t, bus: musBus, attack: 0.02 });
+      if (song.drum) { const d = song.drum[i % 16]; if (d === 1) { tone(70, 0.25, { vol: 0.45, slide: 0.5, t, bus: musBus }); } else if (d === 2) noise(0.08, { vol: 0.25, freq: 1800, t, bus: musBus }); }
+      nextT += sp; step++;
+    }
+  }
+  function startLoop() { clearInterval(timer); if (!ac) return; nextT = ac.currentTime + 0.1; step = 0; timer = setInterval(schedule, 60); }
+  function music(name) { if (track === name) return; track = name; startLoop(); }
+  return { play, music, applyOpts, init };
+})();
+
+// =====================================================================
 //  OYUN VERİLERİ
 // =====================================================================
 const RES = { scrap: { icon: "🔩", name: "Scrap" }, food: { icon: "🥫", name: "Food" }, crystal: { icon: "💠", name: "Ki Crystal" } };
@@ -727,7 +973,14 @@ const HEROES = {
     skills: [["Swarm of Light", "Active · 30 Ki", "Heals the most wounded ally"], ["Light of Hope", "Passive", "While alive, the team gains Ki faster"], ["Thousand Fireflies", "Ult · 100 Ki", "Heals the whole team (troops included)"]] },
   shiden: { name: "Shiden", role: "Control · Scout", hp: 110, atk: 21, unlock: 6, bio: "Raised by the enemy, then switched sides. Miku doesn't trust him.",
     skills: [["Violet Lightning", "Active · 30 Ki", "Strikes the strongest enemy: damage + 2s stun"], ["Infiltration", "Passive", "Gathers 40% faster on the map, +50% resources"], ["Storm Web", "Ult · 100 Ki", "Lightning hits all enemies, 60% chance to stun"]] },
+  renji: { name: "Renji", role: "Assassin · Wind", hp: 105, atk: 30, unlock: -1, bio: "A wandering swordsman who rides the wind. Laughs too much, misses nothing.",
+    skills: [["Gale Cut", "Active · 30 Ki", "Slashes the two closest enemies for 1.6x damage each"], ["Tailwind", "Passive", "Moves and attacks faster than anyone"], ["Tempest Dance", "Ult · 100 Ki", "Strikes every enemy three times"]] },
+  yuki: { name: "Yuki", role: "Ranged · Ice", hp: 95, atk: 24, unlock: -1, bio: "The silent ice ninja of a frozen northern clan. Cold to strangers, fiercely loyal to friends.",
+    skills: [["Frost Needle", "Active · 30 Ki", "Pierces the toughest enemy for 2.2x damage and freezes it"], ["Winter Heart", "Passive", "Frozen enemies take her hits without fighting back"], ["Blizzard", "Ult · 100 Ki", "Ice storm damages all enemies, 70% chance to freeze"]] },
+  goro: { name: "Goro", role: "Bruiser · Mech", hp: 200, atk: 20, unlock: -1, bio: "A scrapyard brawler with a home-made rocket arm. Loud, stubborn and impossible to knock down.",
+    skills: [["Rocket Punch", "Active · 30 Ki", "2.4x damage and knocks the enemy back"], ["Scrap Plating", "Passive", "Built tough: high HP"], ["Overdrive", "Ult · 100 Ki", "Heals 35% HP and gets +50% attack for the rest of the battle"]] },
 };
+const SUMMON_HEROES = ["renji", "yuki", "goro"];
 // ---- Ekipman ----
 const RARITY = [
   { name: "Common",  color: "#b8b2a8", mul: 1 },
@@ -752,7 +1005,7 @@ const QUESTS = [
 ];
 
 // ---- Hikâye ---- (konuşan: kahraman adı, "boss" ya da null = anlatıcı)
-const SPEAKERS = { boss: "Crimson Mask" };
+const SPEAKERS = { boss: "Crimson Mask", violet: "Violet Shadow" };
 const STORY = {
   intro: { title: "Ash and Pride", lines: [
     [null, "Ten years after the Great Collapse. The cities are ash, the sky the color of rust."],
@@ -813,11 +1066,37 @@ const STORY = {
     [null, "The last camp of the Wastelands has fallen."],
     ["shiden", "The Violet Shadow's fortress lies north, beyond the Poison Valley."],
     ["miku", "Then we go north. My clan's story will either end there or begin again."],
+    [null, "The road north begins in the Poison Valley... (Map → The Poison Valley)"],
+  ] },
+  valley13: { title: "The Poison Valley", lines: [
+    [null, "Green mist crawls between dead trees. Somewhere in it, something growls."],
+    ["shiden", "Breathe through your masks. This mist eats lungs."],
+    ["hotaru", "My drones can filter it around us. For a while, anyway."],
+    ["miku", "Then we move fast. The Violet Shadow is waiting at the end of this valley."],
+  ] },
+  boss20: { title: "The Venom Warlord", lines: [
+    ["shiden", "The Venom Warlord guards the only bridge to the fortress."],
+    ["iwao", "Then the bridge is ours."],
+    ["kagari", "Poison burns too. Let's light the way open."],
+  ] },
+  boss24: { title: "The Violet Shadow", lines: [
+    [null, "At the top of the black fortress, a figure in violet waits, lightning crawling over his blade."],
+    ["violet", "So the last Kurogane finally comes home... to die where her clan did."],
+    ["miku", "You burned my clan. Tonight I return the favor."],
+    ["violet", "Shiden. Traitor. I will deal with you after her."],
+    ["shiden", "Not this time. I finally chose the right side."],
+    ["kagari", "Together, Miku. Like we swore."],
+  ] },
+  end24: { title: "Dawn", lines: [
+    [null, "The Violet Shadow falls. For the first time in ten years, the mist begins to thin."],
+    ["miku", "Kurogane... it's done. But I'm not the last anymore, am I?"],
+    ["kagari", "You never were. You have us."],
+    ["hotaru", "And a whole shelter waiting for us to come home."],
     [null, "To be continued..."],
   ] },
 };
-const STORY_PRE = { 5: "boss5", 10: "boss10" };                                        // savaştan önce
-const STORY_POST = { 2: "iwao", 4: "hotaru", 5: "boss5_after", 6: "shiden", 12: "end12" }; // ilk zaferden sonra
+const STORY_PRE = { 5: "boss5", 10: "boss10", 13: "valley13", 20: "boss20", 24: "boss24" };                                        // savaştan önce
+const STORY_POST = { 2: "iwao", 4: "hotaru", 5: "boss5_after", 6: "shiden", 12: "end12", 24: "end24" }; // ilk zaferden sonra
 
 const BONDS = [{ a: "miku", b: "kagari", text: "Oath Bond: both get +10% attack" }, { a: "miku", b: "hotaru", text: "Hotaru's healing +15%" }];
 
@@ -877,20 +1156,86 @@ const RIVAL_CLANS = ["Black Fox Clan", "Rust Gears", "Night Ravens", "Ash Knight
 const league = r => r < 1100 ? ["Bronze", "🥉"] : r < 1300 ? ["Silver", "🥈"] : r < 1600 ? ["Gold", "🥇"] : ["Diamond", "💎"];
 const ARENA_UNLOCK = 3;
 
+// ---- Etkinlikler: giriş ödülü, başarımlar, haftalık boss ----
+const LOGIN = [{ crystal: 30 }, { scrap: 500 }, { shards: 5 }, { food: 500 }, { crystal: 60 }, { item: 1 }, { crystal: 150 }];
+const loginTxt = r => r.shards ? `⭐ ${r.shards} hero shards` : r.item ? "🎁 Rare+ gear" : costTxt(r);
+const loginReady = () => S.login.last !== new Date().toDateString();
+const ACH = [
+  { k: "camp5",  text: "Clear Camp 5",            v: () => S.stage - 1, n: 5,  rw: 50 },
+  { k: "camp12", text: "Clear the Wastelands",    v: () => S.stage - 1, n: 12, rw: 150 },
+  { k: "camp24", text: "Defeat the Violet Shadow", v: () => S.stage - 1, n: 24, rw: 500 },
+  { k: "win50",  text: "Win 50 battles",          v: () => S.stats.wins, n: 50, rw: 100 },
+  { k: "ult100", text: "Use 100 ults",            v: () => S.stats.ults, n: 100, rw: 100 },
+  { k: "arena10", text: "Win 10 arena battles",   v: () => S.arena.wins, n: 10, rw: 100 },
+  { k: "hero5",  text: "Gather 5 heroes",         v: () => Object.keys(S.heroes).length, n: 5, rw: 80 },
+  { k: "hero8",  text: "Gather all 8 heroes",     v: () => Object.keys(S.heroes).length, n: 8, rw: 300 },
+  { k: "hq8",    text: "Command Center level 8",  v: () => S.b.hq, n: 8, rw: 120 },
+  { k: "sum30",  text: "Summon 30 times",         v: () => S.summon.total, n: 30, rw: 100 },
+  { k: "star3",  text: "Raise a hero to ★3",      v: () => Math.max(...Object.values(S.heroes).map(h => h.stars || 1)), n: 3, rw: 80 },
+];
+const achReady = () => ACH.filter(a => !S.ach[a.k] && a.v() >= a.n).length;
+const weekKey = () => { const d = new Date(), j = new Date(d.getFullYear(), 0, 1); return d.getFullYear() + "-" + Math.ceil(((d - j) / 864e5 + j.getDay() + 1) / 7); };
+function wbossCheck() {
+  const w = S.wboss, wk = weekKey(), today = new Date().toDateString();
+  if (w.week !== wk) Object.assign(w, { week: wk, dmg: 0, best: 0, claimed: {} });
+  if (w.date !== today) { w.date = today; w.tries = 2; }
+}
+const WB_TIERS = [{ dmg: 5000, rw: { crystal: 40 } }, { dmg: 25000, rw: { crystal: 80 }, shards: 5 }, { dmg: 100000, rw: { crystal: 150 }, shards: 10 }, { dmg: 400000, rw: { crystal: 300 }, shards: 20 }];
+const colossusStats = () => ({ hp: Math.round(30000 * (1 + 0.35 * (S.stage - 1))), atk: Math.round(14 * Math.pow(1.12, S.stage - 1)) });
+
+// Ki Tapınağı (çağırma)
+const SUMMON_COST = 60, SUMMON10_COST = 540, PITY = 30;
+const freeSummon = () => S.summon.free !== new Date().toDateString();
+function summonOnce() {
+  S.summon.pity++; S.summon.total++;
+  const r = Math.random();
+  if (r < 0.04 || S.summon.pity >= PITY) {
+    S.summon.pity = 0;
+    const id = rnd(SUMMON_HEROES);
+    if (!S.heroes[id]) { S.heroes[id] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < 3) S.team.push(id); return { hero: id, isNew: true, text: `${HEROES[id].name} joined your clan!` }; }
+    S.heroes[id].shards += 25; return { hero: id, text: `${HEROES[id].name} ⭐ shard x25` };
+  }
+  if (r < 0.30) { const id = rnd(Object.keys(S.heroes)); S.heroes[id].shards += 3; return { hero: id, text: `⭐ ${HEROES[id].name} shard x3` }; }
+  if (r < 0.60) { const it = dropItem(Math.max(1, S.stage - 1), 0.15); return { item: it }; }
+  const k = rnd(["scrap", "food", "crystal"]), amt = Math.round((k === "crystal" ? 15 : 250) * (1 + 0.2 * (S.stage - 1)));
+  S.res[k] += amt; return { text: `${RES[k].icon} +${fmt(amt)} ${RES[k].name}` };
+}
+function summonHtml(results) {
+  const owned = SUMMON_HEROES.filter(id => S.heroes[id]).length;
+  let h = `<div class="name" style="font-size:18px">✨ Ki Shrine</div>
+    <p class="note" style="margin-top:6px">Call on wandering ninjas with Ki crystals. 4% chance for a hero (${owned}/${SUMMON_HEROES.length} found) — guaranteed every ${PITY} summons.</p>
+    <div class="row" style="justify-content:center;gap:8px;margin:8px 0">${SUMMON_HEROES.map(id => `<div style="text-align:center;opacity:${S.heroes[id] ? 1 : .55}">${avatar(id, 52)}<div class="desc">${S.heroes[id] ? HEROES[id].name : "???"}</div></div>`).join("")}</div>
+    <div class="bar"><div class="fill" style="width:${S.summon.pity / PITY * 100}%;background:#b06bff"></div></div><div class="ptxt">Guarantee: ${S.summon.pity}/${PITY}</div>
+    <div class="btns">${freeSummon() ? `<button class="b teal" data-act="summon" data-arg="free">Free daily summon</button>` : ""}
+      <button class="b" data-act="summon" data-arg="1" ${needAttr({ crystal: SUMMON_COST })}>x1 · 💠${SUMMON_COST}</button>
+      <button class="b" data-act="summon" data-arg="10" ${needAttr({ crystal: SUMMON10_COST })}>x10 · 💠${SUMMON10_COST}</button></div>`;
+  if (results) h += `<h2 style="margin-top:12px">Results</h2>` + results.map(x => x.item ? itemRow(x.item) :
+    `<div class="item" style="--rc:${x.isNew ? "#ffb53a" : "#b06bff"}">${x.hero ? avatar(x.hero, 36) : ""}<div class="grow nm">${x.isNew ? "🎉 NEW HERO! " : ""}${x.text}</div></div>`).join("");
+  return h;
+}
+
 const ENEMIES = {
   raider: { name: "Raider", hp: 80, atk: 10 }, dog: { name: "Mutant Hound", hp: 60, atk: 14 }, robot: { name: "Rusted Robot", hp: 130, atk: 9 },
   sniper: { name: "Sniper", hp: 55, atk: 18 }, boss: { name: "Crimson Mask", hp: 320, atk: 20 },
+  toxic: { name: "Toxic Mutant", hp: 150, atk: 14 }, shade: { name: "Shadow Ninja", hp: 70, atk: 20 }, warlord: { name: "Venom Warlord", hp: 360, atk: 24 },
+  violet: { name: "Violet Shadow", hp: 600, atk: 30 },
 };
 // Savaş hareket ayarları: menzil (px), hız (px/sn), saldırı aralığı (sn)
 const COMBAT = {
   miku: { range: 42, speed: 85, int: 0.9 }, kagari: { range: 140, speed: 70, int: 1.1, proj: "fire" }, iwao: { range: 44, speed: 60, int: 1.3 },
+  renji: { range: 42, speed: 100, int: 0.75 }, yuki: { range: 160, speed: 70, int: 1.2, proj: "ice" }, goro: { range: 44, speed: 65, int: 1.1 },
   hotaru: { range: 150, speed: 70, int: 1.2, proj: "light" }, shiden: { range: 120, speed: 85, int: 0.9, proj: "kunai" }, troop: { range: 36, speed: 80, int: 1.0 },
   troopGun: { range: 150, speed: 70, int: 1.2, proj: "bullet" }, troopShield: { range: 34, speed: 58, int: 1.3 },
   raider: { range: 40, speed: 70, int: 1.2 }, dog: { range: 38, speed: 100, int: 0.9 }, robot: { range: 46, speed: 45, int: 1.5 },
   sniper: { range: 190, speed: 55, int: 1.6, proj: "bullet" }, boss: { range: 60, speed: 55, int: 1.4 },
+  toxic: { range: 44, speed: 55, int: 1.4 }, shade: { range: 140, speed: 85, int: 1.0, proj: "kunai" }, warlord: { range: 60, speed: 55, int: 1.3 },
+  violet: { range: 50, speed: 80, int: 0.9 }, colossus: { range: 80, speed: 28, int: 1.5 },
 };
-const STAGE_COUNT = 12;
+const STAGE_COUNT = 24;
 const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,34],[58,27],[26,22],[42,12],[74,7]];
+const STAGE_POS2 = [[78,92],[45,87],[18,77],[40,68],[76,62],[62,50],[28,47],[14,35],[42,29],[74,24],[56,13],[26,7]];
+const REGIONS = [{ name: "The Wastelands", from: 1, pos: STAGE_POS, note: "Attack the red camps, send heroes to gather from the green spots." },
+                 { name: "The Poison Valley", from: 13, pos: STAGE_POS2, note: "Toxic mist, mutants and the Violet Shadow's ninjas. His fortress waits at the end." }];
 const GATHER_TIME = 45, MAX_OFFLINE = 8 * 3600, SAVE_KEY = "sonKlan.v1";
 
 // =====================================================================
@@ -901,7 +1246,8 @@ function newState() {
     troops: { sword: 10, gun: 0, shield: 0 }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
     heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
     inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4 }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20 }], itemSeq: 2,
-    story: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
+    summon: { pity: 0, free: "", total: 0 }, stats: { wins: 0, ults: 0 }, ach: {},
+    login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true }, story: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
 }
 let S = newState();
 
@@ -944,7 +1290,7 @@ function rollRarity(stage, bonus = 0) {
   return r < 0.02 + b * 0.3 ? 3 : r < 0.10 + b * 0.6 ? 2 : r < 0.35 + b ? 1 : 0;
 }
 const dropItem = (lvl, bonus, minR = 0) => { const it = makeItem(rnd(Object.keys(SLOTS)), Math.max(minR, rollRarity(lvl, bonus)), lvl); S.inv.push(it); return it; };
-const itemStats = it => [it.atk ? `⚔️+${it.atk}` : "", it.hp ? `❤️+${it.hp}` : "", it.ki ? `⚡+%${it.ki} Ki` : ""].filter(Boolean).join(" ");
+const itemStats = it => [it.atk ? `⚔️+${it.atk}` : "", it.hp ? `❤️+${it.hp}` : "", it.ki ? `⚡+${it.ki}% Ki` : ""].filter(Boolean).join(" ");
 function itemRow(it, buttons = "") {
   const o = ownerOf(it.id);
   return `<div class="item" style="--rc:${RARITY[it.rarity].color}"><div style="font-size:22px">${SLOTS[it.slot].icon}</div><div class="grow">
@@ -958,6 +1304,7 @@ function dailyCheck() {
   if (S.daily.date !== today) S.daily = { date: today, prog: {}, claimed: {}, chest: false };
 }
 function qAdd(k, n = 1) {
+  if (k === "win") S.stats.wins += n; if (k === "ult") S.stats.ults += n;
   dailyCheck();
   const q = QUESTS.find(x => x.k === k); if (!q) return;
   const before = S.daily.prog[k] || 0; S.daily.prog[k] = before + n;
@@ -1018,10 +1365,11 @@ function genRivals() {
 
 function stageEnemies(n) {
   const r = mulberry(n * 977);
-  const pool = n < 3 ? ["raider", "dog"] : n < 6 ? ["raider", "dog", "robot"] : ["raider", "dog", "robot", "sniper"];
-  const list = n % 5 === 0 ? ["boss", pool[Math.floor(r() * pool.length)], pool[Math.floor(r() * pool.length)]]
-                           : Array.from({ length: n === 1 ? 2 : n >= 8 ? 4 : 3 }, () => pool[Math.floor(r() * pool.length)]);
-  const hs = Math.pow(1.3, n - 1), as = Math.pow(1.2, n - 1);
+  const pool = n < 3 ? ["raider", "dog"] : n < 6 ? ["raider", "dog", "robot"] : n <= 12 ? ["raider", "dog", "robot", "sniper"] : ["toxic", "shade", "dog", "sniper", "toxic", "shade"];
+  const pick = () => pool[Math.floor(r() * pool.length)];
+  const list = n === 24 ? ["violet", "shade", "shade", "toxic"] : n % 5 === 0 ? [n > 12 ? "warlord" : "boss", pick(), pick()]
+                           : Array.from({ length: n === 1 ? 2 : n >= 20 ? 5 : n >= 8 ? 4 : 3 }, pick);
+  const hs = Math.pow(1.3, Math.min(n, 12) - 1) * Math.pow(1.09, Math.max(0, n - 12)), as = Math.pow(1.2, Math.min(n, 12) - 1) * Math.pow(1.06, Math.max(0, n - 12));
   return list.map(k => ({ kind: k, name: ENEMIES[k].name, hp: Math.round(ENEMIES[k].hp * hs), atk: Math.round(ENEMIES[k].atk * as) }));
 }
 const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
@@ -1047,7 +1395,8 @@ function load() {
   for (const it of S.inv) it.name = SLOTS[it.slot].names[it.rarity];
   if (typeof S.troops === "number") S.troops = { sword: S.troops };
   S.troops = Object.assign({ sword: 0, gun: 0, shield: 0 }, S.troops);
-  S.b.lab = S.b.lab || 1; S.research = S.research || {};
+  S.summon = Object.assign({ pity: 0, free: "", total: 0 }, S.summon); const ns = newState();
+  for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {};
   S.arena = Object.assign(newState().arena, S.arena);
   dailyCheck();
   fillNodes();
@@ -1080,8 +1429,8 @@ function progress(key) {
 function live() {
   const chips = [...Object.keys(RES).map(r => `${RES[r].icon} ${fmt(S.res[r])}<small>+${prodRate[r]().toFixed(r === "crystal" ? 2 : 1)}/s</small>`),
     `🥷 ${troopTotal()}<small>troops</small>`, `💪 ${teamPower()}<small>power</small>`];
-  $("top").innerHTML = chips.map(c => `<div class="chip">${c}</div>`).join("");
-  const qr = questReady(); $("qbadge").textContent = qr ? qr : "";
+  setHTML($("top"), chips.map(c => `<div class="chip">${c}</div>`).join(""));
+  const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
   document.querySelectorAll("[data-need]").forEach(b => { b.disabled = b.dataset.block === "1" || !canPay(JSON.parse(b.dataset.need)); });
   document.querySelectorAll("[data-prog]").forEach(el => {
     const p = progress(el.dataset.prog); if (!p) return;
@@ -1101,7 +1450,7 @@ function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.arg === S.tab));
   const v = $("view");
   v.classList.toggle("full", S.tab === "base");
-  v.innerHTML = VIEWS[S.tab]();
+  setHTML(v, VIEWS[S.tab]());
   if (S.tab === "base") villageInit();
   live();
 }
@@ -1121,12 +1470,12 @@ function buildingCard(k) {
 function heroCard(id) {
   const d = HEROES[id], own = S.heroes[id];
   if (!own) return `<div class="card locked"><div class="row">${avatar(id)}<div class="grow"><div class="name">${d.name}</div><div class="desc">${d.role}</div>
-    <div class="desc">🔒 Joins after you clear Camp ${d.unlock} on the Map</div></div></div></div>`;
+    <div class="desc">${d.unlock > 0 ? `🔒 Joins after you clear Camp ${d.unlock} on the Map` : "🔒 Summon at the ✨ Ki Shrine"}</div></div></div></div>`;
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), gathering = S.gathers[id];
   const bonds = BONDS.filter(b => b.a === id || b.b === id).map(b => `<div>🤝 <b>${HEROES[b.a === id ? b.b : b.a].name}</b>: ${b.text}</div>`).join("");
   return `<div class="card"><div class="row">${avatar(id)}<div class="grow">
     <div class="name">${d.name} <span class="lv">Lv ${own.lv}</span> <span class="stars">${starTxt(own.stars)}</span>${inTeam ? `<span class="tag team">In team</span>` : ""}${gathering ? `<span class="tag">Gathering</span>` : ""}</div>
-    <div class="desc">${d.role}</div><div class="desc">❤️ ${st.hp} · ⚔️ ${st.atk}${st.ki ? ` · ⚡+%${st.ki} Ki` : ""}</div></div></div>
+    <div class="desc">${d.role}</div><div class="desc">❤️ ${st.hp} · ⚔️ ${st.atk}${st.ki ? ` · ⚡+${st.ki}% Ki` : ""}</div></div></div>
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
       return `<button class="slot" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}</div>
     <div class="desc" style="margin-top:6px">${d.bio}</div>
@@ -1177,12 +1526,12 @@ function arenaHtml() {
 const VIEWS = {
   base() {
     return `<div id="villageWrap"><canvas id="vc"></canvas>
-      <div class="vhud"><div style="display:flex;gap:6px;flex-direction:column;align-items:flex-start"><button class="b alt" data-act="blist">📋 Buildings</button><button class="b alt" data-act="lab">🔬 Research</button></div>
+      <div class="vhud"><div style="display:flex;gap:6px;flex-direction:column;align-items:flex-start"><button class="b alt" data-act="blist">📋 Buildings</button><button class="b alt" data-act="lab">🔬 Research</button><button class="b alt" data-act="settings">⚙️</button></div>
       <div style="display:flex;gap:6px;flex-direction:column;align-items:flex-end">${S.build ? `<div class="chip" style="flex:none;padding:6px 10px">🔨 ${BUILDINGS[S.build.key].name}</div>` : ""}${S.rq ? `<div class="chip" style="flex:none;padding:6px 10px">🔬 ${TECH[S.rq.key].name}</div>` : ""}</div></div>
       <div class="vhint">Tap a building or hero · drag to pan · pinch to zoom</div></div>`;
   },
   heroes() {
-    return `<div class="btns" style="margin:0 0 8px"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="storylist">📖 Story</button></div>
+    return `<div class="btns" style="margin:0 0 8px"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " (free!)" : ""}</button></div>
       <h2>Heroes</h2><p class="note">Up to 3 heroes per team. Hero level is capped by the Dojo (now ${heroCap()}). Tap a slot to equip gear.</p>` + Object.keys(HEROES).map(heroCard).join("");
   },
   army() {
@@ -1209,7 +1558,22 @@ const VIEWS = {
   quests() {
     dailyCheck();
     const mid = new Date(); mid.setHours(24, 0, 0, 0);
-    let h = `<h2>Daily Quests</h2><p class="note">Resets in ${dur((mid - Date.now()) / 1000)}.</p>`;
+    wbossCheck();
+    const ld = S.login.day % 7, ready = loginReady(), W = S.wboss, cs = colossusStats();
+    let h = `<h2>Daily Login</h2><div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${LOGIN.map((r, i) => {
+        const got = i < ld || (i === ld && !ready && S.login.day > 0 && false), cur = i === ld && ready;
+        return `<div style="padding:6px 2px;border-radius:8px;background:${cur ? "#ff9a5233" : "#0004"};border:1px solid ${cur ? "#ff9a52" : "#ffffff14"};opacity:${i < ld ? .45 : 1}">
+          <div class="desc">Day ${i + 1}</div><div style="font-size:11px;font-weight:700">${r.shards ? "⭐" + r.shards : r.item ? "🎁" : costTxt(r)}</div>${i < ld ? "✅" : ""}</div>`; }).join("")}</div>
+      <button class="b full" style="margin-top:8px" data-act="login" ${ready ? "" : "disabled"}>${ready ? `Claim day ${ld + 1}: ${loginTxt(LOGIN[ld])}` : "Come back tomorrow"}</button></div>
+      <h2>Weekly Boss · Iron Colossus</h2><div class="card"><div class="row"><div class="ico">⚙️</div><div class="grow"><div class="name">Iron Colossus <span class="lv">❤️ ${fmt(cs.hp)} · ⚔️ ${cs.atk}</span></div>
+        <div class="desc">Deal as much damage as you can in 90s. No troops are lost. ${W.tries}/2 tries today.</div><div class="desc">This week: <b>${fmt(W.dmg)}</b> damage · best hit ${fmt(W.best)}</div></div></div>
+        ${WB_TIERS.map((t, i) => { const ok = W.dmg >= t.dmg, got = W.claimed[i];
+          return `<div class="row" style="margin-top:6px"><div class="grow desc">${fmt(t.dmg)} dmg → ${costTxt(t.rw)}${t.shards ? ` + ⭐${t.shards}` : ""}</div>${got ? "✅" : `<button class="b ${ok ? "" : "alt"}" data-act="wbclaim" data-arg="${i}" ${ok ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}
+        <button class="b full" style="margin-top:8px" data-act="wboss" ${W.tries > 0 && battleTeam().length ? "" : "disabled"}>⚔️ Fight the Colossus</button></div>
+      <h2>Achievements</h2><div class="card">${ACH.map(a => { const v = Math.min(a.n, a.v()), done = v >= a.n, got = S.ach[a.k];
+        return `<div class="row" style="margin:6px 0"><div class="grow"><div class="name" style="font-size:13px">${got ? "✅ " : ""}${a.text} <span class="lv">${v}/${a.n}</span></div><div class="desc">Reward: 💠${a.rw}</div></div>
+          ${got ? "" : `<button class="b ${done ? "" : "alt"}" data-act="achclaim" data-arg="${a.k}" ${done ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}</div>
+      <h2>Daily Quests</h2><p class="note">Resets in ${dur((mid - Date.now()) / 1000)}.</p>`;
     for (const q of QUESTS) {
       const p = Math.min(q.n, S.daily.prog[q.k] || 0), done = p >= q.n, got = S.daily.claimed[q.k];
       h += `<div class="card"><div class="row"><div class="grow"><div class="name">${got ? "✅ " : ""}${q.text}</div><div class="desc">Reward: ${costTxt(q.rw)}</div>
@@ -1225,13 +1589,16 @@ const VIEWS = {
   map() {
     const open = S.stage > ARENA_UNLOCK, lg = league(S.arena.rating);
     let h = `<button class="b ${open ? "" : "alt"} full" style="margin-bottom:10px" data-act="arena">🏟️ Arena ${open ? `· ${lg[1]} ${S.arena.rating}` : `🔒 (clear Camp ${ARENA_UNLOCK})`}</button>
-      <h2>The Wastelands</h2><p class="note">Attack the red camps, send heroes to gather from the green spots.</p><div id="map">`;
-    h += `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${STAGE_POS.map(p => p.join(",")).join(" ")}" fill="none" stroke="#ffffff22" stroke-width=".8" stroke-dasharray="2 2"/></svg>`;
-    STAGE_POS.forEach(([x, y], i) => {
-      const n = i + 1, cls = n < S.stage ? "done" : n === S.stage ? "cur" : "lock";
-      h += `<button class="node ${cls}" style="left:${x}%;top:${y}%" data-act="stage" data-arg="${n}">${n < S.stage ? "✔️" : n % 5 === 0 ? "👺" : "⛺"}<span class="n">Camp ${n}</span></button>`;
+      <div class="btns" style="margin:0 0 8px">${REGIONS.map((g, i) => { const lockd = S.stage < g.from;
+        return `<button class="b ${S.region === i ? "" : "alt"}" style="flex:1" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""}>${lockd ? "🔒 " : ""}${g.name}</button>`; }).join("")}</div>`;
+    const G = REGIONS[S.region] || REGIONS[0];
+    h += `<p class="note">${G.note}</p><div id="map" class="${S.region ? "valley" : ""}">`;
+    h += `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${G.pos.map(p => p.join(",")).join(" ")}" fill="none" stroke="#ffffff22" stroke-width=".8" stroke-dasharray="2 2"/></svg>`;
+    G.pos.forEach(([x, y], i) => {
+      const n = G.from + i, cls = n < S.stage ? "done" : n === S.stage ? "cur" : "lock";
+      h += `<button class="node ${cls}" style="left:${x}%;top:${y}%" data-act="stage" data-arg="${n}">${n < S.stage ? "✔️" : n % 5 === 0 || n === 24 ? "👺" : "⛺"}<span class="n">Camp ${n}</span></button>`;
     });
-    for (const nd of S.nodes) {
+    if (!S.region) for (const nd of S.nodes) {
       const who = Object.keys(S.gathers).find(id => S.gathers[id].nodeId === nd.id);
       h += `<button class="node res ${who ? "busy" : ""}" style="left:${nd.x}%;top:${nd.y}%" data-act="node" data-arg="${nd.id}">${who ? `<img src="${ART.portrait(who)}">` : NODE_TYPES[nd.type].icon}</button>`;
     }
@@ -1241,8 +1608,8 @@ const VIEWS = {
 
 // ---- alt sayfa ----
 let sheetFn = null;
-function openSheet(fn) { sheetFn = fn; $("sheetBox").innerHTML = `<button class="x" data-act="close">✕</button>` + fn(); $("sheet").hidden = false; live(); }
-function refreshSheet() { if (sheetFn && !$("sheet").hidden) { $("sheetBox").innerHTML = `<button class="x" data-act="close">✕</button>` + sheetFn(); live(); } }
+function openSheet(fn) { sheetFn = fn; setHTML($("sheetBox"), `<button class="x" data-act="close">✕</button>` + fn()); $("sheet").hidden = false; live(); }
+function refreshSheet() { if (sheetFn && !$("sheet").hidden) { setHTML($("sheetBox"), `<button class="x" data-act="close">✕</button>` + sheetFn()); live(); } }
 function closeSheet() { $("sheet").hidden = true; sheetFn = null; }
 $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
 
@@ -1280,7 +1647,7 @@ const ACT = {
   up(k) {
     const lv = S.b[k], cost = costAt(BUILDINGS[k].cost, lv);
     if (S.build || !canPay(cost) || (k !== "hq" && lv >= S.b.hq)) return;
-    qAdd("build"); pay(cost); S.build = { key: k, start: Date.now(), end: Date.now() + BUILDINGS[k].time * Math.pow(TIME_GROWTH, lv - 1) * 1000 };
+    SND.play("build"); qAdd("build"); pay(cost); S.build = { key: k, start: Date.now(), end: Date.now() + BUILDINGS[k].time * Math.pow(TIME_GROWTH, lv - 1) * 1000 };
     toast(`🔨 ${BUILDINGS[k].name} upgrade started`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
   blist() { openSheet(() => `<h2>Buildings</h2><p class="note">One upgrade at a time. Buildings can't exceed the Command Center's level.</p>${Object.keys(BUILDINGS).map(buildingCard).join("")}
@@ -1297,7 +1664,7 @@ const ACT = {
     const o = S.heroes[id]; if (o.stars >= 5) return;
     const need = STAR_SHARDS[o.stars - 1], c = starCost(o.stars);
     if (o.shards < need || !canPay(c)) return;
-    pay(c); o.shards -= need; o.stars++; toast(`⭐ ${HEROES[id].name} reached ${o.stars} stars!`); refreshSheet(); if (S.tab !== "base") render(); save();
+    SND.play("star"); pay(c); o.shards -= need; o.stars++; toast(`⭐ ${HEROES[id].name} reached ${o.stars} stars!`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
   arena() { if (S.stage <= ARENA_UNLOCK) return toast(`Arena unlocks after Camp ${ARENA_UNLOCK}`); openSheet(arenaHtml); },
   arenaFight(i) { closeSheet(); startArena(+i); },
@@ -1319,6 +1686,7 @@ const ACT = {
     refreshSheet(); if (S.tab !== "base") render(); save();
   },
   stage(n) { stageSheet(+n); },
+  region(i) { S.region = +i; render(); },
   node(id) { nodeSheet(id); },
   close() { closeSheet(); },
   gather(arg) {
@@ -1368,7 +1736,7 @@ const ACT = {
   claim(k) {
     const q = QUESTS.find(x => x.k === k); dailyCheck();
     if (!q || S.daily.claimed[k] || (S.daily.prog[k] || 0) < q.n) return;
-    S.daily.claimed[k] = true; for (const r in q.rw) S.res[r] += q.rw[r]; toast(`Reward claimed: ${costTxt(q.rw)}`); render(); save();
+    SND.play("coin"); S.daily.claimed[k] = true; for (const r in q.rw) S.res[r] += q.rw[r]; toast(`Reward claimed: ${costTxt(q.rw)}`); render(); save();
   },
   chest() {
     dailyCheck(); if (S.daily.chest || !QUESTS.every(q => S.daily.claimed[q.k])) return;
@@ -1382,10 +1750,44 @@ const ACT = {
       Object.keys(STORY).filter(k => S.story[k]).map(k => `<button class="b alt full" style="margin:4px 0;text-align:left" data-act="replay" data-arg="${k}">▶ ${STORY[k].title}</button>`).join(""));
   },
   replay(k) { closeSheet(); playStory(k); },
+  login() {
+    if (!loginReady()) return; const r = LOGIN[S.login.day % 7];
+    S.login.last = new Date().toDateString(); S.login.day++; SND.play("coin");
+    if (r.shards) toast(giveShards(r.shards)); else if (r.item) { const it = dropItem(Math.max(1, S.stage - 1), 0.1, 1); toast(`🎁 ${it.name}`); }
+    else { for (const k in r) S.res[k] += r[k]; toast(`Login reward: ${costTxt(r)}`); }
+    render(); save();
+  },
+  wboss() { startWorldBoss(); },
+  wbclaim(i) {
+    const t = WB_TIERS[+i]; if (!t || S.wboss.claimed[i] || S.wboss.dmg < t.dmg) return;
+    S.wboss.claimed[i] = true; for (const k in t.rw) S.res[k] += t.rw[k]; SND.play("coin");
+    toast(`Reward: ${costTxt(t.rw)}${t.shards ? " · " + giveShards(t.shards) : ""}`); render(); save();
+  },
+  achclaim(k) {
+    const a = ACH.find(x => x.k === k); if (!a || S.ach[k] || a.v() < a.n) return;
+    S.ach[k] = true; S.res.crystal += a.rw; SND.play("coin"); toast(`🏆 ${a.text}: 💠${a.rw}`); render(); save();
+  },
+  shrine() { openSheet(() => summonHtml()); },
+  summon(arg) {
+    const n = arg === "10" ? 10 : 1, cost = arg === "free" ? 0 : n === 10 ? SUMMON10_COST : SUMMON_COST;
+    if (arg === "free") { if (!freeSummon()) return; S.summon.free = new Date().toDateString(); }
+    else if (S.res.crystal < cost) return;
+    S.res.crystal -= cost; SND.play("summon");
+    const res = Array.from({ length: n }, summonOnce);
+    if (res.some(x => x.isNew)) toast("🎉 A new hero joined your clan!");
+    openSheet(() => summonHtml(res)); if (S.tab === "heroes") render(); save();
+  },
+  settings() {
+    openSheet(() => `<div class="name" style="font-size:18px">⚙️ Settings</div>
+      ${[["sfx", "🔊 Sound effects"], ["music", "🎵 Music"]].map(([k, t]) => `<div class="card" style="margin-top:10px"><div class="row"><div class="grow name">${t}</div>
+        <button class="b ${S.opts[k] ? "teal" : "alt"}" data-act="opt" data-arg="${k}">${S.opts[k] ? "On" : "Off"}</button></div></div>`).join("")}
+      <button class="b alt" data-act="reset" style="margin:14px auto;display:block;opacity:.5">Reset progress</button>`);
+  },
+  opt(k) { S.opts[k] = !S.opts[k]; SND.init(); SND.applyOpts(); refreshSheet(); save(); },
   reset() { if (confirm("Delete all progress?")) { if (store) store.removeItem(SAVE_KEY); S = newState(); fillNodes(); closeSheet(); render(); intro(); } },
-  bdone() { const post = B && B.post, arena = B && B.mode === "arena"; $("battle").hidden = true; B = null; render(); if (post) playStory(post); else if (arena) ACT.arena(); },
+  bdone() { SND.music("base"); const post = B && B.post, arena = B && B.mode === "arena"; $("battle").hidden = true; B = null; render(); if (post) playStory(post); else if (arena) ACT.arena(); },
 };
-document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled) return; ACT[b.dataset.act](b.dataset.arg); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled) return; SND.play("click"); ACT[b.dataset.act](b.dataset.arg); });
 
 // =====================================================================
 //  KÖY — izometrik sığınak, binalar ve dolaşan kahramanlar
@@ -1471,19 +1873,18 @@ function drawVillage(now) {
   c.font = "bold 11px -apple-system, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
   for (const k in BUILDINGS) {
     const [gx, gy, s] = BUILDINGS[k].pos, m = ART.iso(gx + s / 2, gy + s / 2), y = m[1] - BUILDINGS[k].h + 6;
-    const txt = `${BUILDINGS[k].icon} ${S.b[k]}`;
-    c.fillStyle = "#000a"; ART.rr(c, m[0] - 22, y - 9, 44, 18, 9); c.fill(); c.fillStyle = "#fff"; c.fillText(txt, m[0], y);
+    c.fillStyle = "#000a"; ART.rr(c, m[0] - 22, y - 9, 44, 18, 9); c.fill(); ICON.draw(c, BUILDINGS[k].icon, m[0] - 9, y, 15); c.fillStyle = "#fff"; c.fillText(S.b[k], m[0] + 8, y);
     if (S.build && S.build.key === k) {
       const p = progress("build");
       c.fillStyle = "#000c"; ART.rr(c, m[0] - 30, y + 12, 60, 8, 4); c.fill();
       c.fillStyle = "#ff9a52"; ART.rr(c, m[0] - 29, y + 13, 58 * (p ? p.frac : 0), 6, 3); c.fill();
-      c.fillText("🔨", m[0] + 38 + Math.sin(t * 10) * 2, y + 16);
+      ICON.draw(c, "hammer", m[0] + 38 + Math.sin(t * 10) * 2, y + 16, 16);
     }
   }
   for (const p of V.pops) {
     const k = p.k, [gx, gy, s] = BUILDINGS[k].pos, m = ART.iso(gx + s / 2, gy + s / 2);
     c.globalAlpha = 1 - p.t / 1.6; c.font = "bold 14px -apple-system, sans-serif"; c.fillStyle = "#fff";
-    c.fillText("+" + p.icon, m[0] + 20, m[1] - BUILDINGS[k].h - 6 - p.t * 22); c.globalAlpha = 1;
+    const py = m[1] - BUILDINGS[k].h - 6 - p.t * 22; c.fillText("+", m[0] + 12, py); ICON.draw(c, p.icon, m[0] + 26, py, 18); c.globalAlpha = 1;
   }
   for (const w of V.walkers) {
     const [px, py] = ART.iso(w.x, w.y); c.font = "bold 9px -apple-system, sans-serif"; c.fillStyle = "#fff"; c.globalAlpha = .8;
@@ -1507,7 +1908,8 @@ function sizeBattle() {
 addEventListener("resize", () => { sizeBattle(); if (S.tab === "base" && $("villageWrap")) villageInit(); });
 
 // Asker sınıfları: Kılıççı > Nişancı > Muhafız > Kılıççı (karşı sınıfa +%50 hasar)
-const CLASS = { troop: "sword", troopGun: "gun", troopShield: "shield", raider: "sword", dog: "sword", boss: "sword", robot: "shield", sniper: "gun" };
+const CLASS = { troop: "sword", troopGun: "gun", troopShield: "shield", raider: "sword", dog: "sword", boss: "sword", robot: "shield", sniper: "gun",
+  toxic: "shield", shade: "gun", warlord: "sword", violet: "sword", colossus: "shield" };
 const BEATS = { sword: "gun", gun: "shield", shield: "sword" };
 const isTroop = u => u.kind.startsWith("troop");
 
@@ -1565,7 +1967,7 @@ function openBattleUI() {
   $("bspeed").textContent = "Speed x1"; $("bauto").classList.remove("on");
   $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}"><div class="nm">${HEROES[u.kind].name}</div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
-  $("bresult").hidden = true; $("battle").hidden = false;
+  $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA!" : "FIGHT!", "#ffd76a", 22);
 }
 
@@ -1591,12 +1993,22 @@ function startArena(idx) {
   addArmy("e", rv.troops);
   openBattleUI();
 }
+function startWorldBoss() {
+  wbossCheck(); if (S.wboss.tries <= 0) return toast("No tries left today");
+  const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
+  if (!initBattle("⚙️ Iron Colossus", "boss")) return;
+  S.wboss.tries--;
+  addHeroes("p", team, heroStats); addArmy("p", S.troops);
+  const st = colossusStats(); B.units.push(makeUnit("colossus", "e", st.hp, st.atk, B.W - 90, (B.gTop + B.gBot) / 2, { name: "Iron Colossus" }));
+  B.bossMax = st.hp; openBattleUI();
+}
 $("bheroes").addEventListener("click", e => { const b = e.target.closest("[data-ult]"); if (b && B) { const u = findHero(b.dataset.ult, "p"); if (u) castUlt(u, true); } });
 $("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `Speed x${B.speed}`; };
 $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; $("bauto").classList.toggle("on", B.auto); };
 
 function floatText(x, y, text, color, size = 14) { B.texts.push({ x, y, text, color, size, t: 0 }); }
-function addFx(o) { B.fx.push(Object.assign({ t: 0 }, o)); }
+const FX_SND = { wave: "fire", phoenix: "fire", bolt: "bolt", slam: "taiko", after: "slash" };
+function addFx(o) { if (FX_SND[o.k]) SND.play(FX_SND[o.k]); B.fx.push(Object.assign({ t: 0 }, o)); }
 function burst(x, y, color, n = 10, sp = 80) { for (let i = 0; i < n; i++) { const a = Math.random() * ART.TAU, v = sp * (0.4 + Math.random()); B.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.6 + Math.random() * 0.4, t: 0, color, r: 1.5 + Math.random() * 2 }); } }
 const after = (s, fn) => B.timers.push({ t: s, fn });
 
@@ -1622,12 +2034,12 @@ function dmg(src, t, amount, color) {
 function heal(t, v) {
   if (!t || t.hp <= 0) return;
   const h = Math.round(Math.min(v, t.maxHp - t.hp)); if (h <= 0) return;
-  t.hp += h; floatText(t.x, t.y - 72 * usc(t), "+" + h, "#7dff8c", 15);
+  t.hp += h; SND.play("heal"); floatText(t.x, t.y - 72 * usc(t), "+" + h, "#7dff8c", 15);
 }
 const burnOn = (t, dps, s) => { if (t.hp > 0) { t.burn = Math.max(t.burn, s); t.burnDps = Math.max(t.burnDps, dps); } };
 const lowestRatio = list => list.reduce((a, b) => (a.hp / a.maxHp <= b.hp / b.maxHp ? a : b), list[0]);
 
-function castLabel(u, text) { floatText(u.x, u.y - 92 * usc(u), text, "#ffd76a", 13); }
+function castLabel(u, text) { SND.play("skill"); floatText(u.x, u.y - 92 * usc(u), text, "#ffd76a", 13); }
 const KIT = {
   miku: {
     skill(u) {
@@ -1670,13 +2082,34 @@ const KIT = {
     },
     ult(u) { foes(u).forEach((e, i) => after(i * 0.12, () => { addFx({ k: "bolt", x: e.x, y: e.y, dur: 0.35 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); if (Math.random() < 0.6) e.stun = Math.max(e.stun, 2.5); })); B.shake = 0.35; },
   },
+  renji: {
+    skill(u) {
+      const fs = foes(u).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, 2); if (!fs.length) return;
+      castLabel(u, "Gale Cut"); fs.forEach((t, i) => after(i * 0.15, () => { addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.25, col: "#9adfff" }); dmg(u, t, u.atk * 1.6); }));
+    },
+    ult(u) { for (let k = 0; k < 3; k++) foes(u).forEach((e, i) => after(k * 0.35 + i * 0.05, () => { addFx({ k: "slash", x: e.x, y: e.y - 30, dir: k % 2 ? 1 : -1, dur: 0.25, col: "#9adfff" }); dmg(u, e, u.atk * 0.9); })); B.shake = 0.3; },
+  },
+  yuki: {
+    skill(u) {
+      const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b);
+      castLabel(u, "Frost Needle"); B.projs.push({ kind: "ice", x: u.x + u.facing * 14, y: u.y - 40, tg: t, speed: 700, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); t.stun = Math.max(t.stun, 1.5); burst(t.x, t.y - 30, "#cfefff", 10, 70); } });
+    },
+    ult(u) { foes(u).forEach((e, i) => after(i * 0.08, () => { burst(e.x, e.y - 40, "#e8f8ff", 14, 90); dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) e.stun = Math.max(e.stun, 2); })); B.shake = 0.3; },
+  },
+  goro: {
+    skill(u) {
+      const t = u.target && u.target.hp > 0 ? u.target : pickTarget(u); if (!t) return;
+      castLabel(u, "Rocket Punch"); addFx({ k: "slam", x: t.x, y: t.y, dur: 0.4 }); dmg(u, t, u.atk * 2.4); t.x += Math.sign(t.x - u.x || 1) * 60; t.stun = Math.max(t.stun, 0.6);
+    },
+    ult(u) { heal(u, u.maxHp * 0.35); if (!u.overdrive) { u.overdrive = true; u.atk *= 1.5; } addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff9a3a", r: 60 }); B.shake = 0.25; },
+  },
 };
-const ULT_NAMES = { miku: "Seal Awakening", kagari: "Phoenix Awakening", iwao: "Like a Mountain", hotaru: "Thousand Fireflies", shiden: "Storm Web" };
+const ULT_NAMES = { renji: "Tempest Dance", yuki: "Blizzard", goro: "Overdrive", miku: "Seal Awakening", kagari: "Phoenix Awakening", iwao: "Like a Mountain", hotaru: "Thousand Fireflies", shiden: "Storm Web" };
 function castUlt(u) {
   if (!B || B.over || u.hp <= 0 || u.energy < 100 || u.stun > 0) return;
-  u.energy = 0; KIT[u.kind].ult(u);
+  u.energy = 0; SND.play("ult"); KIT[u.kind].ult(u);
   if (u.side === "p") qAdd("ult");
-  const bn = $("banner"); bn.innerHTML = `<img src="${ART.portrait(u.kind)}"><div>${ULT_NAMES[u.kind]}<small>${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}</small></div>`;
+  const bn = $("banner"); setHTML(bn, `<img src="${ART.portrait(u.kind)}"><div>${ULT_NAMES[u.kind]}<small>${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}</small></div>`);
   bn.classList.add("show"); clearTimeout(bn._t); bn._t = setTimeout(() => bn.classList.remove("show"), 1100);
 }
 
@@ -1692,6 +2125,7 @@ function pickTarget(u) {
 function strike(u) {
   const t = u.strikeT; if (!t || t.hp <= 0) return;
   if (u.isHero) u.energy = Math.min(100, u.energy + 12 * u.kiMul);
+  SND.play(u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
   if (u.proj) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 38 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : 400, src: u, amt: u.atk });
   else { dmg(u, t, u.atk); if (!isTroop(u)) addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.2, col: u.side === "p" ? "#ffffff" : "#ff8a8a" }); }
 }
@@ -1745,7 +2179,7 @@ function updateBattle(dt) {
   B.texts = B.texts.filter(x => (x.t += dt) < 1);
   if (!B.over) {
     const win = !eSide().length, lose = !pSide().length || B.time > 90;
-    if (win || lose) { B.over = true; B.win = win; B.endT = 0; floatText(B.W / 2, B.H * 0.32, win ? "VICTORY!" : (B.time > 90 ? "TIME UP" : "DEFEAT"), win ? "#ffd76a" : "#ff6b5b", 28); }
+    if (win || lose) { B.over = true; B.win = win; B.endT = 0; SND.play(win ? "win" : "lose"); floatText(B.W / 2, B.H * 0.32, win ? "VICTORY!" : (B.time > 90 ? "TIME UP" : "DEFEAT"), win ? "#ffd76a" : "#ff6b5b", 28); }
   } else if ((B.endT += dt / B.speed) > 1.4 && $("bresult").hidden) endBattle(B.win);
   for (const el of document.querySelectorAll("#bheroes .hb")) {
     const u = B.units.find(x => x.isHero && x.side === "p" && x.kind === el.dataset.ult);
@@ -1754,7 +2188,7 @@ function updateBattle(dt) {
     el.classList.toggle("ready", u.hp > 0 && u.energy >= 100 && !B.over);
     el.classList.toggle("dead", u.hp <= 0);
   }
-  $("btitle").textContent = `${B.title} · ${Math.max(0, Math.ceil(90 - B.time))}s`;
+  setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · ${Math.max(0, Math.ceil(90 - B.time))}s`);
 }
 
 function drawBattle() {
@@ -1762,18 +2196,21 @@ function drawBattle() {
   c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
   if (B.shake > 0) c.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 8);
   const arena = B.mode === "arena";
-  const sky = c.createLinearGradient(0, 0, 0, B.gTop); sky.addColorStop(0, arena ? "#10141e" : "#1e1012"); sky.addColorStop(1, arena ? "#3a4a6a" : "#8a4a2a");
+  const valley = B.stage > 12;
+  const sky = c.createLinearGradient(0, 0, 0, B.gTop); sky.addColorStop(0, arena ? "#10141e" : valley ? "#0e1410" : "#1e1012"); sky.addColorStop(1, arena ? "#3a4a6a" : valley ? "#3a5a2a" : "#8a4a2a");
   c.fillStyle = sky; c.fillRect(-10, -10, W + 20, B.gTop + 10);
-  c.fillStyle = arena ? "#9ab0ff22" : "#e0905044"; c.beginPath(); c.arc(W * 0.72, B.gTop * 0.55, 34, 0, ART.TAU); c.fill();
+  c.fillStyle = arena ? "#9ab0ff22" : valley ? "#b0ff9044" : "#e0905044"; c.beginPath(); c.arc(W * 0.72, B.gTop * 0.55, 34, 0, ART.TAU); c.fill();
   for (const b of B.sky) {
     const x = b.x * W, w = b.w * W, h = b.h * H; c.fillStyle = arena ? "#1a1e2a" : "#2a1c18";
     c.beginPath(); c.moveTo(x, B.gTop); c.lineTo(x, B.gTop - h); c.lineTo(x + w * b.cut, B.gTop - h + 12); c.lineTo(x + w, B.gTop - h * 0.8); c.lineTo(x + w, B.gTop); c.fill();
     c.fillStyle = "#ffb05a33"; for (let yy = B.gTop - h + 18; yy < B.gTop - 6; yy += 12) c.fillRect(x + 4, yy, 3, 4);
   }
-  const gr = c.createLinearGradient(0, B.gTop, 0, H); gr.addColorStop(0, arena ? "#4a4440" : "#5a4532"); gr.addColorStop(1, "#2a2018");
+  const gr = c.createLinearGradient(0, B.gTop, 0, H); gr.addColorStop(0, arena ? "#4a4440" : valley ? "#34402a" : "#5a4532"); gr.addColorStop(1, "#2a2018");
   c.fillStyle = gr; c.fillRect(-10, B.gTop, W + 20, H - B.gTop + 10);
   if (arena) { c.strokeStyle = "#ffffff22"; c.lineWidth = 3; c.beginPath(); c.ellipse(W / 2, (B.gTop + B.gBot) / 2 + 20, W * 0.45, (B.gBot - B.gTop) * 0.45, 0, 0, ART.TAU); c.stroke(); }
-  c.fillStyle = "#3a2c20"; for (const d of B.debris) { c.beginPath(); c.ellipse(d.x * W, B.gTop + d.y * (H - B.gTop - 120), d.r * 2, d.r, 0, 0, ART.TAU); c.fill(); }
+  if (valley) { for (let i = 0; i < 4; i++) { const mx = ((B.time * 12 + i * 260) % (W + 400)) - 200, my = B.gTop + 20 + i * (B.gBot - B.gTop) / 4;
+    const mg = c.createRadialGradient(mx, my, 10, mx, my, 160); mg.addColorStop(0, "#7dff6a22"); mg.addColorStop(1, "#7dff6a00"); c.fillStyle = mg; c.fillRect(mx - 160, my - 160, 320, 320); } }
+  c.fillStyle = valley ? "#26301e" : "#3a2c20"; for (const d of B.debris) { c.beginPath(); c.ellipse(d.x * W, B.gTop + d.y * (H - B.gTop - 120), d.r * 2, d.r, 0, 0, ART.TAU); c.fill(); }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
     if (u.hp <= 0 && u.deadT > 0.9) continue;
@@ -1796,14 +2233,15 @@ function drawBattle() {
       c.fillStyle = u.side === "p" ? "#5fd36e" : "#e8483a"; c.fillRect(-w / 2, top, w * u.hp / u.maxHp, 4);
       if (u.isHero) { c.fillStyle = "#000a"; c.fillRect(-w / 2, top + 5, w, 3); c.fillStyle = u.energy >= 100 ? "#ffd76a" : "#3fe0d0"; c.fillRect(-w / 2, top + 5, w * u.energy / 100, 3); }
       c.font = "11px sans-serif"; c.textAlign = "center";
-      if (u.burn > 0) c.fillText("🔥", -w / 2 - 6, top + 4);
-      if (u.stun > 0) c.fillText("💫", 0, top - 6);
-      if (CLASS[u.kind] && !isTroop(u)) { c.font = "10px sans-serif"; c.fillText(TROOPS[CLASS[u.kind]].icon, w / 2 + 7, top + 4); }
+      if (u.burn > 0) ICON.draw(c, "fire", -w / 2 - 7, top + 2, 12);
+      if (u.stun > 0) ICON.draw(c, "stun", 0, top - 8, 14);
+      if (CLASS[u.kind] && !isTroop(u)) ICON.draw(c, TROOPS[CLASS[u.kind]].icon, w / 2 + 8, top + 2, 12);
     }
     c.restore();
   }
   for (const p of B.projs) {
     if (p.kind === "fire") { ART.glowDot(c, p.x, p.y, 5, "#ff8a2a"); c.fillStyle = "#ffe07a"; c.beginPath(); c.arc(p.x, p.y, 2.5, 0, ART.TAU); c.fill(); }
+    else if (p.kind === "ice") { ART.glowDot(c, p.x, p.y, 4, "#9adfff"); c.fillStyle = "#ffffff"; c.beginPath(); c.arc(p.x, p.y, 2, 0, ART.TAU); c.fill(); }
     else if (p.kind === "light" || p.kind === "firefly") ART.glowDot(c, p.x, p.y, p.kind === "firefly" ? 2.5 : 4, "#d6ff6a");
     else if (p.kind === "kunai") { c.save(); c.translate(p.x, p.y); c.rotate((p.t || 0) * 20); c.fillStyle = "#cfd6de"; c.fillRect(-5, -1, 10, 2); c.restore(); }
     else if (p.kind === "bullet") { c.strokeStyle = "#ffe07a"; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + 10, p.y); c.stroke(); }
@@ -1858,9 +2296,14 @@ function giveShards(n) {
   return Object.keys(got).map(id => `⭐ ${HEROES[id].name} shard x${got[id]}`).join(" · ");
 }
 function endBattle(win) {
-  const lost = B.mode === "arena" ? "none (arena friendly match)" : troopLosses();
+  const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses();
   let html;
-  if (B.mode === "arena") {
+  if (B.mode === "boss") {
+    const boss = B.units.find(u => u.kind === "colossus"), dealt = Math.round(B.bossMax - Math.max(0, boss.hp));
+    S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt);
+    html = `<h2 style="opacity:1;font-size:20px">${win ? "🏆 Colossus destroyed!" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b></div>
+      <div class="desc">This week: ${fmt(S.wboss.dmg)} total · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
+  } else if (B.mode === "arena") {
     const rv = S.arena.rivals[B.rival];
     const delta = win ? 18 + Math.max(0, Math.round((rv.rating - S.arena.rating) / 10)) : -12;
     S.arena.rating = Math.max(0, S.arena.rating + delta);
@@ -1887,19 +2330,21 @@ function endBattle(win) {
         const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
         if (unlock) { S.heroes[unlock] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < 3) S.team.push(unlock);
           extra += `<div class="row" style="justify-content:center;margin:12px 0">${avatar(unlock)}<div style="text-align:left"><div class="name">${HEROES[unlock].name} joined!</div><div class="desc">${HEROES[unlock].bio}</div></div></div>`; }
+        if (n === 12) S.region = 1;
+        if (n === 12) extra += `<div class="desc" style="color:#7dff8c">New region unlocked: The Poison Valley!</div>`;
         if (n === STAGE_COUNT) extra += `<div class="desc">You cleared every camp! (More coming soon)</div>`;
       }
       html = `<h2 style="opacity:1;font-size:20px">🏆 Victory!</h2><div>Reward: ${costTxt(rw)}</div>${extra}<div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
     } else html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">Power up your heroes, train troops that counter the enemy, and use ults when Ki is full.</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
   }
-  $("bresult").innerHTML = `<div class="card">${html}<button class="b full" style="margin-top:14px" data-act="bdone">Continue</button></div>`;
+  setHTML($("bresult"), `<div class="card">${html}<button class="b full" style="margin-top:14px" data-act="bdone">Continue</button></div>`);
   $("bresult").hidden = false; save();
 }
 
 // =====================================================================
 //  ANA DÖNGÜ + BAŞLAT
 // =====================================================================
-function toast(msg) { const d = document.createElement("div"); d.className = "toast"; d.textContent = msg; $("toasts").appendChild(d); setTimeout(() => d.remove(), 2600); }
+function toast(msg) { const d = document.createElement("div"); d.className = "toast"; setHTML(d, msg); $("toasts").appendChild(d); setTimeout(() => d.remove(), 2600); }
 function intro() { if (S.seenIntro || S.story.intro) return; S.seenIntro = true; playStory("intro"); }
 
 let lastFrame = performance.now();
@@ -1920,7 +2365,9 @@ function frame(now) {
 // Çevrimdışı çalışma (yalnızca HTTPS sitede)
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
+setHTML($("tabs"), $("tabs").innerHTML);
 load();
+SND.music("base");
 render();
 intro();
 setInterval(tick, 250);
