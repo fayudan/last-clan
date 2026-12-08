@@ -9,141 +9,155 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#15130f">
+<meta name="theme-color" content="#11131b">
 <title>Last Clan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
+  :root {
+    --bg: #11131b; --s1: #191c27; --s2: #222636; --s3: #2c3145; --line: #ffffff14; --ink: #07080c;
+    --t1: #eef0f6; --t2: #a9aec2; --t3: #6c7287;
+    --red: #e23a4e; --red-d: #9e1f31; --gold: #ffc93c; --gold-d: #b8860b; --ki: #3fd8e0; --ok: #57c97a;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   html, body { margin: 0; height: 100%; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #15130f; color: #ece6da; overflow: hidden; }
+  body { font-family: "M PLUS Rounded 1c", -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--t1); overflow: hidden; font-variant-numeric: tabular-nums; }
   button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
-  button:disabled { opacity: .38; cursor: default; }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   #app { height: 100%; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 
-  #top { display: flex; gap: 5px; padding: 8px 8px 6px; background: #1f1b15; border-bottom: 1px solid #332c22; position: relative; z-index: 2; }
-  .chip { flex: 1; background: #0006; border-radius: 10px; padding: 5px 2px; text-align: center; font-size: 13px; font-weight: 700; white-space: nowrap; }
-  .chip small { display: block; font-size: 10px; font-weight: 400; opacity: .6; }
+  #top { display: flex; gap: 4px; padding: 8px 8px; background: var(--s1); border-bottom: 2px solid var(--ink); position: relative; z-index: 2; }
+  .chip { flex: 1; background: var(--ink); border-radius: 8px; padding: 4px 2px; text-align: center; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .chip small { display: block; font-size: 10px; font-weight: 400; color: var(--t3); }
 
-  main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px; position: relative; }
+  main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px; position: relative; }
   main.full { padding: 0; overflow: hidden; }
-  h2 { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; opacity: .55; margin: 6px 2px 8px; }
-  .note { font-size: 12px; opacity: .65; margin: 0 2px 10px; }
+  /* signature: manga-panel ribbon with a slanted cut */
+  h2 { display: inline-block; font-size: 14px; font-weight: 700; color: var(--t1); margin: 12px 0 8px; padding: 4px 20px 4px 12px; background: var(--s3);
+    border-left: 4px solid var(--red); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  h2 .lv { color: var(--t2); }
+  .note { font-size: 12px; color: var(--t2); margin: 0 0 12px; line-height: 1.5; }
 
-  #tabs { display: flex; background: #1f1b15; border-top: 1px solid #332c22; position: relative; z-index: 2; }
-  #tabs button { flex: 1; background: none; border: none; padding: 8px 0 10px; font-size: 11px; opacity: .55; }
-  #tabs button b { display: block; font-size: 22px; height: 26px; }
+  #tabs { display: flex; background: var(--s1); border-top: 2px solid var(--ink); position: relative; z-index: 2; }
+  #tabs button { flex: 1; background: none; border: none; padding: 8px 0 12px; font-size: 11px; font-weight: 500; color: var(--t3); transition: color .15s; }
+  #tabs button b { display: block; font-size: 22px; height: 28px; }
   .ic { width: 1.3em; height: 1.3em; vertical-align: -0.3em; display: inline-block; }
-  #tabs .ic { width: 26px; height: 26px; vertical-align: 0; }
-  .ico .ic { width: 34px; height: 34px; }
-  #tabs button.on { opacity: 1; color: #ff9a52; }
+  #tabs .ic { width: 26px; height: 26px; vertical-align: 0; opacity: .55; transition: opacity .15s; }
+  .ico .ic { width: 32px; height: 32px; }
+  #tabs button.on { color: var(--t1); }
+  #tabs button.on .ic { opacity: 1; }
+  #tabs button.on::before { content: ""; position: absolute; top: -2px; left: 28%; right: 28%; height: 4px; background: var(--red); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 
-  .card { background: #ffffff0d; border: 1px solid #ffffff17; border-radius: 14px; padding: 10px; margin-bottom: 8px; }
+  .card { background: var(--s1); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
   .card.locked { opacity: .5; }
-  .row { display: flex; align-items: center; gap: 10px; }
+  .row { display: flex; align-items: center; gap: 12px; }
   .grow { flex: 1; min-width: 0; }
   .ico { font-size: 30px; width: 40px; text-align: center; }
   .name { font-weight: 700; }
-  .lv { font-size: 12px; opacity: .6; font-weight: 400; }
-  .stars { font-size: 12px; color: #ffd76a; letter-spacing: 1px; }
-  .desc { font-size: 12px; opacity: .72; }
-  .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-  .b { border: none; border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 700; background: #c8642b; }
-  .b.alt { background: #ffffff1f; }
-  .b.teal { background: #1f8f86; }
+  .lv { font-size: 12px; color: var(--t2); font-weight: 400; }
+  .stars { font-size: 12px; color: var(--gold); letter-spacing: 1px; }
+  .desc { font-size: 12px; color: var(--t2); line-height: 1.5; }
+  .btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  /* game buttons: ink outline + hard bottom edge, press sinks it */
+  .b { border: 2px solid var(--ink); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 700; color: #fff; background: var(--red);
+    box-shadow: inset 0 -3px 0 var(--red-d); transition: transform .08s, background-color .15s; }
+  .b:active:not(:disabled) { transform: translateY(2px); }
+  .b.alt { background: var(--s3); color: var(--t1); box-shadow: inset 0 -3px 0 #00000055; }
+  .b.teal { background: var(--gold); color: #2a1d00; box-shadow: inset 0 -3px 0 var(--gold-d); }
   .b.full { width: 100%; padding: 12px; font-size: 15px; }
-  .bar { height: 8px; background: #0008; border-radius: 99px; overflow: hidden; margin-top: 6px; }
-  .bar .fill { height: 100%; width: 0; background: #ff9a52; transition: width .25s linear; }
-  .ptxt { font-size: 11px; opacity: .7; margin-top: 3px; }
+  .bar { height: 8px; background: var(--ink); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .bar .fill { height: 100%; width: 0; background: var(--gold); transition: width .25s linear; }
+  .ptxt { font-size: 11px; color: var(--t3); margin-top: 4px; }
 
-  .av { width: 60px; height: 60px; border-radius: 50%; flex-shrink: 0; border: 2px solid #0008; background: #333; display: block; }
-  .tag { display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 99px; background: #ffffff1a; margin-left: 4px; vertical-align: middle; }
-  .tag.team { background: #1f8f86; }
-  .skills { margin-top: 8px; font-size: 12px; }
-  .skills div { margin: 3px 0; }
-  .skills b { color: #ffc58f; }
-  .skills i { font-style: normal; opacity: .55; }
+  .av { width: 60px; height: 60px; border-radius: 50%; flex-shrink: 0; border: 2px solid var(--ink); background: var(--s3); display: block; }
+  .tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: var(--s3); color: var(--t2); margin-left: 4px; vertical-align: middle; }
+  .tag.team { background: var(--red); color: #fff; transform: rotate(-4deg); }
+  .skills { margin-top: 8px; font-size: 12px; color: var(--t2); line-height: 1.5; }
+  .skills div { margin: 4px 0; }
+  .skills b { color: var(--t1); font-weight: 700; }
+  .skills i { font-style: normal; color: var(--t3); }
 
   /* Köy */
   #villageWrap { position: absolute; inset: 0; }
   #vc { display: block; touch-action: none; }
   .vhud { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; pointer-events: none; }
   .vhud > * { pointer-events: auto; }
-  .vhint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 11px; opacity: .55; pointer-events: none; }
+  .vhint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--t3); pointer-events: none; }
 
   /* Harita */
-  #map { position: relative; height: 720px; border-radius: 16px; overflow: hidden; border: 1px solid #3a3024;
-    background: radial-gradient(circle at 20% 80%, #3a2a1855 0 18%, transparent 19%), radial-gradient(circle at 75% 35%, #2a332a66 0 14%, transparent 15%),
-      repeating-linear-gradient(45deg, #ffffff05 0 2px, transparent 2px 22px), linear-gradient(180deg, #2b241b, #1c1812); }
-  #map.valley { background: radial-gradient(circle at 30% 70%, #5aff5a22 0 20%, transparent 21%), radial-gradient(circle at 70% 30%, #a66bff22 0 16%, transparent 17%),
-      repeating-linear-gradient(-45deg, #ffffff05 0 2px, transparent 2px 22px), linear-gradient(180deg, #1c2418, #14121a); border-color: #2a3a24; }
+  #map { position: relative; height: 720px; border-radius: 12px; overflow: hidden; border: 2px solid var(--ink);
+    background: repeating-linear-gradient(45deg, #ffffff04 0 2px, transparent 2px 20px), #1a1d28; }
+  #map.valley { background: repeating-linear-gradient(-45deg, #ffffff04 0 2px, transparent 2px 20px), #162119; }
   #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .node { position: absolute; transform: translate(-50%, -50%); border: none; border-radius: 50%; width: 50px; height: 50px; font-size: 22px;
-    display: grid; place-items: center; padding: 0; background: #3a332a; box-shadow: 0 3px 0 #0008; }
-  .node .n { position: absolute; bottom: -16px; font-size: 10px; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 2px #000; }
-  .node.done { background: #2f5a3a; } .node.cur { background: #b43c2a; animation: pulse 1.2s infinite; } .node.lock { background: #2a2620; opacity: .6; }
-  .node.res { width: 40px; height: 40px; font-size: 18px; background: #24423f; border: 2px dashed #3fe0d0aa; overflow: hidden; }
+  .node { position: absolute; transform: translate(-50%, -50%); border: 2px solid var(--ink); border-radius: 50%; width: 48px; height: 48px; font-size: 22px;
+    display: grid; place-items: center; padding: 0; background: var(--s3); box-shadow: 0 3px 0 var(--ink); }
+  .node .n { position: absolute; bottom: -18px; font-size: 10px; font-weight: 700; white-space: nowrap; color: var(--t2); text-shadow: 0 1px 2px #000; }
+  .node.done { background: #2b4a3a; } .node.cur { background: var(--red); animation: pulse 1.6s ease-out infinite; } .node.lock { background: var(--s1); opacity: .6; }
+  .node.res { width: 40px; height: 40px; font-size: 18px; background: #1d3b3d; border: 2px dashed var(--ki); overflow: hidden; }
   .node.res img { width: 100%; height: 100%; }
   .node.res.busy { border-style: solid; }
-  @keyframes pulse { 50% { box-shadow: 0 0 0 10px #b43c2a33, 0 3px 0 #0008; } }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 #e23a4e66, 0 3px 0 var(--ink); } 100% { box-shadow: 0 0 0 12px #e23a4e00, 0 3px 0 var(--ink); } }
 
   #sheet { position: fixed; inset: 0; z-index: 20; background: #0009; display: flex; align-items: flex-end; }
   #sheet[hidden] { display: none; }
-  #sheetBox { width: 100%; max-height: 82%; overflow-y: auto; background: #211c16; border-radius: 18px 18px 0 0; padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); }
-  .x { float: right; background: none; border: none; font-size: 22px; opacity: .6; }
+  #sheetBox { width: 100%; max-height: 82%; overflow-y: auto; background: var(--bg); border-top: 2px solid var(--ink); border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .x { float: right; background: none; border: none; font-size: 22px; color: var(--t3); }
 
   /* Savaş */
-  #battle { position: fixed; inset: 0; z-index: 30; background: #120f0c; }
+  #battle { position: fixed; inset: 0; z-index: 30; background: #0d0f15; }
   #battle[hidden] { display: none; }
   #bc { position: absolute; inset: 0; display: block; }
-  #btop { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; gap: 6px; align-items: center; }
-  #btop .t { flex: 1; font-weight: 800; text-shadow: 0 1px 3px #000; }
-  #btop .b { padding: 7px 10px; font-size: 12px; background: #000a; }
-  #btop .b.on { background: #1f8f86; }
-  #bheroes { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 6px; justify-content: center; background: linear-gradient(transparent, #000c 35%); }
-  .hb { width: 31%; max-width: 120px; border: 2px solid #ffffff22; border-radius: 14px; background: #1c1814; padding: 6px 4px; text-align: center; position: relative; }
+  #btop { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; }
+  #btop .t { flex: 1; font-weight: 700; text-shadow: 0 1px 3px #000; }
+  #btop .b { padding: 6px 12px; font-size: 12px; background: #000a; box-shadow: none; }
+  #btop .b.on { background: var(--gold); color: #2a1d00; }
+  #bheroes { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 8px calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; background: linear-gradient(transparent, #000c 35%); }
+  .hb { width: 31%; max-width: 120px; border: 2px solid var(--ink); border-radius: 12px; background: var(--s1); padding: 8px 4px 6px; text-align: center; position: relative; box-shadow: 0 3px 0 var(--ink); }
   .hb img { width: 44px; height: 44px; border-radius: 50%; display: block; margin: 0 auto 2px; }
   .hb .nm { font-size: 11px; font-weight: 700; }
-  .hb .bar { height: 5px; margin-top: 3px; }
-  .hb .hp .fill { background: #5fd36e; transition: none; } .hb .ki .fill { background: #3fe0d0; transition: none; }
-  .hb.ready { border-color: #ffd76a; box-shadow: 0 0 14px #ffd76aaa; animation: glow .8s infinite alternate; }
-  .hb.ready::after { content: "ULTİ!"; position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: #ffd76a; color: #2a1a00; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 99px; }
+  .hb .bar { height: 5px; margin-top: 4px; }
+  .hb .hp .fill { background: var(--ok); transition: none; } .hb .ki .fill { background: var(--ki); transition: none; }
+  .hb.ready { border-color: var(--gold); background: #2a2614; }
+  .hb.ready::after { content: "ULT"; position: absolute; top: -10px; left: 50%; transform: translateX(-50%) rotate(-4deg); background: var(--gold); color: #2a1d00; border: 2px solid var(--ink); font-size: 10px; font-weight: 700; padding: 0 8px; border-radius: 4px; }
   .hb.dead { opacity: .3; filter: grayscale(1); }
-  @keyframes glow { to { box-shadow: 0 0 22px #ffd76a; } }
-  #banner { position: absolute; left: 0; right: 0; top: 30%; display: flex; align-items: center; justify-content: center; gap: 10px; pointer-events: none;
-    background: linear-gradient(90deg, transparent, #000c 20%, #000c 80%, transparent); padding: 10px; opacity: 0; transform: scaleY(0); transition: .15s; }
-  #banner.show { opacity: 1; transform: none; }
+  #banner { position: absolute; left: 0; right: 0; top: 30%; display: flex; align-items: center; justify-content: center; gap: 12px; pointer-events: none;
+    background: var(--ink); border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold); padding: 12px; opacity: 0; transform: scaleY(0) skewY(-3deg); transition: opacity .15s, transform .15s; }
+  #banner.show { opacity: 1; transform: skewY(-3deg); }
   #banner img { width: 56px; height: 56px; border-radius: 50%; }
-  #banner div { font-size: 22px; font-weight: 900; color: #ffd76a; text-shadow: 0 2px 6px #000; }
-  #banner small { display: block; font-size: 12px; color: #fff; opacity: .8; }
+  #banner div { font-size: 22px; font-weight: 700; color: var(--gold); }
+  #banner small { display: block; font-size: 12px; font-weight: 400; color: var(--t2); }
   #bresult { position: absolute; inset: 0; background: #000c; display: flex; align-items: center; justify-content: center; padding: 24px; }
   #bresult[hidden] { display: none; }
-  #bresult .card { width: 100%; max-width: 360px; text-align: center; background: #241e17; }
+  #bresult .card { width: 100%; max-width: 360px; text-align: center; background: var(--s1); border: 2px solid var(--ink); }
 
   /* Ekipman */
-  .eq { display: flex; gap: 6px; margin-top: 8px; }
-  .slot { flex: 1; min-width: 0; background: #0005; border: 2px solid #ffffff22; border-radius: 10px; padding: 5px 3px; font-size: 18px; }
-  .slot small { display: block; font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .item { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 10px; background: #ffffff0a; margin: 5px 0; border-left: 4px solid var(--rc); }
+  .eq { display: flex; gap: 8px; margin-top: 12px; }
+  .slot { flex: 1; min-width: 0; background: var(--ink); border: 2px solid var(--line); border-radius: 8px; padding: 4px; font-size: 18px; color: var(--t2); }
+  .slot small { display: block; font-size: 10px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; background: var(--s1); margin: 4px 0; border-left: 4px solid var(--rc); }
   .item .nm { font-weight: 700; color: var(--rc); font-size: 13px; }
-  .item .st { font-size: 11px; opacity: .75; }
-  .item .b { padding: 6px 9px; font-size: 12px; }
+  .item .st { font-size: 11px; color: var(--t2); }
+  .item .b { padding: 6px 8px; font-size: 12px; }
   #tabs button { position: relative; }
-  .badge { position: absolute; top: 2px; left: 55%; background: #e8483a; color: #fff; font-size: 10px; font-weight: 800; border-radius: 99px; padding: 1px 5px; }
+  .badge { position: absolute; top: 2px; left: 55%; background: var(--red); color: #fff; border: 2px solid var(--s1); font-size: 10px; font-weight: 700; border-radius: 8px; padding: 0 5px; }
   .badge:empty { display: none; }
   /* Hikâye */
   #story { position: fixed; inset: 0; z-index: 40; background: linear-gradient(#000e, #000c 40%, #000e); display: flex; flex-direction: column; justify-content: flex-end; padding: env(safe-area-inset-top) 12px calc(16px + env(safe-area-inset-bottom)); }
   #story[hidden] { display: none; }
-  #stTitle { position: absolute; top: calc(18px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #ffc58f; opacity: .8; }
+  #stTitle { position: absolute; top: calc(20px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; font-size: 14px; font-weight: 500; color: var(--t2); }
   #stSkip { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; }
-  #stPic { width: 190px; height: 190px; border-radius: 50%; margin: 0 auto -30px; display: block; border: 3px solid #ffffff33; position: relative; z-index: 1; }
+  #stPic { width: 192px; height: 192px; border-radius: 50%; margin: 0 auto -32px; display: block; border: 3px solid var(--ink); position: relative; z-index: 1; }
   #stPic[hidden] { display: none; }
-  #stBox { background: #211c16f2; border: 1px solid #ffffff22; border-radius: 16px; padding: 22px 16px 14px; min-height: 130px; }
-  #stName { font-weight: 900; color: #ffc58f; font-size: 16px; margin-bottom: 6px; }
-  #stText { font-size: 16px; line-height: 1.45; }
-  #stBox.narr #stText { font-style: italic; opacity: .85; }
-  #stHint { text-align: right; font-size: 11px; opacity: .45; margin-top: 8px; }
-  #toasts { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 0; right: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
-  .toast { background: #ff9a52; color: #1b130a; font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 99px; animation: tin .25s; max-width: 90%; text-align: center; }
-  @keyframes tin { from { transform: translateY(-10px); opacity: 0; } }
+  #stBox { background: var(--s1); border: 2px solid var(--ink); border-radius: 12px; padding: 24px 16px 12px; min-height: 132px; box-shadow: 0 4px 0 var(--ink); }
+  #stName { display: inline-block; font-weight: 700; color: #fff; background: var(--red); font-size: 14px; margin: 0 0 8px; padding: 2px 16px 2px 10px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  #stName:empty { display: none; }
+  #stText { font-size: 16px; line-height: 1.5; }
+  #stBox.narr #stText { color: var(--t2); }
+  #stHint { text-align: right; font-size: 11px; color: var(--t3); margin-top: 8px; }
+  #toasts { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 0; right: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+  .toast { background: var(--s2); color: var(--t1); border: 2px solid var(--ink); border-left: 4px solid var(--gold); font-weight: 500; font-size: 13px; padding: 8px 16px; border-radius: 8px; animation: tin .2s ease-out; max-width: 90%; text-align: center; box-shadow: 0 3px 0 var(--ink); }
+  @keyframes tin { from { transform: translateY(-8px); opacity: 0; } }
 </style>
 </head>
 <body>
@@ -1210,7 +1224,7 @@ function summonHtml(results) {
       <button class="b" data-act="summon" data-arg="1" ${needAttr({ crystal: SUMMON_COST })}>x1 · 💠${SUMMON_COST}</button>
       <button class="b" data-act="summon" data-arg="10" ${needAttr({ crystal: SUMMON10_COST })}>x10 · 💠${SUMMON10_COST}</button></div>`;
   if (results) h += `<h2 style="margin-top:12px">Results</h2>` + results.map(x => x.item ? itemRow(x.item) :
-    `<div class="item" style="--rc:${x.isNew ? "#ffb53a" : "#b06bff"}">${x.hero ? avatar(x.hero, 36) : ""}<div class="grow nm">${x.isNew ? "🎉 NEW HERO! " : ""}${x.text}</div></div>`).join("");
+    `<div class="item" style="--rc:${x.isNew ? "#ffb53a" : "#b06bff"}">${x.hero ? avatar(x.hero, 36) : ""}<div class="grow nm">${x.isNew ? "New hero: " : ""}${x.text}</div></div>`).join("");
   return h;
 }
 
@@ -1253,7 +1267,7 @@ let S = newState();
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? (n / 1e3).toFixed(1) + "K" : Math.floor(n).toString();
+const fmt = n => n >= 1e6 ? +(n / 1e6).toFixed(1) + "M" : n >= 1e4 ? +(n / 1e3).toFixed(1) + "K" : Math.floor(n).toLocaleString("en-US");
 const costAt = (base, lv, g = COST_GROWTH) => { const c = {}; for (const r in base) c[r] = Math.ceil(base[r] * Math.pow(g, lv - 1)); return c; };
 const canPay = c => Object.keys(c).every(r => S.res[r] >= c[r]);
 const pay = c => { for (const r in c) S.res[r] -= c[r]; };
@@ -1495,7 +1509,7 @@ function starRow(id) {
     <button class="b" style="margin-top:6px" data-act="star" data-arg="${id}" ${needAttr(c, o.shards < need)}>⭐ Star up · ${costTxt(c)}</button></div>`;
 }
 function researchHtml() {
-  let h = `<h2>🔬 Research</h2><p class="note">Laboratory Lv ${S.b.lab}: each tech can reach at most Lv ${techMax()}. One research at a time.</p>`;
+  let h = `<h2>Research</h2><p class="note">Laboratory Lv ${S.b.lab}: each tech can reach at most Lv ${techMax()}. One research at a time.</p>`;
   if (S.rq) h += `<div class="card"><div class="name">${TECH[S.rq.key].icon} ${TECH[S.rq.key].name} → Lv ${techLv(S.rq.key) + 1}</div>${bar("rq", "Researching:")}</div>`;
   for (const k in TECH) {
     const T = TECH[k], l = techLv(k), c = techCost(k), max = l >= techMax(), req = T.req && techLv(T.req[0]) < T.req[1];
@@ -1531,7 +1545,7 @@ const VIEWS = {
       <div class="vhint">Tap a building or hero · drag to pan · pinch to zoom</div></div>`;
   },
   heroes() {
-    return `<div class="btns" style="margin:0 0 8px"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " (free!)" : ""}</button></div>
+    return `<div class="btns" style="margin:0 0 8px"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " · free" : ""}</button></div>
       <h2>Heroes</h2><p class="note">Up to 3 heroes per team. Hero level is capped by the Dojo (now ${heroCap()}). Tap a slot to equip gear.</p>` + Object.keys(HEROES).map(heroCard).join("");
   },
   army() {
@@ -1562,23 +1576,23 @@ const VIEWS = {
     const ld = S.login.day % 7, ready = loginReady(), W = S.wboss, cs = colossusStats();
     let h = `<h2>Daily Login</h2><div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${LOGIN.map((r, i) => {
         const got = i < ld || (i === ld && !ready && S.login.day > 0 && false), cur = i === ld && ready;
-        return `<div style="padding:6px 2px;border-radius:8px;background:${cur ? "#ff9a5233" : "#0004"};border:1px solid ${cur ? "#ff9a52" : "#ffffff14"};opacity:${i < ld ? .45 : 1}">
+        return `<div style="padding:6px 2px;border-radius:8px;background:${cur ? "#e23a4e33" : "#07080c"};border:2px solid ${cur ? "#e23a4e" : "#ffffff14"};opacity:${i < ld ? .45 : 1}">
           <div class="desc">Day ${i + 1}</div><div style="font-size:11px;font-weight:700">${r.shards ? "⭐" + r.shards : r.item ? "🎁" : costTxt(r)}</div>${i < ld ? "✅" : ""}</div>`; }).join("")}</div>
-      <button class="b full" style="margin-top:8px" data-act="login" ${ready ? "" : "disabled"}>${ready ? `Claim day ${ld + 1}: ${loginTxt(LOGIN[ld])}` : "Come back tomorrow"}</button></div>
+      <button class="b teal full" style="margin-top:8px" data-act="login" ${ready ? "" : "disabled"}>${ready ? `Claim day ${ld + 1}: ${loginTxt(LOGIN[ld])}` : "Come back tomorrow"}</button></div>
       <h2>Weekly Boss · Iron Colossus</h2><div class="card"><div class="row"><div class="ico">⚙️</div><div class="grow"><div class="name">Iron Colossus <span class="lv">❤️ ${fmt(cs.hp)} · ⚔️ ${cs.atk}</span></div>
         <div class="desc">Deal as much damage as you can in 90s. No troops are lost. ${W.tries}/2 tries today.</div><div class="desc">This week: <b>${fmt(W.dmg)}</b> damage · best hit ${fmt(W.best)}</div></div></div>
         ${WB_TIERS.map((t, i) => { const ok = W.dmg >= t.dmg, got = W.claimed[i];
-          return `<div class="row" style="margin-top:6px"><div class="grow desc">${fmt(t.dmg)} dmg → ${costTxt(t.rw)}${t.shards ? ` + ⭐${t.shards}` : ""}</div>${got ? "✅" : `<button class="b ${ok ? "" : "alt"}" data-act="wbclaim" data-arg="${i}" ${ok ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}
+          return `<div class="row" style="margin-top:6px"><div class="grow desc">${t.dmg / 1000}K damage → ${costTxt(t.rw)}${t.shards ? ` + ⭐${t.shards}` : ""}</div>${got ? "✅" : `<button class="b ${ok ? "teal" : "alt"}" data-act="wbclaim" data-arg="${i}" ${ok ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}
         <button class="b full" style="margin-top:8px" data-act="wboss" ${W.tries > 0 && battleTeam().length ? "" : "disabled"}>⚔️ Fight the Colossus</button></div>
       <h2>Achievements</h2><div class="card">${ACH.map(a => { const v = Math.min(a.n, a.v()), done = v >= a.n, got = S.ach[a.k];
         return `<div class="row" style="margin:6px 0"><div class="grow"><div class="name" style="font-size:13px">${got ? "✅ " : ""}${a.text} <span class="lv">${v}/${a.n}</span></div><div class="desc">Reward: 💠${a.rw}</div></div>
-          ${got ? "" : `<button class="b ${done ? "" : "alt"}" data-act="achclaim" data-arg="${a.k}" ${done ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}</div>
+          ${got ? "" : `<button class="b ${done ? "teal" : "alt"}" data-act="achclaim" data-arg="${a.k}" ${done ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}</div>
       <h2>Daily Quests</h2><p class="note">Resets in ${dur((mid - Date.now()) / 1000)}.</p>`;
     for (const q of QUESTS) {
       const p = Math.min(q.n, S.daily.prog[q.k] || 0), done = p >= q.n, got = S.daily.claimed[q.k];
       h += `<div class="card"><div class="row"><div class="grow"><div class="name">${got ? "✅ " : ""}${q.text}</div><div class="desc">Reward: ${costTxt(q.rw)}</div>
-        <div class="bar"><div class="fill" style="width:${p / q.n * 100}%;background:${done ? "#5fd36e" : "#ff9a52"}"></div></div><div class="ptxt">${p}/${q.n}</div></div>
-        ${got ? "" : `<button class="b ${done ? "" : "alt"}" data-act="claim" data-arg="${q.k}" ${done ? "" : "disabled"}>Claim</button>`}</div></div>`;
+        <div class="bar"><div class="fill" style="width:${p / q.n * 100}%;background:${done ? "#57c97a" : "#ffc93c"}"></div></div><div class="ptxt">${p}/${q.n}</div></div>
+        ${got ? "" : `<button class="b ${done ? "teal" : "alt"}" data-act="claim" data-arg="${q.k}" ${done ? "" : "disabled"}>Claim</button>`}</div></div>`;
     }
     const all = QUESTS.every(q => S.daily.claimed[q.k]);
     h += `<div class="card" style="border-color:#ffb53a66"><div class="row"><div class="ico">🎁</div><div class="grow"><div class="name">Daily Chest</div>
@@ -1622,7 +1636,7 @@ function stageSheet(n) {
     return `<div class="name" style="font-size:18px">⛺ Camp ${n}${replay ? " · replay" : ""}</div>
       <div class="desc" style="margin:4px 0 10px">Enemy power 💪 ${stagePower(n)} · Your power 💪 ${teamPower()}</div>
       ${en.map(e => `<div class="row" style="margin:4px 0"><div class="grow"><div class="name">${TROOPS[CLASS[e.kind]].icon} ${e.name}</div><div class="desc">❤️ ${e.hp} · ⚔️ ${e.atk}</div></div></div>`).join("")}
-      <div class="desc" style="margin:10px 0">Reward: ${costTxt(rw)}${unlock && !replay ? ` · <b style="color:#ffc58f">${HEROES[unlock].name} joins!</b>` : ""}</div>
+      <div class="desc" style="margin:10px 0">Reward: ${costTxt(rw)}${unlock && !replay ? ` · <b style="color:#ffc93c">${HEROES[unlock].name} joins</b>` : ""}</div>
       <div class="desc" style="margin-bottom:10px">Team: ${team.map(id => HEROES[id].name).join(", ") || "none"} + ${troopTxt()}${busy.length ? ` (${busy.join(", ")} gathering)` : ""}</div>
       <div class="desc" style="margin-bottom:10px">Tip: 🗡️ > 🎯 > 🛡️ > 🗡️ — train troops that counter the enemy class.</div>
       <button class="b full" data-act="attack" data-arg="${n}" ${team.length ? "" : "disabled"}>⚔️ Attack</button>`;
@@ -1774,7 +1788,7 @@ const ACT = {
     else if (S.res.crystal < cost) return;
     S.res.crystal -= cost; SND.play("summon");
     const res = Array.from({ length: n }, summonOnce);
-    if (res.some(x => x.isNew)) toast("🎉 A new hero joined your clan!");
+    if (res.some(x => x.isNew)) toast("A new hero joined your clan");
     openSheet(() => summonHtml(res)); if (S.tab === "heroes") render(); save();
   },
   settings() {
@@ -1877,7 +1891,7 @@ function drawVillage(now) {
     if (S.build && S.build.key === k) {
       const p = progress("build");
       c.fillStyle = "#000c"; ART.rr(c, m[0] - 30, y + 12, 60, 8, 4); c.fill();
-      c.fillStyle = "#ff9a52"; ART.rr(c, m[0] - 29, y + 13, 58 * (p ? p.frac : 0), 6, 3); c.fill();
+      c.fillStyle = "#ffc93c"; ART.rr(c, m[0] - 29, y + 13, 58 * (p ? p.frac : 0), 6, 3); c.fill();
       ICON.draw(c, "hammer", m[0] + 38 + Math.sin(t * 10) * 2, y + 16, 16);
     }
   }
@@ -1968,7 +1982,7 @@ function openBattleUI() {
   $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}"><div class="nm">${HEROES[u.kind].name}</div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
-  floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA!" : "FIGHT!", "#ffd76a", 22);
+  floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA" : "FIGHT", "#ffd76a", 22);
 }
 
 function startBattle(n) {
@@ -2179,7 +2193,7 @@ function updateBattle(dt) {
   B.texts = B.texts.filter(x => (x.t += dt) < 1);
   if (!B.over) {
     const win = !eSide().length, lose = !pSide().length || B.time > 90;
-    if (win || lose) { B.over = true; B.win = win; B.endT = 0; SND.play(win ? "win" : "lose"); floatText(B.W / 2, B.H * 0.32, win ? "VICTORY!" : (B.time > 90 ? "TIME UP" : "DEFEAT"), win ? "#ffd76a" : "#ff6b5b", 28); }
+    if (win || lose) { B.over = true; B.win = win; B.endT = 0; SND.play(win ? "win" : "lose"); floatText(B.W / 2, B.H * 0.32, win ? "VICTORY" : (B.time > 90 ? "TIME UP" : "DEFEAT"), win ? "#ffd76a" : "#ff6b5b", 28); }
   } else if ((B.endT += dt / B.speed) > 1.4 && $("bresult").hidden) endBattle(B.win);
   for (const el of document.querySelectorAll("#bheroes .hb")) {
     const u = B.units.find(x => x.isHero && x.side === "p" && x.kind === el.dataset.ult);
@@ -2301,7 +2315,7 @@ function endBattle(win) {
   if (B.mode === "boss") {
     const boss = B.units.find(u => u.kind === "colossus"), dealt = Math.round(B.bossMax - Math.max(0, boss.hp));
     S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt);
-    html = `<h2 style="opacity:1;font-size:20px">${win ? "🏆 Colossus destroyed!" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b></div>
+    html = `<h2 style="opacity:1;font-size:20px">${win ? "Colossus destroyed" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b></div>
       <div class="desc">This week: ${fmt(S.wboss.dmg)} total · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
   } else if (B.mode === "arena") {
     const rv = S.arena.rivals[B.rival];
@@ -2310,7 +2324,7 @@ function endBattle(win) {
     let rewards = "";
     if (win) { S.arena.wins++; S.res.crystal += 20; rewards = `<div>Reward: 💠20</div><div class="desc" style="margin-top:4px">${giveShards(2)}</div>`; qAdd("win"); }
     const lg = league(S.arena.rating);
-    html = `<h2 style="opacity:1;font-size:20px">${win ? "🏆 Arena Victory!" : "☠️ Arena Defeat"}</h2><div>Rating: ${S.arena.rating} (${delta > 0 ? "+" : ""}${delta}) · ${lg[1]} ${lg[0]}</div>${rewards}
+    html = `<h2 style="opacity:1;font-size:20px">${win ? "Arena victory" : "☠️ Arena Defeat"}</h2><div>Rating: ${S.arena.rating} (${delta > 0 ? "+" : ""}${delta}) · ${lg[1]} ${lg[0]}</div>${rewards}
       <div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
     genRivals();
   } else {
