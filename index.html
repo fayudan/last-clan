@@ -435,6 +435,7 @@ const ART = (() => {
     yuki:   { skin: "#fbe6d8", hair: "#eef6ff", dk: "#9ab8d0", iris: "#5ab8ff", style: "long", fem: true, bg: "#1a3348" },
     goro:   { skin: "#c99a78", hair: "#8a4a1a", dk: "#4a2208", iris: "#ff9a3a", style: "spiky", fem: false, big: true, bg: "#3e2a14" },
     boss:   { skin: "#c09070", hair: "#141010", dk: "#000000", iris: "#ffd23a", style: "oni", fem: false, bg: "#4a0e0e" },
+    fang:   { skin: "#b88466", hair: "#2a0a0a", dk: "#000000", iris: "#ff5a3a", style: "oni", fem: false, bg: "#2a0a14" },
   };
   function path(c, pts, close = true) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); if (close) c.closePath(); }
   function fillLine(c, fill, lw = 2.2) { c.fillStyle = fill; c.fill(); c.strokeStyle = OL; c.lineWidth = lw; c.lineJoin = "round"; c.stroke(); }
@@ -1013,7 +1014,7 @@ const QUESTS = [
 ];
 
 // ---- Hikâye ---- (konuşan: kahraman adı, "boss" ya da null = anlatıcı)
-const SPEAKERS = { boss: "Crimson Mask", violet: "Violet Shadow" };
+const SPEAKERS = { boss: "Crimson Mask", fang: "Scarlet Fang", warlord: "Venom Warlord", violet: "Violet Shadow", colossus: "Iron Colossus" };
 const STORY = {
   intro: { title: "Ash and Pride", lines: [
     [null, "Ten years after the Great Collapse. The cities are ash, the sky the color of rust."],
@@ -1055,6 +1056,43 @@ const STORY = {
     ["miku", "The Violet Shadow? Who is that? Talk!"],
     [null, "The Crimson Mask breathed his last. But a name was enough to hunt."],
   ] },
+  boss10_after: { title: "Ash and Iron", lines: [
+    ["fang", "Laugh while you can... The Violet Shadow already knows your name."],
+    ["shiden", "He isn't lying. Every camp we burn, the fortress hears about it."],
+    ["miku", "Good. Let him hear. Let him lose sleep the way I did."],
+    [null, "Scarlet Fang's camp is silent. Only two camps of the Wastelands remain."],
+  ] },
+  boss15: { title: "Green Teeth", lines: [
+    [null, "A hulking figure in a green oni mask blocks the path, bubbling vials hanging from his belt."],
+    ["warlord", "More rats from the Wastelands. The mist usually kills them before I have to."],
+    ["hotaru", "Those vials... that's where the poison in this valley comes from."],
+    ["iwao", "Then we break the vials. And the man carrying them."],
+    ["warlord", "Hah. Try it, little shield."],
+  ] },
+  boss15_after: { title: "The Retreat", lines: [
+    [null, "The Venom Warlord smashes a vial at his feet. Thick green smoke swallows the clearing."],
+    ["warlord", "Not here. Come to the bridge, Kurogane. I'll be waiting with my whole army."],
+    ["kagari", "He ran. Cowards with armies are the most dangerous kind."],
+    ["miku", "Then we'll be ready for his whole army. The bridge, then."],
+  ] },
+  boss20_after: { title: "The Bridge Falls", lines: [
+    ["warlord", "Impossible... The mist... should have..."],
+    ["hotaru", "My drones have been cleaning the air for days. Your poison stopped working on us."],
+    ["shiden", "Past this bridge there is nothing but the fortress. And him."],
+    ["miku", "Four more camps. Then it ends where it began."],
+  ] },
+  colossus: { title: "Iron Colossus", lines: [
+    [null, "The ground shakes. Something enormous walks out of the old factory ruins, red eyes burning."],
+    ["colossus", "TARGETS DETECTED. CLAN SIGNATURE: KUROGANE. ORDER: ERASE."],
+    ["shiden", "A war machine from before the fall. The Violet Shadow woke it up to hunt us."],
+    ["iwao", "It is made of iron. So is my will."],
+    ["miku", "We don't need to beat it in one day. Hit it hard, pull back, and come back stronger."],
+  ] },
+  colossus_after: { title: "A Dent in the Armor", lines: [
+    [null, "The Colossus stomps back into the ruins, sparks pouring from its cracked plating."],
+    ["hotaru", "It's repairing itself. It will be back next week."],
+    ["kagari", "So will we. Every week, a little stronger."],
+  ] },
   shiden: { title: "Violet Lightning", lines: [
     [null, "Among the rubble, a figure in a violet cloak raises his hands."],
     ["shiden", "I don't want to fight. I... came to join your side."],
@@ -1066,6 +1104,7 @@ const STORY = {
   ] },
   boss10: { title: "The Second Mask", lines: [
     ["shiden", "I know this camp well. The Crimson Mask's brother runs it. Stronger, crueler."],
+    ["fang", "You killed my brother, Kurogane girl. I'll take your face for my wall."],
     ["iwao", "I'll stand in front."],
     ["hotaru", "And I've got your backs. Nobody falls today."],
     ["miku", "For Kurogane. Forward!"],
@@ -1103,8 +1142,8 @@ const STORY = {
     [null, "To be continued..."],
   ] },
 };
-const STORY_PRE = { 5: "boss5", 10: "boss10", 13: "valley13", 20: "boss20", 24: "boss24" };                                        // savaştan önce
-const STORY_POST = { 2: "iwao", 4: "hotaru", 5: "boss5_after", 6: "shiden", 12: "end12", 24: "end24" }; // ilk zaferden sonra
+const STORY_PRE = { 5: "boss5", 10: "boss10", 13: "valley13", 15: "boss15", 20: "boss20", 24: "boss24" };                                        // savaştan önce
+const STORY_POST = { 2: "iwao", 4: "hotaru", 5: "boss5_after", 6: "shiden", 10: "boss10_after", 12: "end12", 15: "boss15_after", 20: "boss20_after", 24: "end24" }; // ilk zaferden sonra
 
 const BONDS = [{ a: "miku", b: "kagari", text: "Oath Bond: both get +10% attack" }, { a: "miku", b: "hotaru", text: "Hotaru's healing +15%" }];
 
@@ -1331,10 +1370,11 @@ function playStory(key, then) {
 }
 function showLine() {
   const [who, text] = ST.sc.lines[ST.i];
-  $("stPic").hidden = !who; if (who) $("stPic").src = ART.portrait(who);
+  let pic = null; if (who) try { pic = ART.portrait(who); } catch (e) {} // non-humanoid speakers (colossus) have no portrait
+  $("stPic").hidden = !pic; if (pic) $("stPic").src = pic;
   $("stName").textContent = who ? (SPEAKERS[who] || HEROES[who].name) : "";
   $("stBox").classList.toggle("narr", !who);
-  clearInterval(ST.typing); ST.full = text; let n = 0;
+  clearInterval(ST.typing); ST.full = text; let n = 0; $("stText").textContent = "";
   ST.typing = setInterval(() => { n += 2; $("stText").textContent = text.slice(0, n); if (n >= text.length) { clearInterval(ST.typing); ST.typing = null; } }, 22);
 }
 function storyNext() {
@@ -1378,7 +1418,7 @@ function stageEnemies(n) {
   const list = n === 24 ? ["violet", "shade", "shade", "toxic"] : n % 5 === 0 ? [n > 12 ? "warlord" : "boss", pick(), pick()]
                            : Array.from({ length: n === 1 ? 2 : n >= 20 ? 5 : n >= 8 ? 4 : 3 }, pick);
   const hs = Math.pow(1.3, Math.min(n, 12) - 1) * Math.pow(1.09, Math.max(0, n - 12)), as = Math.pow(1.2, Math.min(n, 12) - 1) * Math.pow(1.06, Math.max(0, n - 12));
-  return list.map(k => ({ kind: k, name: ENEMIES[k].name, hp: Math.round(ENEMIES[k].hp * hs), atk: Math.round(ENEMIES[k].atk * as) }));
+  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, hp: Math.round(ENEMIES[k].hp * hs), atk: Math.round(ENEMIES[k].atk * as) }));
 }
 const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
 function stageReward(n, replay) { const m = replay ? 0.4 : 1; return { scrap: Math.round(120 * Math.pow(1.35, n - 1) * m), food: Math.round(80 * Math.pow(1.3, n - 1) * m), crystal: Math.round(8 * Math.pow(1.3, n - 1) * m) }; }
@@ -1765,7 +1805,7 @@ const ACT = {
     else { for (const k in r) S.res[k] += r[k]; toast(`Login reward: ${costTxt(r)}`); }
     render(); save();
   },
-  wboss() { startWorldBoss(); },
+  wboss() { if (!S.story.colossus) playStory("colossus", startWorldBoss); else startWorldBoss(); },
   wbclaim(i) {
     const t = WB_TIERS[+i]; if (!t || S.wboss.claimed[i] || S.wboss.dmg < t.dmg) return;
     S.wboss.claimed[i] = true; for (const k in t.rw) S.res[k] += t.rw[k]; SND.play("coin");
@@ -2307,6 +2347,7 @@ function endBattle(win) {
   const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses();
   let html;
   if (B.mode === "boss") {
+    if (!S.story.colossus_after) B.post = "colossus_after";
     const boss = B.units.find(u => u.kind === "colossus"), dealt = Math.round(B.bossMax - Math.max(0, boss.hp));
     S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt);
     html = `<h2 style="opacity:1;font-size:20px">${win ? "Colossus destroyed" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b></div>
