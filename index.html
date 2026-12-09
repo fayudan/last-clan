@@ -246,7 +246,7 @@ const ART = (() => {
                cape: "#6a2aaa", weapon: "katana", sparks: true, w: 18 },
   };
   PAL.kagari.ranged = true; PAL.hotaru.ranged = true; PAL.shiden.ranged = true;
-  const SCALE = { colossus: 2.2, goro: 1.2, toxic: 1.15, warlord: 1.45, violet: 1.4, iwao: 1.2, boss: 1.45, troop: 0.75, troopGun: 0.75, troopShield: 0.8, robot: 1.15 };
+  const SCALE = { miku: 1.12, colossus: 2.2, goro: 1.2, toxic: 1.15, warlord: 1.45, violet: 1.4, iwao: 1.2, boss: 1.45, troop: 0.75, troopGun: 0.75, troopShield: 0.8, robot: 1.15 };
 
   function weapon(c, P, L, s) {
     const k = P.weapon;
@@ -972,8 +972,8 @@ const SND = (() => {
 const RES = { scrap: { icon: "🔩", name: "Scrap" }, food: { icon: "🥫", name: "Food" }, crystal: { icon: "💠", name: "Ki Crystal" } };
 
 const HEROES = {
-  miku: { name: "Miku", role: "Leader · Attack", hp: 120, atk: 28, unlock: 0, bio: "The last surviving ninja of the Kurogane Clan. Rebellious and proud.",
-    skills: [["Shadow Strike", "Active · 30 Ki", "Blinks to the weakest enemy and deals 2.5x damage"], ["Pride of the Last Blood", "Passive", "+25% attack while below 50% HP"], ["Seal Awakening", "Ult · 100 Ki", "Her tattoos ignite: whole team deals +30% damage for 8s"]] },
+  miku: { name: "Miku", role: "Clan Leader · Attack", hp: 150, atk: 34, unlock: 0, bio: "The last surviving ninja of the Kurogane Clan. Rebellious and proud.",
+    skills: [["Shadow Strike", "Active · 30 Ki", "Blinks to the weakest enemy and deals 2.5x damage"], ["Pride of the Last Blood", "Passive", "+25% attack while below 50% HP"], ["Clan Leader", "Passive", "While Miku stands, every ally deals +10% damage. She always leads the team"], ["Seal Awakening", "Ult · 100 Ki", "Her tattoos ignite: whole team deals +30% damage for 8s"]] },
   kagari: { name: "Kagari", role: "Area damage · Fire", hp: 100, atk: 22, unlock: 0, bio: "Heir of the noble Akagane Clan. Miku's closest friend.",
     skills: [["Crimson Fan", "Active · 30 Ki", "Fire wave hits all enemies in front, burning for 4s"], ["Noble Flame", "Passive", "+20% damage to burning enemies"], ["Phoenix Awakening", "Ult · 100 Ki", "A fire phoenix deals heavy damage to all enemies and burns for 6s"]] },
   iwao: { name: "Iwao", role: "Defense · Shield", hp: 230, atk: 12, unlock: 2, bio: "A silent giant sworn to the Akagane Clan. Protects Kagari.",
@@ -1161,8 +1161,11 @@ const VILLAGE_DECOR = [["fire", 10.5, 10.5], ["tree", 0.7, 9.6], ["tree", 15, 7.
 const GRID = 16;
 const COST_GROWTH = 1.55, TIME_GROWTH = 1.45;
 
-const prodRate = { scrap: () => 1.5 * S.b.scrap * (1 + 0.1 * techLv("recycle")), food: () => 1.2 * S.b.food * (1 + 0.1 * techLv("hydro")),
-  crystal: () => 0.12 * S.b.reactor * (1 + 0.1 * techLv("refine")) };
+const prodRate = { scrap: () => 1.0 * S.b.scrap * (1 + 0.1 * techLv("recycle")), food: () => 0.8 * S.b.food * (1 + 0.1 * techLv("hydro")),
+  crystal: () => 0.08 * S.b.reactor * (1 + 0.1 * techLv("refine")) };
+const upkeep = () => 0.01 * troopTotal();   // food per second the army eats
+const netRate = r => prodRate[r]() - (r === "food" ? upkeep() : 0);
+const hungry = () => S.res.food <= 0 && troopTotal() > 0;
 const troopCap = () => 20 + 15 * (S.b.barracks - 1);
 const trainSpeed = () => (1 + 0.25 * (S.b.barracks - 1)) * (1 + 0.15 * techLv("drill"));
 const heroCap = () => 5 * S.b.dojo;
@@ -1173,6 +1176,10 @@ const TROOPS = {
   gun:    { name: "Gunner", icon: "🎯", kind: "troopGun",    hp: 28, dmg: 0.9,  cost: { food: 6, scrap: 8 },   desc: "Fires from the back. Pierces Guardian armor." },
   shield: { name: "Guardian", icon: "🛡️", kind: "troopShield", hp: 65, dmg: 0.55, cost: { food: 10, scrap: 10 }, desc: "Heavy shield wall. Stops Swordsmen." },
 };
+const tMul = ty => 1 + 0.15 * ((S.tlv[ty] || 1) - 1);   // troop level bonus to hp and damage
+const tlvCost = ty => costAt({ scrap: 150, food: 100 }, S.tlv[ty] || 1, 1.7);
+const HEAL_FOOD = 3;
+const healable = () => Math.max(0, Math.min(Object.values(S.wounded).reduce((a, b) => a + b, 0), troopCap() - troopTotal() - (S.train ? S.train.n : 0)));
 const troopTotal = (t = S.troops) => Object.values(t).reduce((a, b) => a + b, 0);
 const troopTxt = (t = S.troops) => Object.keys(TROOPS).filter(k => t[k]).map(k => `${TROOPS[k].icon}${t[k]}`).join(" ") || "no troops";
 
@@ -1283,14 +1290,14 @@ const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,3
 const STAGE_POS2 = [[78,92],[45,87],[18,77],[40,68],[76,62],[62,50],[28,47],[14,35],[42,29],[74,24],[56,13],[26,7]];
 const REGIONS = [{ name: "The Wastelands", from: 1, pos: STAGE_POS, note: "Attack the red camps, send heroes to gather from the green spots." },
                  { name: "The Poison Valley", from: 13, pos: STAGE_POS2, note: "Toxic mist, mutants and the Violet Shadow's ninjas. His fortress waits at the end." }];
-const GATHER_TIME = 45, MAX_OFFLINE = 8 * 3600, SAVE_KEY = "sonKlan.v1";
+const GATHER_TIME = 120, MAX_OFFLINE = 4 * 3600, SAVE_KEY = "sonKlan.v1";
 
 // =====================================================================
 //  DURUM
 // =====================================================================
 function newState() {
   return { res: { scrap: 300, food: 200, crystal: 30 }, b: { hq: 2, scrap: 1, food: 1, reactor: 1, barracks: 1, dojo: 1, lab: 1 }, build: null, train: null,
-    troops: { sword: 10, gun: 0, shield: 0 }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
+    troops: { sword: 10, gun: 0, shield: 0 }, tlv: { sword: 1, gun: 1, shield: 1 }, wounded: { sword: 0, gun: 0, shield: 0 }, form: { rows: {}, send: {}, trow: { sword: "f", gun: "b", shield: "f" } }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
     heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
     inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4 }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20 }], itemSeq: 2,
     summon: { pity: 0, free: "", total: 0 }, stats: { wins: 0, ults: 0 }, ach: {},
@@ -1388,8 +1395,8 @@ const heroLvCost = id => costAt({ crystal: 10, scrap: 50 }, S.heroes[id].lv, 1.4
 const available = id => S.heroes[id] && !S.gathers[id];
 const battleTeam = () => S.team.filter(available);
 const unitPower = (hp, atk) => hp * 0.2 + atk * 2;
-const armyPower = (t, tech = 1) => Object.keys(TROOPS).reduce((s, k) => s + (t[k] || 0) * TROOPS[k].dmg * 3 * tech, 0);
-const teamPower = () => Math.round(battleTeam().reduce((s, id) => { const st = heroStats(id); return s + unitPower(st.hp, st.atk); }, 0) + armyPower(S.troops, 1 + 0.08 * techLv("blades")));
+const armyPower = (t, tech = 1, lv = false) => Object.keys(TROOPS).reduce((s, k) => s + (t[k] || 0) * TROOPS[k].dmg * 3 * tech * (lv ? tMul(k) : 1), 0);
+const teamPower = () => Math.round(battleTeam().reduce((s, id) => { const st = heroStats(id); return s + unitPower(st.hp, st.atk); }, 0) + armyPower(S.troops, 1 + 0.08 * techLv("blades"), true));
 
 // ---- arena ----
 function arenaCheck() {
@@ -1421,9 +1428,9 @@ function stageEnemies(n) {
   return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, hp: Math.round(ENEMIES[k].hp * hs), atk: Math.round(ENEMIES[k].atk * as) }));
 }
 const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
-function stageReward(n, replay) { const m = replay ? 0.4 : 1; return { scrap: Math.round(120 * Math.pow(1.35, n - 1) * m), food: Math.round(80 * Math.pow(1.3, n - 1) * m), crystal: Math.round(8 * Math.pow(1.3, n - 1) * m) }; }
+function stageReward(n, replay) { const m = replay ? 0.4 : 1; return { scrap: Math.round(70 * Math.pow(1.35, n - 1) * m), food: Math.round(50 * Math.pow(1.3, n - 1) * m), crystal: Math.round(5 * Math.pow(1.3, n - 1) * m) }; }
 
-const NODE_TYPES = { scrap: { name: "Scrap Heap", icon: "🔩", base: 160 }, food: { name: "Canned Food Cache", icon: "🥫", base: 120 }, crystal: { name: "Crystal Deposit", icon: "💠", base: 14 } };
+const NODE_TYPES = { scrap: { name: "Scrap Heap", icon: "🔩", base: 100 }, food: { name: "Canned Food Cache", icon: "🥫", base: 70 }, crystal: { name: "Crystal Deposit", icon: "💠", base: 8 } };
 function newNode() {
   let x, y, tries = 0;
   do { x = 10 + Math.random() * 80; y = 8 + Math.random() * 86; tries++; }
@@ -1443,20 +1450,22 @@ function load() {
   for (const it of S.inv) it.name = SLOTS[it.slot].names[it.rarity];
   if (typeof S.troops === "number") S.troops = { sword: S.troops };
   S.troops = Object.assign({ sword: 0, gun: 0, shield: 0 }, S.troops);
+  { const ns = newState(); for (const k of ["tlv", "wounded", "form"]) S[k] = Object.assign(ns[k], S[k]); }
+  if (!S.team.includes("miku")) S.team = ["miku", ...S.team].slice(0, 3);
   S.summon = Object.assign({ pity: 0, free: "", total: 0 }, S.summon); const ns = newState();
   for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {};
   S.arena = Object.assign(newState().arena, S.arena);
   dailyCheck();
   fillNodes();
   const away = Math.min((Date.now() - S.lastTick) / 1000, MAX_OFFLINE);
-  if (away > 60) setTimeout(() => toast("While you were away: " + Object.keys(RES).map(r => `${RES[r].icon}+${fmt(prodRate[r]() * away)}`).join(" ")), 300);
+  if (away > 60) setTimeout(() => toast("While you were away: " + Object.keys(RES).map(r => `${RES[r].icon}${netRate(r) < 0 ? "" : "+"}${fmt(netRate(r) * away)}`).join(" ")), 300);
 }
 
 // ---- zaman akışı ----
 function tick() {
   const now = Date.now(), dt = Math.min(Math.max(0, (now - S.lastTick) / 1000), MAX_OFFLINE);
   S.lastTick = now;
-  for (const r in RES) S.res[r] += prodRate[r]() * dt;
+  for (const r in RES) S.res[r] = Math.max(0, S.res[r] + netRate(r) * dt);
   let changed = false;
   if (S.build && now >= S.build.end) { S.b[S.build.key]++; toast(`✅ ${BUILDINGS[S.build.key].name} reached level ${S.b[S.build.key]}`); S.build = null; changed = true; }
   if (S.train && now >= S.train.end) { const ty = S.train.type || "sword"; S.troops[ty] += S.train.n; toast(`${TROOPS[ty].icon} ${S.train.n} ${TROOPS[ty].name} trained`); S.train = null; changed = true; }
@@ -1475,7 +1484,7 @@ function progress(key) {
   const now = Date.now(); return { frac: Math.min(1, (now - t.start) / (t.end - t.start)), left: (t.end - now) / 1000 };
 }
 function live() {
-  const chips = [...Object.keys(RES).map(r => `${RES[r].icon} ${fmt(S.res[r])}<small>+${prodRate[r]().toFixed(r === "crystal" ? 2 : 1)}/s</small>`),
+  const chips = [...Object.keys(RES).map(r => `${RES[r].icon} ${fmt(S.res[r])}<small${netRate(r) < 0 ? ' style="color:var(--red)"' : ""}>${netRate(r) < 0 ? "" : "+"}${netRate(r).toFixed(r === "crystal" ? 2 : 1)}/s</small>`),
     `🥷 ${troopTotal()}<small>troops</small>`, `💪 ${teamPower()}<small>power</small>`];
   setHTML($("top"), chips.map(c => `<div class="chip">${c}</div>`).join(""));
   const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
@@ -1506,7 +1515,7 @@ function render() {
 function buildingCard(k) {
   const d = BUILDINGS[k], lv = S.b[k], cost = costAt(d.cost, lv), time = d.time * Math.pow(TIME_GROWTH, lv - 1);
   const capped = k !== "hq" && lv >= S.b.hq;
-  const info = { hq: `Max level for other buildings: ${lv}`, scrap: `${prodRate.scrap().toFixed(1)} scrap/s`, food: `${prodRate.food().toFixed(1)} food/s`,
+  const info = { hq: `Max level for other buildings: ${lv}`, scrap: `${prodRate.scrap().toFixed(1)} scrap/s`, food: `${prodRate.food().toFixed(1)} food/s · army eats ${upkeep().toFixed(2)}/s`,
     reactor: `${prodRate.crystal().toFixed(2)} Ki crystal/s`, barracks: `Troop capacity ${troopCap()} · training speed x${trainSpeed().toFixed(2)}`,
     dojo: `Max hero level: ${heroCap()}`, lab: `Max research level: ${techMax()}` }[k];
   const building = S.build && S.build.key === k;
@@ -1531,7 +1540,7 @@ function heroCard(id) {
     ${gathering ? bar("g:" + id, "Toplama:") : ""}
     ${starRow(id)}
     <div class="btns"><button class="b" data-act="lvl" data-arg="${id}" ${needAttr(cost, own.lv >= heroCap())}>${own.lv >= heroCap() ? "Upgrade Dojo" : `Level ↑ ${costTxt(cost)}`}</button>
-    <button class="b ${inTeam ? "alt" : "teal"}" data-act="team" data-arg="${id}">${inTeam ? "Remove from team" : "Add to team"}</button></div></div>`;
+    ${id === "miku" ? `<span class="tag" style="align-self:center;background:var(--gold);color:#2a1d00">Clan leader</span>` : `<button class="b ${inTeam ? "alt" : "teal"}" data-act="team" data-arg="${id}">${inTeam ? "Remove from team" : "Add to team"}</button>`}</div></div>`;
 }
 
 function starRow(id) {
@@ -1585,12 +1594,16 @@ const VIEWS = {
   army() {
     const cap = troopCap(), tot = troopTotal(), queued = S.train ? S.train.n : 0, room = cap - tot - queued;
     let h = `<h2>Army <span class="lv">${tot}/${cap}</span></h2>
-      <p class="note">+50% damage against the countered class: 🗡️ Swordsman → 🎯 Gunner → 🛡️ Guardian → 🗡️ Swordsman.<br>Enemies: Raider, Hound, Crimson Mask 🗡️ · Rusted Robot 🛡️ · Sniper 🎯</p>`;
+      <p class="note">+50% damage against the countered class: 🗡️ Swordsman → 🎯 Gunner → 🛡️ Guardian → 🗡️ Swordsman.<br>Enemies: Raider, Hound, Crimson Mask 🗡️ · Rusted Robot 🛡️ · Sniper 🎯</p>
+      <div class="card"><div class="desc">Upkeep: the army eats 🥫${(upkeep() * 60).toFixed(1)} per minute${hungry() ? ` · <b style="color:var(--red)">Hungry: troops deal 30% less damage</b>` : ""}</div>
+      ${healable() ? `<div class="btns"><button class="b teal" data-act="heal" ${needAttr({ food: healable() * HEAL_FOOD })}>Heal ${healable()} wounded · 🥫${healable() * HEAL_FOOD}</button></div>` : ""}</div>`;
     if (S.train) h += `<div class="card"><div class="desc">${TROOPS[S.train.type || "sword"].icon} ${S.train.n} ${TROOPS[S.train.type || "sword"].name} in training</div>${bar("train")}</div>`;
     for (const ty in TROOPS) {
       const T = TROOPS[ty];
-      h += `<div class="card"><div class="row"><div class="ico">${T.icon}</div><div class="grow"><div class="name">${T.name} <span class="lv">${S.troops[ty]}</span></div>
-        <div class="desc">${T.desc}</div><div class="desc">❤️ ${T.hp} · ⚔️ ${T.dmg} / troop</div></div></div><div class="btns">`;
+      const tl = S.tlv[ty], tc = tlvCost(ty);
+      h += `<div class="card"><div class="row"><div class="ico">${T.icon}</div><div class="grow"><div class="name">${T.name} <span class="lv">Lv ${tl} · ${S.troops[ty]} ready${S.wounded[ty] ? ` · ${S.wounded[ty]} wounded` : ""}</span></div>
+        <div class="desc">${T.desc}</div><div class="desc">❤️ ${Math.round((T.hp + 6 * (S.b.barracks - 1)) * tMul(ty))} · ⚔️ ${(T.dmg * tMul(ty)).toFixed(2)} / troop</div></div></div><div class="btns">
+        <button class="b alt" data-act="tlv" data-arg="${ty}" ${needAttr(tc, tl >= S.b.barracks)}>${tl >= S.b.barracks ? "Max level · upgrade Barracks" : `Train Lv ${tl + 1} · ${costTxt(tc)}`}</button></div><div class="btns">`;
       for (const n of [...new Set([5, 10, room])]) {
         if (n <= 0) continue;
         const c = {}; for (const r in T.cost) c[r] = T.cost[r] * n;
@@ -1715,7 +1728,7 @@ const ACT = {
     SND.play("star"); pay(c); o.shards -= need; o.stars++; toast(`⭐ ${HEROES[id].name} reached ${o.stars} stars!`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
   arena() { if (S.stage <= ARENA_UNLOCK) return toast(`Arena unlocks after Camp ${ARENA_UNLOCK}`); openSheet(arenaHtml); },
-  arenaFight(i) { closeSheet(); startArena(+i); },
+  arenaFight(i) { formSheet("arena", +i); },
   arenaRefresh() { genRivals(); refreshSheet(); save(); },
   hsheet(id) { openSheet(() => heroCard(id)); },
   train(arg) {
@@ -1728,6 +1741,7 @@ const ACT = {
     qAdd("lvl"); pay(c); S.heroes[id].lv++; toast(`⬆️ ${HEROES[id].name} seviye ${S.heroes[id].lv}`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
   team(id) {
+    if (id === "miku") return toast("Miku leads the clan and always fights");
     if (S.team.includes(id)) S.team = S.team.filter(x => x !== id);
     else if (S.team.length >= 3) return toast("Team is full (max 3)");
     else S.team.push(id);
@@ -1744,11 +1758,21 @@ const ACT = {
     S.gathers[hid] = { nodeId: nd.id, type: nd.type, amount: Math.round(nd.amount * (sh ? 1.5 : 1)), start: Date.now(), end: Date.now() + GATHER_TIME * (sh ? 0.6 : 1) * 1000 };
     qAdd("gather"); toast(`${HEROES[hid].name} went gathering`); closeSheet(); render(); save();
   },
-  attack(n) {
-    n = +n; closeSheet();
+  attack(n) { formSheet("stage", +n); },
+  fight(arg) {
+    const [kind, a] = arg.split(":"), n = +a; closeSheet();
+    if (kind === "arena") return startArena(n);
+    if (kind === "boss") return S.story.colossus ? startWorldBoss() : playStory("colossus", startWorldBoss);
     const pre = STORY_PRE[n];
     if (pre && !S.story[pre] && n === S.stage) playStory(pre, () => startBattle(n)); else startBattle(n);
   },
+  frow(id) { S.form.rows[id] = heroRow(id) === "f" ? "b" : "f"; refreshSheet(); save(); },
+  trow(ty) { S.form.trow[ty] = S.form.trow[ty] === "f" ? "b" : "f"; refreshSheet(); save(); },
+  tsend(arg) { const [ty, d] = arg.split(":"); S.form.send[ty] = clamp(sendTroops()[ty] + +d, 0, S.troops[ty]); refreshSheet(); save(); },
+  tlv(ty) { const c = tlvCost(ty); if (S.tlv[ty] >= S.b.barracks || !canPay(c)) return; pay(c); S.tlv[ty]++; toast(`${TROOPS[ty].name} reached level ${S.tlv[ty]}`); render(); save(); },
+  heal() { const n = healable(); if (!n || !canPay({ food: n * HEAL_FOOD })) return;
+    let left = n; for (const ty in TROOPS) { const h = Math.min(S.wounded[ty], left); S.wounded[ty] -= h; S.troops[ty] += h; left -= h; }
+    pay({ food: n * HEAL_FOOD }); toast(`${n} wounded troops are back in the ranks`); render(); save(); },
   slot(arg) {
     const [hid, sl] = arg.split(":");
     openSheet(() => {
@@ -1805,7 +1829,7 @@ const ACT = {
     else { for (const k in r) S.res[k] += r[k]; toast(`Login reward: ${costTxt(r)}`); }
     render(); save();
   },
-  wboss() { if (!S.story.colossus) playStory("colossus", startWorldBoss); else startWorldBoss(); },
+  wboss() { formSheet("boss", 0); },
   wbclaim(i) {
     const t = WB_TIERS[+i]; if (!t || S.wboss.claimed[i] || S.wboss.dmg < t.dmg) return;
     S.wboss.claimed[i] = true; for (const k in t.rw) S.res[k] += t.rw[k]; SND.play("coin");
@@ -1975,29 +1999,30 @@ const lane = i => B.gTop + 30 + (i % 4) * ((B.gBot - B.gTop - 40) / 3.5);
 const sideX = (side, x) => side === "p" ? x : B.W - x;
 
 // Kahraman birimi (oyuncu veya arena rakibi)
-function addHeroes(side, list, statsOf) {
+function addHeroes(side, list, statsOf, rows) {
   const ids = new Set(list);
   list.forEach((id, i) => {
     const st = statsOf(id), bond = (id === "miku" && ids.has("kagari")) || (id === "kagari" && ids.has("miku")) ? 1.1 : 1;
-    B.units.push(makeUnit(id, side, st.hp, st.atk * bond, sideX(side, 110 - (COMBAT[id].range > 60 ? 50 : 0)), lane(i + 0.5),
+    B.units.push(makeUnit(id, side, st.hp, st.atk * bond, sideX(side, rows ? (heroRow(id) === "f" ? 160 : 75) : 110 - (COMBAT[id].range > 60 ? 50 : 0)), lane(i + 0.5),
       { isHero: true, kiMul: 1 + (st.ki || 0) / 100, energy: 10 * ((st.stars || 1) - 1), healMul: id === "hotaru" && ids.has("miku") ? 1.15 : 1 }));
   });
 }
 // Asker birimleri: türlere göre en fazla 12 figür
-function addArmy(side, troops) {
+function addArmy(side, troops, rows) {
   const total = Object.values(troops).reduce((a, b) => a + b, 0);
   B.army[side] = {};
   if (!total) return;
   const sprites = Math.min(total, 12);
-  const atkM = side === "p" ? 1 + 0.08 * techLv("blades") : 1, hpM = side === "p" ? 1 + 0.08 * techLv("armor") : 1;
+  const atkM = side === "p" ? (1 + 0.08 * techLv("blades")) * (hungry() ? 0.7 : 1) : 1, hpM = side === "p" ? 1 + 0.08 * techLv("armor") : 1;
   let i = 0;
   for (const type in TROOPS) {
     const cnt = troops[type] || 0; if (!cnt) continue;
     const n = Math.max(1, Math.round(sprites * cnt / total)), T = TROOPS[type];
     B.army[side][type] = { sent: cnt, sprites: n };
     for (let k = 0; k < n; k++, i++) {
-      const x = sideX(side, (type === "gun" ? 20 : type === "shield" ? 70 : 45) + (k % 2) * 16);
-      B.units.push(makeUnit(T.kind, side, Math.round((T.hp + 6 * (S.b.barracks - 1)) * hpM), cnt * T.dmg * atkM / n, x, lane(i) + (i % 2) * 14, { ttype: type }));
+      const x = sideX(side, (rows ? (rows[type] === "f" ? 135 : 30) : type === "gun" ? 20 : type === "shield" ? 70 : 45) + (k % 2) * 16);
+      const lm = side === "p" ? tMul(type) : 1;
+      B.units.push(makeUnit(T.kind, side, Math.round((T.hp + 6 * (S.b.barracks - 1)) * hpM * lm), cnt * T.dmg * atkM * lm / n, x, lane(i) + (i % 2) * 14, { ttype: type }));
     }
   }
 }
@@ -2019,12 +2044,35 @@ function openBattleUI() {
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA" : "FIGHT", "#ffd76a", 22);
 }
 
+// formation: hero rows and which troops go to battle
+const heroRow = id => S.form.rows[id] || (COMBAT[id].range > 60 ? "b" : "f");
+const sendTroops = () => { const t = {}; for (const ty in TROOPS) t[ty] = Math.min(S.troops[ty], S.form.send[ty] ?? S.troops[ty]); return t; };
+function formSheet(kind, arg) {
+  openSheet(() => {
+    let foesHtml;
+    if (kind === "stage") foesHtml = stageEnemies(arg).map(e => `${TROOPS[CLASS[e.kind]].icon} ${e.name}`).join(" · ");
+    else if (kind === "arena") { const rv = S.arena.rivals[arg]; foesHtml = rv.heroes.map(id => HEROES[id].name).join(" · ") + " + " + troopTxt(rv.troops); }
+    else foesHtml = "🛡️ Iron Colossus (Guardian class: Gunners counter it)";
+    const send = sendTroops(), team = battleTeam();
+    const rowBtn = (act, arg2, row) => `<button class="b ${row === "f" ? "" : "alt"}" style="min-width:76px" data-act="${act}" data-arg="${arg2}">${row === "f" ? "Front" : "Back"}</button>`;
+    return `<h2>Formation</h2>
+      <div class="desc" style="margin-bottom:12px">Enemy: ${foesHtml}</div>
+      <div class="card">${team.map(id => `<div class="row" style="margin:4px 0">${avatar(id, 40)}<div class="grow"><div class="name">${HEROES[id].name}</div><div class="desc">${HEROES[id].role}</div></div>${rowBtn("frow", id, heroRow(id))}</div>`).join("")}
+        <div class="desc" style="margin-top:8px">Front row meets the enemy first. Put fragile and ranged heroes in the back</div></div>
+      <div class="card">${Object.keys(TROOPS).map(ty => `<div class="row" style="margin:6px 0"><div class="ico" style="font-size:22px;width:28px">${TROOPS[ty].icon}</div>
+        <div class="grow"><div class="name">${TROOPS[ty].name} <span class="lv">${send[ty]} / ${S.troops[ty]}</span></div></div>
+        <button class="b alt" data-act="tsend" data-arg="${ty}:-5" ${send[ty] ? "" : "disabled"}>−5</button><button class="b alt" data-act="tsend" data-arg="${ty}:5" ${send[ty] < S.troops[ty] ? "" : "disabled"}>+5</button>
+        ${rowBtn("trow", ty, S.form.trow[ty])}</div>`).join("")}
+        ${hungry() ? `<div class="desc" style="color:var(--red)">Your army is hungry: troops deal 30% less damage</div>` : ""}</div>
+      <button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length ? "" : "disabled"}>⚔️ Fight</button>`;
+  });
+}
 function startBattle(n) {
   const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
   if (!initBattle(`Camp ${n}`, "stage")) return;
   B.stage = n;
-  addHeroes("p", team, heroStats);
-  addArmy("p", S.troops);
+  addHeroes("p", team, heroStats, true);
+  addArmy("p", sendTroops(), S.form.trow);
   stageEnemies(n).forEach((e, i) => B.units.push(makeUnit(e.kind, "e", e.hp, e.atk, B.W - 70 - (i % 2) * 40 - (COMBAT[e.kind].range > 100 ? 40 : 0), lane(i + 0.3), { name: e.name })));
   openBattleUI();
 }
@@ -2035,8 +2083,8 @@ function startArena(idx) {
   const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
   if (!initBattle(`🏟️ ${rv.name}`, "arena")) return;
   S.arena.tickets--; B.rival = idx;
-  addHeroes("p", team, heroStats);
-  addArmy("p", S.troops);
+  addHeroes("p", team, heroStats, true);
+  addArmy("p", sendTroops(), S.form.trow);
   addHeroes("e", rv.heroes, id => ({ ...baseStats(id, rv.lv, rv.stars), ki: 0, stars: rv.stars }));
   addArmy("e", rv.troops);
   openBattleUI();
@@ -2046,7 +2094,7 @@ function startWorldBoss() {
   const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
   if (!initBattle("⚙️ Iron Colossus", "boss")) return;
   S.wboss.tries--;
-  addHeroes("p", team, heroStats); addArmy("p", S.troops);
+  addHeroes("p", team, heroStats, true); addArmy("p", sendTroops(), S.form.trow);
   const st = colossusStats(); B.units.push(makeUnit("colossus", "e", st.hp, st.atk, B.W - 90, (B.gTop + B.gBot) / 2, { name: "Iron Colossus" }));
   B.bossMax = st.hp; openBattleUI();
 }
@@ -2066,6 +2114,7 @@ function dmg(src, t, amount, color) {
   if (src && src.side) {
     if (B.st[src.side].seal > 0) d *= 1.3;
     if (src.kind === "miku" && src.hp < src.maxHp / 2) d *= 1.25;
+    if (src.kind !== "miku" && findHero("miku", src.side)) d *= 1.1;
     if (src.kind === "kagari" && t.burn > 0) d *= 1.2;
     const a = CLASS[src.kind], b = CLASS[t.kind];
     if (a && b && BEATS[a] === b) { d *= 1.5; counter = true; }
@@ -2207,6 +2256,7 @@ function separate() {
     const a = al[i], b = al[j], dx = b.x - a.x, dy = (b.y - a.y) * 1.6, d = Math.hypot(dx, dy) || 0.01, min = 30;
     if (d < min) { const p = (min - d) / 2, nx = dx / d, ny = dy / d / 1.6; a.x -= nx * p; a.y -= ny * p; b.x += nx * p; b.y += ny * p; }
   }
+  for (const u of al) { u.x = clamp(u.x, 28, B.W - 28); u.y = clamp(u.y, B.gTop + 10, B.gBot); }
 }
 function updateBattle(dt) {
   if (!B) return;
@@ -2260,6 +2310,7 @@ function drawBattle() {
     const mg = c.createRadialGradient(mx, my, 10, mx, my, 160); mg.addColorStop(0, "#7dff6a22"); mg.addColorStop(1, "#7dff6a00"); c.fillStyle = mg; c.fillRect(mx - 160, my - 160, 320, 320); } }
   c.fillStyle = valley ? "#26301e" : "#3a2c20"; for (const d of B.debris) { c.beginPath(); c.ellipse(d.x * W, B.gTop + d.y * (H - B.gTop - 120), d.r * 2, d.r, 0, 0, ART.TAU); c.fill(); }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
+  for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
     if (u.hp <= 0 && u.deadT > 0.9) continue;
     const sc = usc(u), st = B.st[u.side];
@@ -2332,11 +2383,11 @@ function troopLosses() {
   let total = 0; const parts = [];
   for (const type in B.army.p || {}) {
     const a = B.army.p[type], dead = B.units.filter(u => u.side === "p" && u.ttype === type && u.hp <= 0).length;
-    const lost = Math.min(S.troops[type] || 0, Math.round(a.sent * dead / a.sprites));
-    S.troops[type] = Math.max(0, (S.troops[type] || 0) - lost); total += lost;
-    if (lost) parts.push(`${TROOPS[type].icon}${lost}`);
+    const lost = Math.min(S.troops[type] || 0, Math.round(a.sent * dead / a.sprites)), hurt = Math.floor(lost / 2);
+    S.troops[type] = Math.max(0, (S.troops[type] || 0) - lost); S.wounded[type] += hurt; total += lost;
+    if (lost) parts.push(`${TROOPS[type].icon}${lost - hurt} dead, ${hurt} wounded`);
   }
-  return total ? parts.join(" ") : "none";
+  return total ? parts.join(" · ") : "none";
 }
 function giveShards(n) {
   const owned = Object.keys(S.heroes), got = {};
