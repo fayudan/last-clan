@@ -119,6 +119,7 @@
   .hb .bar { height: 5px; margin-top: 4px; }
   .hb .hp .fill { background: var(--ok); transition: none; } .hb .ki .fill { background: var(--ki); transition: none; }
   .hb.ready { border-color: var(--gold); background: #2a2614; }
+  .hb.cur { transform: translateY(-6px); border-color: var(--t1); }
   .hb.ready::after { content: "ULT"; position: absolute; top: -10px; left: 50%; transform: translateX(-50%) rotate(-4deg); background: var(--gold); color: #2a1d00; border: 2px solid var(--ink); font-size: 10px; font-weight: 700; padding: 0 8px; border-radius: 4px; }
   .hb.dead { opacity: .3; filter: grayscale(1); }
   #banner { position: absolute; left: 0; right: 0; top: 30%; display: flex; align-items: center; justify-content: center; gap: 12px; pointer-events: none;
@@ -175,7 +176,7 @@
 <div id="sheet" hidden><div id="sheetBox"></div></div>
 <div id="battle" hidden>
   <canvas id="bc"></canvas>
-  <div id="btop"><div class="t" id="btitle"></div><button class="b" id="bspeed">Speed x1</button><button class="b" id="bauto">Auto ult</button></div>
+  <div id="btop"><div class="t" id="btitle"></div><button class="b" id="bspeed">Speed x1</button><button class="b" id="bauto">Auto</button></div>
   <div id="banner"></div>
   <div id="bheroes"></div>
   <div id="bresult" hidden></div>
@@ -1172,9 +1173,9 @@ const heroCap = () => 5 * S.b.dojo;
 
 // Asker türleri (karşı sınıf üçgeni: Kılıççı > Nişancı > Muhafız > Kılıççı)
 const TROOPS = {
-  sword:  { name: "Swordsman", icon: "🗡️", kind: "troop",       hp: 40, dmg: 0.8,  cost: { food: 8, scrap: 4 },   desc: "Fast melee fighter. Cuts down Gunners." },
-  gun:    { name: "Gunner", icon: "🎯", kind: "troopGun",    hp: 28, dmg: 0.9,  cost: { food: 6, scrap: 8 },   desc: "Fires from the back. Pierces Guardian armor." },
-  shield: { name: "Guardian", icon: "🛡️", kind: "troopShield", hp: 65, dmg: 0.55, cost: { food: 10, scrap: 10 }, desc: "Heavy shield wall. Stops Swordsmen." },
+  sword:  { name: "Swordsman", icon: "🗡️", kind: "troop",       hp: 40, dmg: 0.8,  cost: { food: 8, scrap: 4 },   desc: "Backs your heroes: +0.5% hero attack each." },
+  gun:    { name: "Gunner", icon: "🎯", kind: "troopGun",    hp: 28, dmg: 0.9,  cost: { food: 6, scrap: 8 },   desc: "Backs your heroes: +1% Ki gain each." },
+  shield: { name: "Guardian", icon: "🛡️", kind: "troopShield", hp: 65, dmg: 0.55, cost: { food: 10, scrap: 10 }, desc: "Backs your heroes: +0.8% hero HP each." },
 };
 const tMul = ty => 1 + 0.15 * ((S.tlv[ty] || 1) - 1);   // troop level bonus to hp and damage
 const tlvCost = ty => costAt({ scrap: 150, food: 100 }, S.tlv[ty] || 1, 1.7);
@@ -1297,7 +1298,7 @@ const GATHER_TIME = 120, MAX_OFFLINE = 4 * 3600, SAVE_KEY = "sonKlan.v1";
 // =====================================================================
 function newState() {
   return { res: { scrap: 300, food: 200, crystal: 30 }, b: { hq: 2, scrap: 1, food: 1, reactor: 1, barracks: 1, dojo: 1, lab: 1 }, build: null, train: null,
-    troops: { sword: 10, gun: 0, shield: 0 }, tlv: { sword: 1, gun: 1, shield: 1 }, wounded: { sword: 0, gun: 0, shield: 0 }, form: { rows: {}, send: {}, trow: { sword: "f", gun: "b", shield: "f" } }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
+    troops: { sword: 10, gun: 0, shield: 0 }, tlv: { sword: 1, gun: 1, shield: 1 }, wounded: { sword: 0, gun: 0, shield: 0 }, form: { cell: {} }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
     heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
     inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4 }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20 }], itemSeq: 2,
     summon: { pity: 0, free: "", total: 0 }, stats: { wins: 0, ults: 0 }, ach: {},
@@ -1425,7 +1426,9 @@ function stageEnemies(n) {
   const list = n === 24 ? ["violet", "shade", "shade", "toxic"] : n % 5 === 0 ? [n > 12 ? "warlord" : "boss", pick(), pick()]
                            : Array.from({ length: n === 1 ? 2 : n >= 20 ? 5 : n >= 8 ? 4 : 3 }, pick);
   const hs = Math.pow(1.3, Math.min(n, 12) - 1) * Math.pow(1.09, Math.max(0, n - 12)), as = Math.pow(1.2, Math.min(n, 12) - 1) * Math.pow(1.06, Math.max(0, n - 12));
-  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, hp: Math.round(ENEMIES[k].hp * hs), atk: Math.round(ENEMIES[k].atk * as) }));
+  // turn-based heroes fight without troops: scale later camps down (fitted by simulating ~75% wins at hero level ≈ camp number)
+  const tb = (n <= 8 ? 1 : n <= 12 ? 0.72 : 0.34 * Math.pow(0.94, n - 15)) * (n > 8 && (n % 5 === 0 || n === 24) ? 0.9 : 1);
+  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, hp: Math.round(ENEMIES[k].hp * hs * tb), atk: Math.round(ENEMIES[k].atk * as * tb) }));
 }
 const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
 function stageReward(n, replay) { const m = replay ? 0.4 : 1; return { scrap: Math.round(70 * Math.pow(1.35, n - 1) * m), food: Math.round(50 * Math.pow(1.3, n - 1) * m), crystal: Math.round(5 * Math.pow(1.3, n - 1) * m) }; }
@@ -1536,7 +1539,7 @@ function heroCard(id) {
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
       return `<button class="slot" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}</div>
     <div class="desc" style="margin-top:6px">${d.bio}</div>
-    <div class="skills">${d.skills.map(s => `<div><b>${s[0]}</b> <i>${s[1]}</i> — ${s[2]}</div>`).join("")}${bonds}</div>
+    <div class="skills">${d.skills.filter(s => !s[1].startsWith("Active")).map(s => `<div><b>${s[0]}</b> <i>${s[1]}</i> — ${s[2]}</div>`).join("")}${bonds}</div>
     ${gathering ? bar("g:" + id, "Toplama:") : ""}
     ${starRow(id)}
     <div class="btns"><button class="b" data-act="lvl" data-arg="${id}" ${needAttr(cost, own.lv >= heroCap())}>${own.lv >= heroCap() ? "Upgrade Dojo" : `Level ↑ ${costTxt(cost)}`}</button>
@@ -1594,7 +1597,7 @@ const VIEWS = {
   army() {
     const cap = troopCap(), tot = troopTotal(), queued = S.train ? S.train.n : 0, room = cap - tot - queued;
     let h = `<h2>Army <span class="lv">${tot}/${cap}</span></h2>
-      <p class="note">+50% damage against the countered class: 🗡️ Swordsman → 🎯 Gunner → 🛡️ Guardian → 🗡️ Swordsman.<br>Enemies: Raider, Hound, Crimson Mask 🗡️ · Rusted Robot 🛡️ · Sniper 🎯</p>
+      <p class="note">Troops don't fight on the grid: they support your heroes. More and higher level troops make every hero stronger. After a hard battle some troops are lost or wounded</p>
       <div class="card"><div class="desc">Upkeep: the army eats 🥫${(upkeep() * 60).toFixed(1)} per minute${hungry() ? ` · <b style="color:var(--red)">Hungry: troops deal 30% less damage</b>` : ""}</div>
       ${healable() ? `<div class="btns"><button class="b teal" data-act="heal" ${needAttr({ food: healable() * HEAL_FOOD })}>Heal ${healable()} wounded · 🥫${healable() * HEAL_FOOD}</button></div>` : ""}</div>`;
     if (S.train) h += `<div class="card"><div class="desc">${TROOPS[S.train.type || "sword"].icon} ${S.train.n} ${TROOPS[S.train.type || "sword"].name} in training</div>${bar("train")}</div>`;
@@ -1627,7 +1630,7 @@ const VIEWS = {
           <div class="desc">Day ${i + 1}</div><div style="font-size:11px;font-weight:700">${r.shards ? "⭐" + r.shards : r.item ? "🎁" : costTxt(r)}</div>${i < ld ? "✅" : ""}</div>`; }).join("")}</div>
       <button class="b teal full" style="margin-top:8px" data-act="login" ${ready ? "" : "disabled"}>${ready ? `Claim day ${ld + 1}: ${loginTxt(LOGIN[ld])}` : "Come back tomorrow"}</button></div>
       <h2>Weekly Boss · Iron Colossus</h2><div class="card"><div class="row"><div class="ico">⚙️</div><div class="grow"><div class="name">Iron Colossus <span class="lv">❤️ ${fmt(cs.hp)} · ⚔️ ${cs.atk}</span></div>
-        <div class="desc">Deal as much damage as you can in 90s. No troops are lost. ${W.tries}/2 tries today.</div><div class="desc">This week: <b>${fmt(W.dmg)}</b> damage · best hit ${fmt(W.best)}</div></div></div>
+        <div class="desc">Deal as much damage as you can in 8 rounds. No troops are lost. ${W.tries}/2 tries today.</div><div class="desc">This week: <b>${fmt(W.dmg)}</b> damage · best hit ${fmt(W.best)}</div></div></div>
         ${WB_TIERS.map((t, i) => { const ok = W.dmg >= t.dmg, got = W.claimed[i];
           return `<div class="row" style="margin-top:6px"><div class="grow desc">${t.dmg / 1000}K damage → ${costTxt(t.rw)}${t.shards ? ` + ⭐${t.shards}` : ""}</div>${got ? "✅" : `<button class="b ${ok ? "teal" : "alt"}" data-act="wbclaim" data-arg="${i}" ${ok ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}
         <button class="b full" style="margin-top:8px" data-act="wboss" ${W.tries > 0 && battleTeam().length ? "" : "disabled"}>⚔️ Fight the Colossus</button></div>
@@ -1685,7 +1688,7 @@ function stageSheet(n) {
       ${en.map(e => `<div class="row" style="margin:4px 0"><div class="grow"><div class="name">${TROOPS[CLASS[e.kind]].icon} ${e.name}</div><div class="desc">❤️ ${e.hp} · ⚔️ ${e.atk}</div></div></div>`).join("")}
       <div class="desc" style="margin:10px 0">Reward: ${costTxt(rw)}${unlock && !replay ? ` · <b style="color:#ffc93c">${HEROES[unlock].name} joins</b>` : ""}</div>
       <div class="desc" style="margin-bottom:10px">Team: ${team.map(id => HEROES[id].name).join(", ") || "none"} + ${troopTxt()}${busy.length ? ` (${busy.join(", ")} gathering)` : ""}</div>
-      <div class="desc" style="margin-bottom:10px">Tip: 🗡️ > 🎯 > 🛡️ > 🗡️ — train troops that counter the enemy class.</div>
+      <div class="desc" style="margin-bottom:10px">Turn based: on each hero turn tap a red target. Tap a hero card when its Ki is full to use the ult</div>
       <button class="b full" data-act="attack" data-arg="${n}" ${team.length ? "" : "disabled"}>⚔️ Attack</button>`;
   });
 }
@@ -1766,9 +1769,12 @@ const ACT = {
     const pre = STORY_PRE[n];
     if (pre && !S.story[pre] && n === S.stage) playStory(pre, () => startBattle(n)); else startBattle(n);
   },
-  frow(id) { S.form.rows[id] = heroRow(id) === "f" ? "b" : "f"; refreshSheet(); save(); },
-  trow(ty) { S.form.trow[ty] = S.form.trow[ty] === "f" ? "b" : "f"; refreshSheet(); save(); },
-  tsend(arg) { const [ty, d] = arg.split(":"); S.form.send[ty] = clamp(sendTroops()[ty] + +d, 0, S.troops[ty]); refreshSheet(); save(); },
+  fcell(i) {
+    i = +i; const cells = teamCells(battleTeam()), at = Object.keys(cells).find(id => cells[id] === i);
+    if (!fsel) { fsel = at || null; return refreshSheet(); }
+    if (at && at !== fsel) cells[at] = cells[fsel];
+    cells[fsel] = i; Object.assign(S.form.cell, cells); fsel = null; refreshSheet(); save();
+  },
   tlv(ty) { const c = tlvCost(ty); if (S.tlv[ty] >= S.b.barracks || !canPay(c)) return; pay(c); S.tlv[ty]++; toast(`${TROOPS[ty].name} reached level ${S.tlv[ty]}`); render(); save(); },
   heal() { const n = healable(); if (!n || !canPay({ food: n * HEAL_FOOD })) return;
     let left = n; for (const ty in TROOPS) { const h = Math.min(S.wounded[ty], left); S.wounded[ty] -= h; S.troops[ty] += h; left -= h; }
@@ -1995,41 +2001,49 @@ const foes = u => B.units.filter(x => x.side !== u.side && x.hp > 0);
 const allies = u => B.units.filter(x => x.side === u.side && x.hp > 0);
 const allyHeroes = u => allies(u).filter(x => x.isHero);
 const findHero = (id, side) => B.units.find(x => x.kind === id && x.isHero && x.hp > 0 && (!side || x.side === side));
-const lane = i => B.gTop + 30 + (i % 4) * ((B.gBot - B.gTop - 40) / 3.5);
-const sideX = (side, x) => side === "p" ? x : B.W - x;
 
-// Kahraman birimi (oyuncu veya arena rakibi)
-function addHeroes(side, list, statsOf, rows) {
-  const ids = new Set(list);
-  list.forEach((id, i) => {
-    const st = statsOf(id), bond = (id === "miku" && ids.has("kagari")) || (id === "kagari" && ids.has("miku")) ? 1.1 : 1;
-    B.units.push(makeUnit(id, side, st.hp, st.atk * bond, sideX(side, rows ? (heroRow(id) === "f" ? 160 : 75) : 110 - (COMBAT[id].range > 60 ? 50 : 0)), lane(i + 0.5),
-      { isHero: true, kiMul: 1 + (st.ki || 0) / 100, energy: 10 * ((st.stars || 1) - 1), healMul: id === "hotaru" && ids.has("miku") ? 1.15 : 1 }));
-  });
+// ---- 3x3 grid per side. cell = col * 3 + row, col 0 = back, col 2 = front ----
+const FRONT_FIRST = [7, 6, 8, 4, 3, 5, 1, 0, 2], BACK_FIRST = [1, 0, 2, 4, 3, 5, 7, 6, 8];
+const isRanged = k => COMBAT[k].range > 60;
+const colOf = cell => Math.floor(cell / 3);
+function cellXY(side, cell) {
+  const half = B.W / 2, x = half * (0.2 + colOf(cell) * 0.3), y = B.gTop + 40 + (cell % 3) * (B.gBot - B.gTop - 40) / 2.4;
+  return [side === "p" ? x : B.W - x, y];
 }
-// Asker birimleri: türlere göre en fazla 12 figür
-function addArmy(side, troops, rows) {
-  const total = Object.values(troops).reduce((a, b) => a + b, 0);
-  B.army[side] = {};
-  if (!total) return;
-  const sprites = Math.min(total, 12);
-  const atkM = side === "p" ? (1 + 0.08 * techLv("blades")) * (hungry() ? 0.7 : 1) : 1, hpM = side === "p" ? 1 + 0.08 * techLv("armor") : 1;
-  let i = 0;
-  for (const type in TROOPS) {
-    const cnt = troops[type] || 0; if (!cnt) continue;
-    const n = Math.max(1, Math.round(sprites * cnt / total)), T = TROOPS[type];
-    B.army[side][type] = { sent: cnt, sprites: n };
-    for (let k = 0; k < n; k++, i++) {
-      const x = sideX(side, (rows ? (rows[type] === "f" ? 135 : 30) : type === "gun" ? 20 : type === "shield" ? 70 : 45) + (k % 2) * 16);
-      const lm = side === "p" ? tMul(type) : 1;
-      B.units.push(makeUnit(T.kind, side, Math.round((T.hp + 6 * (S.b.barracks - 1)) * hpM * lm), cnt * T.dmg * atkM * lm / n, x, lane(i) + (i % 2) * 14, { ttype: type }));
-    }
-  }
+// melee kinds fill the front first, ranged the back; cells already in `used` are skipped
+function autoCells(kinds, used = new Set()) {
+  return kinds.map(k => { const c = (isRanged(k) ? BACK_FIRST : FRONT_FIRST).find(i => !used.has(i)); used.add(c); return c; });
+}
+function teamCells(team) {
+  const used = new Set(), out = {};
+  for (const id of team) { const c = S.form.cell[id]; if (c >= 0 && c < 9 && !used.has(c)) { out[id] = c; used.add(c); } }
+  const rest = team.filter(id => !(id in out));
+  autoCells(rest, used).forEach((c, i) => out[rest[i]] = c);
+  return out;
+}
+// troops back the heroes instead of fighting: Swordsman → attack, Guardian → HP, Gunner → Ki gain
+function troopBonus(t, own) {
+  const m = ty => (t[ty] || 0) * (own ? tMul(ty) * (hungry() ? 0.7 : 1) : 1);
+  return { atk: 0.005 * m("sword"), hp: 0.008 * m("shield"), ki: 0.01 * m("gun") };
+}
+const pct = v => `+${Math.round(v * 100)}%`;
+function unitAt(kind, side, hp, atk, cell, extra = {}) {
+  const [x, y] = cellXY(side, cell);
+  return makeUnit(kind, side, hp, atk, x, y, Object.assign({ cell, hx: x, hy: y }, extra));
+}
+function addHeroes(side, list, statsOf, cells, bonus = { atk: 0, hp: 0, ki: 0 }) {
+  const ids = new Set(list);
+  list.forEach(id => {
+    const st = statsOf(id), bond = (id === "miku" && ids.has("kagari")) || (id === "kagari" && ids.has("miku")) ? 1.1 : 1;
+    B.units.push(unitAt(id, side, Math.round(st.hp * (1 + bonus.hp)), st.atk * bond * (1 + bonus.atk), cells[id],
+      { isHero: true, kiMul: (1 + (st.ki || 0) / 100) * (1 + bonus.ki), energy: 10 * ((st.stars || 1) - 1), healMul: id === "hotaru" && ids.has("miku") ? 1.15 : 1 }));
+  });
 }
 
 function initBattle(title, mode) {
   if (!$("battle").hidden) return false;
-  B = { title, mode, units: [], projs: [], fx: [], parts: [], texts: [], timers: [], time: 0, shake: 0, speed: 1, auto: false, over: false, endT: 0, army: {},
+  B = { title, mode, units: [], projs: [], fx: [], parts: [], texts: [], timers: [], time: 0, shake: 0, speed: 1, auto: false, over: false, endT: 0,
+        round: 0, maxRounds: mode === "boss" ? 8 : 20, phase: "p", order: [], cur: null, wait: 1,
         st: { p: { seal: 0, shield: 0, taunt: 0 }, e: { seal: 0, shield: 0, taunt: 0 } } };
   sizeBattle();
   B.sky = Array.from({ length: 14 }, (_, i) => ({ x: i / 14, w: 0.05 + Math.random() * 0.06, h: 0.08 + Math.random() * 0.18, cut: Math.random() }));
@@ -2042,28 +2056,32 @@ function openBattleUI() {
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA" : "FIGHT", "#ffd76a", 22);
+  beginPhase("p");
 }
 
-// formation: hero rows and which troops go to battle
-const heroRow = id => S.form.rows[id] || (COMBAT[id].range > 60 ? "b" : "f");
-const sendTroops = () => { const t = {}; for (const ty in TROOPS) t[ty] = Math.min(S.troops[ty], S.form.send[ty] ?? S.troops[ty]); return t; };
+let fsel = null;   // hero picked in the formation grid
 function formSheet(kind, arg) {
+  fsel = null;
   openSheet(() => {
     let foesHtml;
-    if (kind === "stage") foesHtml = stageEnemies(arg).map(e => `${TROOPS[CLASS[e.kind]].icon} ${e.name}`).join(" · ");
-    else if (kind === "arena") { const rv = S.arena.rivals[arg]; foesHtml = rv.heroes.map(id => HEROES[id].name).join(" · ") + " + " + troopTxt(rv.troops); }
-    else foesHtml = "🛡️ Iron Colossus (Guardian class: Gunners counter it)";
-    const send = sendTroops(), team = battleTeam();
-    const rowBtn = (act, arg2, row) => `<button class="b ${row === "f" ? "" : "alt"}" style="min-width:76px" data-act="${act}" data-arg="${arg2}">${row === "f" ? "Front" : "Back"}</button>`;
+    if (kind === "stage") foesHtml = stageEnemies(arg).map(e => e.name).join(" · ");
+    else if (kind === "arena") { const rv = S.arena.rivals[arg]; foesHtml = rv.heroes.map(id => HEROES[id].name).join(" · "); }
+    else foesHtml = "Iron Colossus";
+    const team = battleTeam(), cells = teamCells(team), at = {}, tb = troopBonus(S.troops, true);
+    for (const id in cells) at[cells[id]] = id;
+    let grid = "";
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
+      const i = col * 3 + row, id = at[i];
+      grid += `<button class="slot" style="height:64px;display:grid;place-items:center;border-color:${id && id === fsel ? "var(--gold)" : "var(--line)"}" data-act="fcell" data-arg="${i}">${id ? avatar(id, 44) : ""}</button>`;
+    }
     return `<h2>Formation</h2>
       <div class="desc" style="margin-bottom:12px">Enemy: ${foesHtml}</div>
-      <div class="card">${team.map(id => `<div class="row" style="margin:4px 0">${avatar(id, 40)}<div class="grow"><div class="name">${HEROES[id].name}</div><div class="desc">${HEROES[id].role}</div></div>${rowBtn("frow", id, heroRow(id))}</div>`).join("")}
-        <div class="desc" style="margin-top:8px">Front row meets the enemy first. Put fragile and ranged heroes in the back</div></div>
-      <div class="card">${Object.keys(TROOPS).map(ty => `<div class="row" style="margin:6px 0"><div class="ico" style="font-size:22px;width:28px">${TROOPS[ty].icon}</div>
-        <div class="grow"><div class="name">${TROOPS[ty].name} <span class="lv">${send[ty]} / ${S.troops[ty]}</span></div></div>
-        <button class="b alt" data-act="tsend" data-arg="${ty}:-5" ${send[ty] ? "" : "disabled"}>−5</button><button class="b alt" data-act="tsend" data-arg="${ty}:5" ${send[ty] < S.troops[ty] ? "" : "disabled"}>+5</button>
-        ${rowBtn("trow", ty, S.form.trow[ty])}</div>`).join("")}
-        ${hungry() ? `<div class="desc" style="color:var(--red)">Your army is hungry: troops deal 30% less damage</div>` : ""}</div>
+      <div class="card"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center" class="desc"><div>Back</div><div>Middle</div><div>Front</div></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px">${grid}</div>
+        <div class="desc" style="margin-top:8px">${fsel ? `Tap a square to move ${HEROES[fsel].name}` : "Tap a hero, then a square to move them"}. Melee heroes can only hit the enemy's front column. Ranged heroes hit anyone</div></div>
+      <div class="card"><div class="name">Army support</div>
+        <div class="desc">${TROOPS.sword.icon} ${pct(tb.atk)} attack · ${TROOPS.shield.icon} ${pct(tb.hp)} HP · ${TROOPS.gun.icon} ${pct(tb.ki)} Ki gain</div>
+        ${hungry() ? `<div class="desc" style="color:var(--red)">Your army is hungry: support is 30% weaker</div>` : ""}</div>
       <button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length ? "" : "disabled"}>⚔️ Fight</button>`;
   });
 }
@@ -2071,9 +2089,9 @@ function startBattle(n) {
   const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
   if (!initBattle(`Camp ${n}`, "stage")) return;
   B.stage = n;
-  addHeroes("p", team, heroStats, true);
-  addArmy("p", sendTroops(), S.form.trow);
-  stageEnemies(n).forEach((e, i) => B.units.push(makeUnit(e.kind, "e", e.hp, e.atk, B.W - 70 - (i % 2) * 40 - (COMBAT[e.kind].range > 100 ? 40 : 0), lane(i + 0.3), { name: e.name })));
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const en = stageEnemies(n), cells = autoCells(en.map(e => e.kind));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name })));
   openBattleUI();
 }
 function startArena(idx) {
@@ -2083,10 +2101,9 @@ function startArena(idx) {
   const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
   if (!initBattle(`🏟️ ${rv.name}`, "arena")) return;
   S.arena.tickets--; B.rival = idx;
-  addHeroes("p", team, heroStats, true);
-  addArmy("p", sendTroops(), S.form.trow);
-  addHeroes("e", rv.heroes, id => ({ ...baseStats(id, rv.lv, rv.stars), ki: 0, stars: rv.stars }));
-  addArmy("e", rv.troops);
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const ec = autoCells(rv.heroes), cells = {}; rv.heroes.forEach((id, i) => cells[id] = ec[i]);
+  addHeroes("e", rv.heroes, id => ({ ...baseStats(id, rv.lv, rv.stars), ki: 0, stars: rv.stars }), cells, troopBonus(rv.troops, false));
   openBattleUI();
 }
 function startWorldBoss() {
@@ -2094,11 +2111,26 @@ function startWorldBoss() {
   const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
   if (!initBattle("⚙️ Iron Colossus", "boss")) return;
   S.wboss.tries--;
-  addHeroes("p", team, heroStats, true); addArmy("p", sendTroops(), S.form.trow);
-  const st = colossusStats(); B.units.push(makeUnit("colossus", "e", st.hp, st.atk, B.W - 90, (B.gTop + B.gBot) / 2, { name: "Iron Colossus" }));
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const st = colossusStats(); B.units.push(unitAt("colossus", "e", st.hp, st.atk, 4, { name: "Iron Colossus" }));
   B.bossMax = st.hp; openBattleUI();
 }
-$("bheroes").addEventListener("click", e => { const b = e.target.closest("[data-ult]"); if (b && B) { const u = findHero(b.dataset.ult, "p"); if (u) castUlt(u, true); } });
+$("bheroes").addEventListener("click", e => {
+  const b = e.target.closest("[data-ult]"); if (!b || !B || B.over) return;
+  if (B.phase !== "p") return toast("Wait for your turn");
+  const u = findHero(b.dataset.ult, "p"); if (!u) return;
+  if (u.energy < 100) return toast(`${HEROES[u.kind].name}'s Ki is not full yet`);
+  castUlt(u, true);
+});
+// tap an enemy to attack it with the hero whose turn it is
+bc.addEventListener("pointerdown", e => {
+  if (!B || !B.cur || B.over || B.wait > 0) return;
+  const r = bc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const near = foes(B.cur).filter(t => Math.hypot(t.x - x, t.y - 40 * usc(t) - y) < 60).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  if (!near) return;
+  if (!validTargets(B.cur).includes(near)) return toast(B.st[near.side].taunt > 0 ? "Iwao is taunting: hit him first" : "Melee heroes must hit the front column first");
+  act(B.cur, near);
+});
 $("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `Speed x${B.speed}`; };
 $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; $("bauto").classList.toggle("on", B.auto); };
 
@@ -2124,7 +2156,7 @@ function dmg(src, t, amount, color) {
   if (t.kind === "iwao" && ts.taunt > 0) d *= 0.2;
   d = Math.max(1, Math.round(d * (0.9 + Math.random() * 0.2)));
   t.hp = Math.max(0, t.hp - d); t.flash = 0.15;
-  if (t.isHero) t.energy = Math.min(100, t.energy + 5 * t.kiMul);
+  if (t.isHero) t.energy = Math.min(100, t.energy + 10 * t.kiMul);
   floatText(t.x + (Math.random() * 16 - 8), t.y - 72 * usc(t), "-" + d + (counter ? "!" : ""), color || (counter ? "#ffd23a" : t.side === "p" ? "#ff7b6b" : "#ffffff"), t.isHero || d > 40 || counter ? 16 : 13);
   if (t.hp <= 0) burst(t.x, t.y - 30, "#777", 8, 60);
 }
@@ -2145,7 +2177,7 @@ const KIT = {
       addFx({ k: "after", x1: u.x, y1: u.y, x2: nx, y2: t.y, dur: 0.3 }); u.x = nx; u.y = t.y; u.facing = -side;
       castLabel(u, "Shadow Strike"); dmg(u, t, u.atk * 2.5); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.25, col: "#fff2b0" });
     },
-    ult(u) { B.st[u.side].seal = 8; for (const h of allies(u)) addFx({ k: "ring", x: h.x, y: h.y, dur: 0.7, col: "#ffd76a", r: 50 }); B.shake = 0.3; },
+    ult(u) { B.st[u.side].seal = 2; for (const h of allies(u)) addFx({ k: "ring", x: h.x, y: h.y, dur: 0.7, col: "#ffd76a", r: 50 }); B.shake = 0.3; },
   },
   kagari: {
     skill(u) {
@@ -2154,13 +2186,13 @@ const KIT = {
     },
     ult(u) {
       addFx({ k: "phoenix", y: (B.gTop + B.gBot) / 2 - 40, dur: 1.3, dir: u.side === "p" ? 1 : -1 });
-      after(0.6, () => { for (const e of foes(u)) { dmg(u, e, u.atk * 2.2, "#ffb13b"); burnOn(e, u.atk * 0.5, 6); burst(e.x, e.y - 30, "#ff8a2a", 12, 120); } B.shake = 0.45; });
+      after(0.6, () => { for (const e of foes(u)) { dmg(u, e, u.atk * 2.2, "#ffb13b"); burnOn(e, u.atk * 0.6, 2); burst(e.x, e.y - 30, "#ff8a2a", 12, 120); } B.shake = 0.45; });
     },
   },
   iwao: {
     ok: u => B.st[u.side].shield <= 0,
     skill(u) { castLabel(u, "Iron Wall"); B.st[u.side].shield = 5; for (const h of allies(u)) addFx({ k: "ring", x: h.x, y: h.y, dur: 0.6, col: "#6ab8ff", r: 36 }); },
-    ult(u) { B.st[u.side].taunt = 6; addFx({ k: "slam", x: u.x, y: u.y, dur: 0.7 }); B.shake = 0.4; for (const e of foes(u)) e.target = u; },
+    ult(u) { B.st[u.side].taunt = 2; addFx({ k: "slam", x: u.x, y: u.y, dur: 0.7 }); B.shake = 0.4; for (const e of foes(u)) e.target = u; },
   },
   hotaru: {
     ok: u => allyHeroes(u).some(h => h.hp < h.maxHp * 0.8),
@@ -2177,7 +2209,7 @@ const KIT = {
       const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b);
       castLabel(u, "Violet Lightning"); addFx({ k: "bolt", x: t.x, y: t.y, dur: 0.35 }); dmg(u, t, u.atk, "#d6b3ff"); t.stun = Math.max(t.stun, 2);
     },
-    ult(u) { foes(u).forEach((e, i) => after(i * 0.12, () => { addFx({ k: "bolt", x: e.x, y: e.y, dur: 0.35 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); if (Math.random() < 0.6) e.stun = Math.max(e.stun, 2.5); })); B.shake = 0.35; },
+    ult(u) { foes(u).forEach((e, i) => after(i * 0.12, () => { addFx({ k: "bolt", x: e.x, y: e.y, dur: 0.35 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); if (Math.random() < 0.6) e.stun = 1; })); B.shake = 0.35; },
   },
   renji: {
     skill(u) {
@@ -2191,7 +2223,7 @@ const KIT = {
       const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b);
       castLabel(u, "Frost Needle"); B.projs.push({ kind: "ice", x: u.x + u.facing * 14, y: u.y - 40, tg: t, speed: 700, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); t.stun = Math.max(t.stun, 1.5); burst(t.x, t.y - 30, "#cfefff", 10, 70); } });
     },
-    ult(u) { foes(u).forEach((e, i) => after(i * 0.08, () => { burst(e.x, e.y - 40, "#e8f8ff", 14, 90); dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) e.stun = Math.max(e.stun, 2); })); B.shake = 0.3; },
+    ult(u) { foes(u).forEach((e, i) => after(i * 0.08, () => { burst(e.x, e.y - 40, "#e8f8ff", 14, 90); dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) e.stun = 1; })); B.shake = 0.3; },
   },
   goro: {
     skill(u) {
@@ -2221,63 +2253,81 @@ function pickTarget(u) {
 }
 function strike(u) {
   const t = u.strikeT; if (!t || t.hp <= 0) return;
-  if (u.isHero) u.energy = Math.min(100, u.energy + 12 * u.kiMul);
+  if (u.isHero) u.energy = Math.min(100, u.energy + 25 * u.kiMul);
   SND.play(u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
   if (u.proj) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 38 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : 400, src: u, amt: u.atk });
   else { dmg(u, t, u.atk); if (!isTroop(u)) addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.2, col: u.side === "p" ? "#ffffff" : "#ff8a8a" }); }
+}
+// ---- turn engine: our side acts, then the enemy side ----
+function validTargets(u) {
+  const fs = foes(u); if (!fs.length) return [];
+  const tank = fs.find(f => f.kind === "iwao" && f.isHero && B.st[f.side].taunt > 0); if (tank) return [tank];
+  if (isRanged(u.kind)) return fs;
+  const front = Math.max(...fs.map(f => colOf(f.cell)));
+  return fs.filter(f => colOf(f.cell) === front);
+}
+function aiTarget(u) {
+  const v = validTargets(u); let t = v.reduce((a, b) => (a.hp <= b.hp ? a : b), v[0]);
+  const iwao = t && t.kind === "kagari" && findHero("iwao", t.side);   // Sworn Shield
+  if (iwao && Math.random() < 0.5) t = iwao;
+  return t;
+}
+function beginPhase(side) {
+  B.phase = side; B.cur = null;
+  B.order = B.units.filter(u => u.side === side && u.hp > 0).sort((a, b) => b.cell - a.cell);
+  if (side !== "p") return;
+  B.round++;
+  if (B.round > 1) for (const sd of ["p", "e"]) for (const k in B.st[sd]) if (B.st[sd][k] > 0) B.st[sd][k]--;
+  for (const u of B.units) if (u.hp > 0 && u.burn > 0) { u.burn--; const d = Math.round(u.burnDps); u.hp = Math.max(0, u.hp - d); floatText(u.x, u.y - 66, "-" + d, "#ff8a3d", 13); if (!u.burn) u.burnDps = 0; }
+  if (B.round > 1) floatText(B.W / 2, B.gTop - 20, `Round ${B.round}`, "#eef0f6", 16);
+}
+function turnStep() {
+  if (B.cur) { if (B.auto) act(B.cur, aiTarget(B.cur)); return; }   // waiting for the player's tap
+  const u = B.order.shift();
+  if (!u) return beginPhase(B.phase === "p" ? "e" : "p");
+  if (u.hp <= 0) return;
+  if (u.stun > 0) { u.stun--; floatText(u.x, u.y - 84 * usc(u), "Stunned", "#ffc93c", 13); B.wait = 0.5; return; }
+  if (u.side === "p" && !B.auto) { B.cur = u; return; }
+  if (u.isHero && u.energy >= 100) castUlt(u);
+  act(u, aiTarget(u));
+}
+function act(u, t) {
+  B.cur = null; if (!t) return;
+  u.facing = t.x > u.x ? 1 : -1; u.strikeT = t; u.anim = 0;
+  if (!isRanged(u.kind)) u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0 };
+  B.wait = 0.85;
 }
 function updUnit(u, dt) {
   u.t += dt;
   if (u.hp <= 0) { u.deadT += dt; return; }
   if (u.flash > 0) u.flash -= dt;
-  if (u.burn > 0) { u.burn -= dt; u.burnAcc += dt; if (u.burnAcc >= 1) { u.burnAcc -= 1; const d = Math.round(u.burnDps); u.hp = Math.max(0, u.hp - d); floatText(u.x, u.y - 66, "-" + d, "#ff8a3d", 12); if (u.hp <= 0) return; } }
-  else u.burnDps = 0;
-  if (u.isHero) u.energy = Math.min(100, u.energy + dt * (3 + (findHero("hotaru", u.side) ? 2 : 0)) * u.kiMul);
-  if (u.stun > 0) { u.stun -= dt; u.walk = false; u.anim = -1; return; }
-  u.cd -= dt;
-  if (u.anim >= 0) { const pr = u.anim; u.anim += dt / 0.35; if (pr < 0.5 && u.anim >= 0.5) strike(u); if (u.anim >= 1) u.anim = -1; }
-  if (u.isHero) {
-    const kit = KIT[u.kind]; u.skillCd -= dt;
-    if (u.energy >= 100 && (B.auto || u.side === "e")) castUlt(u);
-    else if (u.energy >= 30 && u.skillCd <= 0 && foes(u).length && (!kit.ok || kit.ok(u))) { u.energy -= 30; u.skillCd = 6; kit.skill(u); }
-  }
-  u.retarget -= dt;
-  if (!u.target || u.target.hp <= 0 || u.retarget <= 0) { u.target = pickTarget(u); u.retarget = 0.7; }
-  const tg = u.target; if (!tg) { u.walk = false; return; }
-  const dx = tg.x - u.x, dy = tg.y - u.y, d = Math.hypot(dx, dy);
-  if (u.anim < 0) u.facing = dx >= 0 ? 1 : -1;
-  if (d > u.range) { const sp = u.speed * dt; u.x += dx / d * sp; u.y += dy / d * sp * 0.8; u.walk = true; }
-  else { u.walk = false; if (u.cd <= 0 && u.anim < 0) { u.anim = 0; u.cd = u.int; u.strikeT = tg; } }
-  u.y = clamp(u.y, B.gTop + 10, B.gBot);
-}
-function separate() {
-  const al = B.units.filter(u => u.hp > 0);
-  for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
-    const a = al[i], b = al[j], dx = b.x - a.x, dy = (b.y - a.y) * 1.6, d = Math.hypot(dx, dy) || 0.01, min = 30;
-    if (d < min) { const p = (min - d) / 2, nx = dx / d, ny = dy / d / 1.6; a.x -= nx * p; a.y -= ny * p; b.x += nx * p; b.y += ny * p; }
-  }
-  for (const u of al) { u.x = clamp(u.x, 28, B.W - 28); u.y = clamp(u.y, B.gTop + 10, B.gBot); }
+  if (u.anim >= 0) { const pr = u.anim; u.anim += dt / 0.45; if (pr < 0.5 && u.anim >= 0.5) strike(u); if (u.anim >= 1) u.anim = -1; }
+  if (u.lunge) {
+    const L = u.lunge; L.t += dt / 0.45; const k = Math.sin(Math.min(1, L.t) * Math.PI);
+    u.x = u.hx + (L.tx - u.hx) * k; u.y = u.hy + (L.ty - u.hy) * k; u.walk = L.t < 1;
+    if (L.t >= 1) { u.x = u.hx; u.y = u.hy; u.lunge = null; }
+  } else if (u.anim < 0) u.facing = u.side === "p" ? 1 : -1;
 }
 function updateBattle(dt) {
   if (!B) return;
   dt *= B.speed;
   if (!B.over) B.time += dt;
-  for (const sd of ["p", "e"]) for (const k in B.st[sd]) if (B.st[sd][k] > 0) B.st[sd][k] -= dt;
   if (B.shake > 0) B.shake -= dt;
   B.timers = B.timers.filter(tm => { tm.t -= dt; if (tm.t <= 0 && !B.over) { tm.fn(); return false; } return tm.t > 0; });
-  if (!B.over) { for (const u of B.units) updUnit(u, dt); separate(); }
+  for (const u of B.units) updUnit(u, dt);
+  if (!B.over) { if (B.wait > 0) B.wait -= dt; else if (!B.projs.length && !B.timers.length) turnStep(); }
   B.projs = B.projs.filter(p => {
     const tg = p.tg; if (!tg || tg.hp <= 0) return false;
     const tx = tg.x, ty = tg.y - 34 * usc(tg), dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
-    if (d < 12) { if (p.fn) p.fn(); else if (p.src) { dmg(p.src, tg, p.amt); if (p.kind === "fire") burst(tx, ty, "#ff9a3a", 5, 50); } return false; }
+    if (d < 12 || d <= p.speed * dt) { if (p.fn) p.fn(); else if (p.src) { dmg(p.src, tg, p.amt); if (p.kind === "fire") burst(tx, ty, "#ff9a3a", 5, 50); } return false; }
     const sp = p.speed * dt; p.x += dx / d * sp; p.y += dy / d * sp; p.t = (p.t || 0) + dt; return true;
   });
   B.fx = B.fx.filter(f => (f.t += dt) < f.dur);
   B.parts = B.parts.filter(p => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; return p.t < p.life; });
   B.texts = B.texts.filter(x => (x.t += dt) < 1);
   if (!B.over) {
-    const win = !eSide().length, lose = !pSide().length || B.time > 90;
-    if (win || lose) { B.over = true; B.win = win; B.endT = 0; SND.play(win ? "win" : "lose"); floatText(B.W / 2, B.H * 0.32, win ? "VICTORY" : (B.time > 90 ? "TIME UP" : "DEFEAT"), win ? "#ffd76a" : "#ff6b5b", 28); }
+    const win = !eSide().length, lose = !pSide().length || B.round > B.maxRounds;
+    if (win || lose) { B.over = true; B.win = win; B.endT = 0; SND.play(win ? "win" : "lose"); floatText(B.W / 2, B.H * 0.32, win ? "VICTORY" : (B.round > B.maxRounds ? "OUT OF ROUNDS" : "DEFEAT"), win ? "#ffd76a" : "#ff6b5b", 28); }
   } else if ((B.endT += dt / B.speed) > 1.4 && $("bresult").hidden) endBattle(B.win);
   for (const el of document.querySelectorAll("#bheroes .hb")) {
     const u = B.units.find(x => x.isHero && x.side === "p" && x.kind === el.dataset.ult);
@@ -2285,8 +2335,9 @@ function updateBattle(dt) {
     el.querySelector(".ki .fill").style.width = u.energy + "%";
     el.classList.toggle("ready", u.hp > 0 && u.energy >= 100 && !B.over);
     el.classList.toggle("dead", u.hp <= 0);
+    el.classList.toggle("cur", !!B.cur && B.cur === u);
   }
-  setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · ${Math.max(0, Math.ceil(90 - B.time))}s`);
+  setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`);
 }
 
 function drawBattle() {
@@ -2309,6 +2360,13 @@ function drawBattle() {
   if (valley) { for (let i = 0; i < 4; i++) { const mx = ((B.time * 12 + i * 260) % (W + 400)) - 200, my = B.gTop + 20 + i * (B.gBot - B.gTop) / 4;
     const mg = c.createRadialGradient(mx, my, 10, mx, my, 160); mg.addColorStop(0, "#7dff6a22"); mg.addColorStop(1, "#7dff6a00"); c.fillStyle = mg; c.fillRect(mx - 160, my - 160, 320, 320); } }
   c.fillStyle = valley ? "#26301e" : "#3a2c20"; for (const d of B.debris) { c.beginPath(); c.ellipse(d.x * W, B.gTop + d.y * (H - B.gTop - 120), d.r * 2, d.r, 0, 0, ART.TAU); c.fill(); }
+  for (const sd of ["p", "e"]) for (let i = 0; i < 9; i++) { const [x, y] = cellXY(sd, i); c.fillStyle = "#ffffff0a"; c.strokeStyle = "#ffffff1c"; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, 28, 10, 0, 0, ART.TAU); c.fill(); c.stroke(); }
+  if (B.cur) {
+    c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
+    c.strokeStyle = `rgba(226,58,78,${0.55 + 0.45 * Math.sin(B.time * 6)})`; for (const t of validTargets(B.cur)) { c.beginPath(); c.ellipse(t.hx, t.hy, 30, 11, 0, 0, ART.TAU); c.stroke(); }
+    c.font = "700 14px 'M PLUS Rounded 1c', sans-serif"; c.textAlign = "center"; c.lineWidth = 3; c.strokeStyle = "#000";
+    const msg = `${HEROES[B.cur.kind].name}'s turn · tap a red target`; c.strokeText(msg, B.W / 2, 70); c.fillStyle = "#ffc93c"; c.fillText(msg, B.W / 2, 70);
+  }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
@@ -2334,7 +2392,6 @@ function drawBattle() {
       c.font = "11px sans-serif"; c.textAlign = "center";
       if (u.burn > 0) ICON.draw(c, "fire", -w / 2 - 7, top + 2, 12);
       if (u.stun > 0) ICON.draw(c, "stun", 0, top - 8, 14);
-      if (CLASS[u.kind] && !isTroop(u)) ICON.draw(c, TROOPS[CLASS[u.kind]].icon, w / 2 + 8, top + 2, 12);
     }
     c.restore();
   }
@@ -2379,13 +2436,13 @@ function drawBattle() {
 }
 
 // Savaş sonu: kayıplar, ödüller, parçalar
-function troopLosses() {
-  let total = 0; const parts = [];
-  for (const type in B.army.p || {}) {
-    const a = B.army.p[type], dead = B.units.filter(u => u.side === "p" && u.ttype === type && u.hp <= 0).length;
-    const lost = Math.min(S.troops[type] || 0, Math.round(a.sent * dead / a.sprites)), hurt = Math.floor(lost / 2);
-    S.troops[type] = Math.max(0, (S.troops[type] || 0) - lost); S.wounded[type] += hurt; total += lost;
-    if (lost) parts.push(`${TROOPS[type].icon}${lost - hurt} dead, ${hurt} wounded`);
+function troopLosses(win) {
+  const hs = B.units.filter(u => u.side === "p" && u.isHero), hurtFrac = hs.reduce((a, u) => a + (u.maxHp - u.hp) / u.maxHp, 0) / Math.max(1, hs.length);
+  const lf = win ? 0.08 * hurtFrac : 0.2; let total = 0; const parts = [];
+  for (const type in TROOPS) {
+    const lost = Math.round((S.troops[type] || 0) * lf), hurt = Math.floor(lost / 2); if (!lost) continue;
+    S.troops[type] -= lost; S.wounded[type] += hurt; total += lost;
+    parts.push(`${TROOPS[type].icon}${lost - hurt} dead, ${hurt} wounded`);
   }
   return total ? parts.join(" · ") : "none";
 }
@@ -2395,7 +2452,7 @@ function giveShards(n) {
   return Object.keys(got).map(id => `⭐ ${HEROES[id].name} shard x${got[id]}`).join(" · ");
 }
 function endBattle(win) {
-  const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses();
+  const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses(win);
   let html;
   if (B.mode === "boss") {
     if (!S.story.colossus_after) B.post = "colossus_after";
