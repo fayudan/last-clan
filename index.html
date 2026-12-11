@@ -418,10 +418,10 @@ const ART = (() => {
   }
 
   // painted art (art/<id>.png, feet at the bottom): [where the feet sit across the image, drawn height]
-  const SPRITE = { miku: [0.52, 70], kagari: [0.38, 70], iwao: [0.35, 70], hotaru: [0.44, 70], shiden: [0.38, 70],
+  const SPRITE = { miku: [0.52, 70], kagari: [0.38, 70], iwao: [0.35, 70], hotaru: [0.44, 70], shiden: [0.38, 70], renji: [0.65, 70], yuki: [0.56, 70], goro: [0.43, 70],
     raider: [0.53, 70], dog: [0.53, 46], robot: [0.49, 58], sniper: [0.31, 70], boss: [0.47, 70], toxic: [0.4, 66],
     shade: [0.43, 70], warlord: [0.42, 64], violet: [0.32, 60], colossus: [0.5, 70] }, IMG = {};
-  const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: "boss" };
+  const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, renji: 1, yuki: 1, goro: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: "boss" };
   for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.png`; }
   function sprite(c, kind, s) {
     const im = IMG[kind]; if (!im || !im.complete || !im.naturalWidth) return false;
