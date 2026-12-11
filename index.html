@@ -417,7 +417,21 @@ const ART = (() => {
     c.restore();
   }
 
+  // painted hero art (art/<id>.png, feet at the bottom); ax = where the feet sit across the image
+  const SPRITE = { miku: 0.52, kagari: 0.38, iwao: 0.35, hotaru: 0.44, shiden: 0.38 }, IMG = {};
+  for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.png`; }
+  function sprite(c, kind, s) {
+    const im = IMG[kind]; if (!im || !im.complete || !im.naturalWidth) return false;
+    const H = 70, W = H * im.naturalWidth / im.naturalHeight, t = s.t || 0;
+    const lean = s.atk >= 0 ? Math.sin(Math.PI * Math.min(1, s.atk)) : 0;
+    c.save(); c.translate(lean * 6, s.walk ? -Math.abs(Math.sin(t * 11)) * 2 : 0); c.rotate(lean * 0.12);
+    c.scale(1, 1 + Math.sin(t * 2.5) * 0.012);
+    if (s.glow) { c.shadowColor = "#ffd76a"; c.shadowBlur = 14; }
+    c.drawImage(im, -W * SPRITE[kind], -H, W, H);
+    c.restore(); return true;
+  }
   function unit(c, kind, s) {
+    if (sprite(c, kind, s)) return;
     if (kind === "dog") return dog(c, s);
     if (kind === "robot" || kind === "colossus") return robot(c, s);
     humanoid(c, PAL[kind], Object.assign({ id: kind }, s));
@@ -576,6 +590,7 @@ const ART = (() => {
 
   const cache = {};
   function portrait(id, size = 240) {
+    if (SPRITE[id]) return `art/${id}-face.png`;
     const key = id + ":" + size;
     if (cache[key]) return cache[key];
     const cv = document.createElement("canvas"); cv.width = cv.height = size;
