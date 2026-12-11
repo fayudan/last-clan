@@ -784,7 +784,14 @@ const ART = (() => {
       c.fillStyle = "#9cff3a"; c.shadowColor = "#9cff3a"; c.shadowBlur = 6 + Math.sin(t * 3) * 3; c.beginPath(); c.ellipse(p[0], p[1] - 14, 6, 3, 0, 0, TAU); c.fill(); c.shadowBlur = 0;
     },
   };
-  let groundCache = null;
+  let groundCache = null, gpat = null;
+  // ground texture tiled as a 2x2 mirrored block so the repeat has no seams
+  function groundPat(c) {
+    if (gpat) return gpat;
+    const w = GROUND.naturalWidth, h = GROUND.naturalHeight, m = document.createElement("canvas"); m.width = w * 2; m.height = h * 2; const g = m.getContext("2d");
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.save(); g.translate(sx < 0 ? w * 2 : 0, sy < 0 ? h * 2 : 0); g.scale(sx, sy); g.drawImage(GROUND, 0, 0); g.restore(); }
+    return gpat = c.createPattern(m, "repeat");
+  }
   function ground(c, G) {
     if (!groundCache) {
       const r = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
@@ -796,8 +803,9 @@ const ART = (() => {
       }
     }
     if (GROUND.complete && GROUND.naturalWidth) {
+      c.fillStyle = groundPat(c); c.fillRect(-2400, -1400, 4800, 3600); c.fillStyle = "#1a120a8c"; c.fillRect(-2400, -1400, 4800, 3600);
       c.save(); c.beginPath(); for (const [a, b] of [[0, 0], [G, 0], [G, G], [0, G]]) c.lineTo(...iso(a, b)); c.closePath(); c.clip();
-      c.fillStyle = c.createPattern(GROUND, "repeat"); const [l] = iso(0, G), [r] = iso(G, 0), [, bt] = iso(G, G); c.fillRect(l, 0, r - l, bt); c.restore();
+      c.fillStyle = groundPat(c); const [l] = iso(0, G), [r] = iso(G, 0), [, bt] = iso(G, G); c.fillRect(l, 0, r - l, bt); c.restore();
     } else for (const [x, y, col] of groundCache) poly(c, [iso(x, y), iso(x + 1, y), iso(x + 1, y + 1), iso(x, y + 1)], col);
     c.strokeStyle = "#4a3c2c"; c.lineWidth = 2;
     for (let i = 0; i <= G; i++) for (const [p, q] of [[iso(i, 0), iso(i, 0)], [iso(0, i), iso(0, i)], [iso(i, G), iso(i, G)], [iso(G, i), iso(G, i)]]) {
@@ -1228,7 +1236,10 @@ const BUILDINGS = {
   lab:      { name: "Laboratory",      icon: "🔬", cost: { scrap: 80, crystal: 15 }, time: 10, pos: [2, 6, 2],   h: 70 },
 };
 const VILLAGE_DECOR = [["fire", 10.5, 10.5], ["tree", 0.7, 9.6], ["tree", 15, 7.5], ["tree", 5, 15], ["ruin", 5, 0.6], ["ruin", 13.5, 15], ["rock", 9.5, 3.5], ["rock", 3.5, 15],
-  ["car", 10, 14.5], ["barrel", 0.8, 5], ["barrel", 15.2, 10], ["barrel", 9.2, 1.2]];
+  ["car", 10, 14.5], ["barrel", 0.8, 5], ["barrel", 15.2, 10], ["barrel", 9.2, 1.2],
+  // outside the fence
+  ["ruin", -2.5, 3], ["tree", -1.8, 8], ["rock", -3, 12], ["car", -2.2, 15.5], ["tree", 3, -2], ["rock", 8, -2.5], ["ruin", 12, -2.2], ["tree", 17.5, 2],
+  ["rock", 18.5, 6], ["ruin", 18, 11], ["tree", 18.8, 15], ["car", 14, 18], ["rock", 9, 18.6], ["tree", 4, 18.2], ["barrel", -1, 17.5], ["ruin", -4, 18], ["tree", 21, 9], ["rock", 13, 21]];
 const GRID = 16;
 const COST_GROWTH = 1.55, TIME_GROWTH = 1.45;
 
