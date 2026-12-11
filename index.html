@@ -423,6 +423,13 @@ const ART = (() => {
     shade: [0.43, 70], warlord: [0.42, 64], violet: [0.32, 60], colossus: [0.5, 70], fang: [0.26, 70] }, IMG = {};
   const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, renji: 1, yuki: 1, goro: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: 1 };
   const BG = {}; for (const k of ["waste", "valley", "arena"]) { BG[k] = new Image(); BG[k].src = `art/bg-${k}.jpg`; }
+  const BIMG = {}; for (const k of ["hq", "scrap", "food", "reactor", "barracks", "dojo", "lab"]) { BIMG[k] = new Image(); BIMG[k].src = `art/b-${k}.png`; }
+  // painted building: image width spans the footprint diamond, bottom tip on its front corner; returns drawn height above the top corner (or 0 = not loaded)
+  function bimg(c, k, x, y, s) {
+    const im = BIMG[k]; if (!im || !im.complete || !im.naturalWidth) return 0;
+    const w = s * 2 * TW * 1.08, h = w * im.naturalHeight / im.naturalWidth, [cx] = iso(x + s / 2, y + s / 2), by = iso(x + s, y + s)[1] + 2;
+    c.drawImage(im, cx - w / 2, by - h, w, h); return h - (by - iso(x, y)[1]);
+  }
   for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.png`; }
   function sprite(c, kind, s) {
     const im = IMG[kind]; if (!im || !im.complete || !im.naturalWidth) return false;
@@ -764,7 +771,7 @@ const ART = (() => {
       for (const off of [5, 9]) { c.beginPath(); c.moveTo(a[0], a[1] - off); c.lineTo(b[0], b[1] - off); c.stroke(); }
   }
 
-  return { BG, unit, portrait, SCALE, PAL, BUILD, DECOR, ground, iso, rr, TAU, shade, glowDot };
+  return { BG, bimg, unit, portrait, SCALE, PAL, BUILD, DECOR, ground, iso, rr, TAU, shade, glowDot };
 })();
 
 // =====================================================================
@@ -1958,7 +1965,7 @@ function drawVillage(now) {
   c.translate(V.w / 2, V.h / 2); c.scale(V.scale, V.scale); c.translate(-V.cx, -V.cy);
   ART.ground(c, GRID);
   const items = [];
-  for (const k in BUILDINGS) { const [gx, gy, s] = BUILDINGS[k].pos; items.push({ d: gx + gy + s, f: () => ART.BUILD[k](c, gx, gy, s, S.b[k], t) }); }
+  for (const k in BUILDINGS) { const [gx, gy, s] = BUILDINGS[k].pos; items.push({ d: gx + gy + s, f: () => { const h = ART.bimg(c, k, gx, gy, s); if (h) BUILDINGS[k].h = Math.round(h); else ART.BUILD[k](c, gx, gy, s, S.b[k], t); } }); }
   for (const [k, x, y] of VILLAGE_DECOR) items.push({ d: x + y, f: () => ART.DECOR[k](c, x, y, t) });
   for (const w of V.walkers) items.push({ d: w.x + w.y, f: () => {
     const [px, py] = ART.iso(w.x, w.y); c.save(); c.translate(px, py);
