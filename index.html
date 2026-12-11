@@ -94,6 +94,7 @@
   .node.pic, .node.pic.done, .node.pic.lock { background: none; border: none; box-shadow: none; opacity: 1; } .node.pic.cur { background: #e23a4e55; }
   .node.pic .n { background: #000b; color: #fff; padding: 1px 6px; border-radius: 8px; bottom: -14px; } .node.pic.lock .n { color: #bbb; } .node.pic.lock img.mi { filter: grayscale(.6) brightness(.85) drop-shadow(0 3px 2px #000c); }
   .node.res img.mi { width: 44px; height: 44px; }
+  .el { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 8px; color: #10121a; background: var(--c); border: 1px solid #07080c; margin-left: 4px; vertical-align: middle; }
   .node .st { position: absolute; top: -8px; font-size: 12px; color: var(--gold); letter-spacing: 1px; text-shadow: 0 1px 0 #000, 0 0 3px #000; white-space: nowrap; } .node.res.pic { background: #1d3b3d88; }
   #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .node { position: absolute; transform: translate(-50%, -50%); border: 2px solid var(--ink); border-radius: 50%; width: 48px; height: 48px; font-size: 22px;
@@ -1414,6 +1415,14 @@ function addEnergy(n) { energy(); S.en.v += n; }
 // (normal camps hit 30% harder; simulated: ~90% wins at hero level = camp, most camps lost 2 levels below)
 const STAR_ROUNDS = 15, STAR_CHEST = [{ need: 12, rw: { crystal: 40 }, shards: 3 }, { need: 24, rw: { crystal: 80 }, shards: 6 }, { need: 36, rw: { crystal: 150 }, shards: 12 }];
 const campStars = k => "★".repeat(k) + "☆".repeat(3 - k);
+// endless tower: opens after Camp 10, climbs from camp-5 strength, +5% per floor past the last camp, resets every week
+const TOWER_UNLOCK = 10;
+const towerCamp = f => { const c = Math.min(STAGE_COUNT, f + 4); return f % 5 ? c : Math.min(STAGE_COUNT, Math.ceil(c / 5) * 5); };
+const towerMul = f => Math.pow(1.05, Math.max(0, f + 4 - STAGE_COUNT));
+const towerCost = f => f % 5 ? 6 : 10;
+const towerReward = f => ({ crystal: 8 + 2 * f, scrap: Math.round(60 * Math.pow(1.12, Math.min(f, 40))) });
+function towerEnemies(f) { const m = towerMul(f); return stageEnemies(towerCamp(f)).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) })); }
+function towerCheck() { const t = S.tower, wk = weekKey(); if (t.week !== wk) Object.assign(t, { week: wk, floor: 0 }); }
 const regionStars = r => REGIONS[r].pos.reduce((a, _, i) => a + (S.stars[REGIONS[r].from + i] || 0), 0);
 const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,34],[58,27],[26,22],[42,12],[74,7]];
 const STAGE_POS2 = [[78,92],[45,87],[18,77],[40,68],[76,62],[62,50],[28,47],[14,35],[42,29],[74,24],[56,13],[26,7]];
@@ -1430,7 +1439,7 @@ function newState() {
     heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
     inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4 }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20 }], itemSeq: 2,
     summon: { pity: 0, free: "", total: 0 }, stats: { wins: 0, ults: 0 }, ach: {},
-    login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true }, story: {}, en: { v: EN_MAX, t: Date.now() }, stars: {}, starChest: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
+    login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true }, story: {}, tower: { week: "", floor: 0, best: 0 }, en: { v: EN_MAX, t: Date.now() }, stars: {}, starChest: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
 }
 let S = newState();
 
@@ -1584,7 +1593,7 @@ function load() {
   { const ns = newState(); for (const k of ["tlv", "wounded", "form"]) S[k] = Object.assign(ns[k], S[k]); }
   if (!S.team.includes("miku")) S.team = ["miku", ...S.team].slice(0, 3);
   S.summon = Object.assign({ pity: 0, free: "", total: 0 }, S.summon); const ns = newState();
-  for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {}; S.en = S.en || { v: EN_MAX, t: Date.now() }; S.stars = S.stars || {}; S.starChest = S.starChest || {};
+  for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {}; S.en = S.en || { v: EN_MAX, t: Date.now() }; S.stars = S.stars || {}; S.starChest = S.starChest || {}; S.tower = S.tower || { week: "", floor: 0, best: 0 };
   S.arena = Object.assign(newState().arena, S.arena);
   dailyCheck();
   fillNodes();
@@ -1663,7 +1672,7 @@ function heroCard(id) {
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), gathering = S.gathers[id];
   const bonds = BONDS.filter(b => b.a === id || b.b === id).map(b => `<div>🤝 <b>${HEROES[b.a === id ? b.b : b.a].name}</b>: ${b.text}</div>`).join("");
   return `<div class="card"><div class="row">${avatar(id)}<div class="grow">
-    <div class="name">${d.name} <span class="lv">Lv ${own.lv}</span> <span class="stars">${starTxt(own.stars)}</span>${inTeam ? `<span class="tag team">In team</span>` : ""}${gathering ? `<span class="tag">Gathering</span>` : ""}</div>
+    <div class="name">${d.name}${elTag(id)} <span class="lv">Lv ${own.lv}</span> <span class="stars">${starTxt(own.stars)}</span>${inTeam ? `<span class="tag team">In team</span>` : ""}${gathering ? `<span class="tag">Gathering</span>` : ""}</div>
     <div class="desc">${d.role}</div><div class="desc">❤️ ${st.hp} · ⚔️ ${st.atk}${st.ki ? ` · ⚡+${st.ki}% Ki` : ""}</div></div></div>
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
       return `<button class="slot" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}</div>
@@ -1782,6 +1791,7 @@ const VIEWS = {
   map() {
     const open = S.stage > ARENA_UNLOCK, lg = league(S.arena.rating);
     let h = `<button class="b ${open ? "" : "alt"} full" style="margin-bottom:10px" data-act="arena">🏟️ Arena ${open ? `· ${lg[1]} ${S.arena.rating}` : `🔒 (clear Camp ${ARENA_UNLOCK})`}</button>
+      <button class="b ${S.stage > TOWER_UNLOCK ? "teal" : "alt"} full" style="margin-bottom:10px" data-act="tower">☠️ Endless Tower ${S.stage > TOWER_UNLOCK ? (towerCheck(), `· Floor ${S.tower.floor + 1} · best ${S.tower.best}`) : `🔒 (clear Camp ${TOWER_UNLOCK})`}</button>
       <div class="btns" style="margin:0 0 8px">${REGIONS.map((g, i) => { const lockd = S.stage < g.from;
         return `<button class="b ${S.region === i ? "" : "alt"}" style="flex:1" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""}>${lockd ? "🔒 " : ""}${g.name}</button>`; }).join("")}</div>`;
     const G = REGIONS[S.region] || REGIONS[0];
@@ -1809,6 +1819,7 @@ function refreshSheet() { if (sheetFn && !$("sheet").hidden) { setHTML($("sheetB
 function closeSheet() { $("sheet").hidden = true; sheetFn = null; }
 $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
 
+const enemyRows = en => en.map(e => `<div class="row" style="margin:4px 0"><div class="grow"><div class="name">${TROOPS[CLASS[e.kind]].icon} ${e.name}${elTag(e.kind)}</div><div class="desc">❤️ ${e.hp} · ⚔️ ${e.atk}${weakTo(e.kind) ? ` · weak to <b>${weakTo(e.kind)}</b>` : ""}</div></div></div>`).join("");
 function stageSheet(n) {
   if (n > S.stage) return toast("Clear the previous camp first");
   openSheet(() => {
@@ -1817,7 +1828,7 @@ function stageSheet(n) {
     const busy = S.team.filter(id => S.gathers[id]).map(id => HEROES[id].name);
     return `<div class="name" style="font-size:18px">⛺ Camp ${n}${replay ? " · replay" : ""}</div>
       <div class="desc" style="margin:4px 0 10px">Enemy power 💪 ${stagePower(n)} · Your power 💪 ${teamPower()}</div>
-      ${en.map(e => `<div class="row" style="margin:4px 0"><div class="grow"><div class="name">${TROOPS[CLASS[e.kind]].icon} ${e.name}</div><div class="desc">❤️ ${e.hp} · ⚔️ ${e.atk}</div></div></div>`).join("")}
+      ${enemyRows(en)}
       <div class="desc" style="margin:10px 0">Reward: ${costTxt(rw)}${unlock && !replay ? ` · <b style="color:#ffc93c">${HEROES[unlock].name} joins</b>` : ""}</div>
       <div class="desc" style="margin-bottom:10px">Team: ${team.map(id => HEROES[id].name).join(", ") || "none"} + ${troopTxt()}${busy.length ? ` (${busy.join(", ")} gathering)` : ""}</div>
       <div class="desc" style="margin-bottom:10px">Turn based: on each hero turn tap a red target. Tap a hero card when its Ki is full to use the ult</div>
@@ -1864,6 +1875,17 @@ const ACT = {
     if (o.shards < need || !canPay(c)) return;
     SND.play("star"); pay(c); o.shards -= need; o.stars++; toast(`⭐ ${HEROES[id].name} reached ${o.stars} stars!`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
+  tower() {
+    if (S.stage <= TOWER_UNLOCK) return toast(`The Endless Tower opens after Camp ${TOWER_UNLOCK}`);
+    towerCheck();
+    openSheet(() => { const f = S.tower.floor + 1, rw = towerReward(f);
+      return `<div class="name" style="font-size:18px">☠️ Endless Tower · Floor ${f}${f % 5 ? "" : " · Boss"}</div>
+      <div class="desc" style="margin:4px 0 10px">This week: floor ${S.tower.floor} cleared · best ever: ${S.tower.best} · the tower resets every Monday and every floor pays again</div>
+      ${enemyRows(towerEnemies(f))}
+      <div class="desc" style="margin:10px 0">Reward: ${costTxt(rw)}${f % 5 ? "" : " + gear + ⭐3 hero shards"}</div>
+      <button class="b full" data-act="towerfight" ${battleTeam().length && energy() >= towerCost(f) ? "" : "disabled"}>⚔️ Climb · ⚡${towerCost(f)}</button>`; });
+  },
+  towerfight() { towerCheck(); formSheet("tower", S.tower.floor + 1); },
   arena() { if (S.stage <= ARENA_UNLOCK) return toast(`Arena unlocks after Camp ${ARENA_UNLOCK}`); openSheet(arenaHtml); },
   arenaFight(i) { formSheet("arena", +i); },
   arenaRefresh() { genRivals(); refreshSheet(); save(); },
@@ -1909,6 +1931,7 @@ const ACT = {
   fight(arg) {
     const [kind, a] = arg.split(":"), n = +a; closeSheet();
     if (kind === "arena") return startArena(n);
+    if (kind === "tower") return startTower();
     if (kind === "boss") return S.story.colossus ? startWorldBoss() : playStory("colossus", startWorldBoss);
     const pre = STORY_PRE[n];
     if (pre && !S.story[pre] && n === S.stage) playStory(pre, () => startBattle(n)); else startBattle(n);
@@ -2133,6 +2156,14 @@ addEventListener("resize", () => { sizeBattle(); if (S.tab === "base" && $("vill
 const CLASS = { troop: "sword", troopGun: "gun", troopShield: "shield", raider: "sword", dog: "sword", boss: "sword", robot: "shield", sniper: "gun",
   toxic: "shield", shade: "gun", warlord: "sword", violet: "sword", colossus: "shield" };
 const BEATS = { sword: "gun", gun: "shield", shield: "sword" };
+// elements: fire > ice > wind > fire, light and shadow beat each other, steel is neutral. Strong +30%, weak -20%
+const ELEM = { fire: { name: "Fire", col: "#ff8a4a" }, ice: { name: "Ice", col: "#7ad8ff" }, wind: { name: "Wind", col: "#8dffa8" }, light: { name: "Light", col: "#ffe27a" }, shadow: { name: "Shadow", col: "#c09aff" }, steel: { name: "Steel", col: "#c4ccd8" } };
+const ELEM_OF = { miku: "shadow", kagari: "fire", iwao: "steel", hotaru: "light", shiden: "shadow", renji: "wind", yuki: "ice", goro: "steel",
+  raider: "fire", dog: "wind", robot: "steel", sniper: "ice", boss: "fire", toxic: "wind", shade: "shadow", warlord: "shadow", violet: "shadow", colossus: "steel" };
+const ELEM_BEATS = { fire: ["ice"], ice: ["wind"], wind: ["fire"], light: ["shadow"], shadow: ["light"], steel: [] };
+const elemMul = (a, b) => { const x = ELEM_OF[a], y = ELEM_OF[b]; return !x || !y ? 1 : ELEM_BEATS[x].includes(y) ? 1.3 : ELEM_BEATS[y].includes(x) ? 0.8 : 1; };
+const elTag = k => ELEM_OF[k] ? `<span class="el" style="--c:${ELEM[ELEM_OF[k]].col}">${ELEM[ELEM_OF[k]].name}</span>` : "";
+const weakTo = k => Object.keys(ELEM_BEATS).filter(e => ELEM_BEATS[e].includes(ELEM_OF[k])).map(e => ELEM[e].name).join("/");
 const isTroop = u => u.kind.startsWith("troop");
 
 function makeUnit(kind, side, hp, atk, x, y, extra = {}) {
@@ -2210,8 +2241,9 @@ function formSheet(kind, arg) {
     let foesHtml;
     if (kind === "stage") foesHtml = stageEnemies(arg).map(e => e.name).join(" · ");
     else if (kind === "arena") { const rv = S.arena.rivals[arg]; foesHtml = rv.heroes.map(id => HEROES[id].name).join(" · "); }
+    else if (kind === "tower") foesHtml = towerEnemies(arg).map(e => e.name).join(" · ");
     else foesHtml = "Iron Colossus";
-    const team = battleTeam(), cells = teamCells(team), at = {}, tb = troopBonus(S.troops, true);
+    const team = battleTeam(), cells = teamCells(team), at = {}, tb = troopBonus(S.troops, true), fcost = kind === "stage" ? enCost(arg) : kind === "tower" ? towerCost(arg) : 0;
     for (const id in cells) at[cells[id]] = id;
     let grid = "";
     for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
@@ -2226,7 +2258,7 @@ function formSheet(kind, arg) {
       <div class="card"><div class="name">Army support</div>
         <div class="desc">${TROOPS.sword.icon} ${pct(tb.atk)} attack · ${TROOPS.shield.icon} ${pct(tb.hp)} HP · ${TROOPS.gun.icon} ${pct(tb.ki)} Ki gain</div>
         ${hungry() ? `<div class="desc" style="color:var(--red)">Your army is hungry: support is 30% weaker</div>` : ""}</div>
-      <button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length && (kind !== "stage" || energy() >= enCost(arg)) ? "" : "disabled"}>⚔️ Fight${kind === "stage" ? ` · ⚡${enCost(arg)}` : ""}</button>`;
+      <button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length && energy() >= fcost ? "" : "disabled"}>⚔️ Fight${fcost ? ` · ⚡${fcost}` : ""}</button>`;
   });
 }
 function startBattle(n) {
@@ -2236,6 +2268,16 @@ function startBattle(n) {
   S.en.v -= enCost(n); B.stage = n; save();
   addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
   const en = stageEnemies(n), cells = autoCells(en.map(e => e.kind));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  openBattleUI();
+}
+function startTower() {
+  towerCheck(); const f = S.tower.floor + 1, team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
+  if (energy() < towerCost(f)) return toast(`Not enough stamina (⚡${towerCost(f)} needed)`);
+  if (!initBattle(`Tower · Floor ${f}`, "tower")) return;
+  S.en.v -= towerCost(f); B.floor = f; save();
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const en = towerEnemies(f), cells = autoCells(en.map(e => e.kind));
   en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
   openBattleUI();
 }
@@ -2295,6 +2337,7 @@ function dmg(src, t, amount, color) {
     if (src.kind === "kagari" && t.burn > 0) d *= 1.2;
     const a = CLASS[src.kind], b = CLASS[t.kind];
     if (a && b && BEATS[a] === b) { d *= 1.5; counter = true; }
+    const em = elemMul(src.kind, t.kind); d *= em; if (em > 1) counter = true;
   }
   const ts = B.st[t.side];
   if (ts.shield > 0) d *= 0.6;
@@ -2625,6 +2668,14 @@ function endBattle(win) {
     S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt);
     html = `<h2 style="opacity:1;font-size:20px">${win ? "Colossus destroyed" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b></div>
       <div class="desc">This week: ${fmt(S.wboss.dmg)} total · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
+  } else if (B.mode === "tower") {
+    const f = B.floor;
+    if (win) {
+      towerCheck(); S.tower.floor = Math.max(S.tower.floor, f); S.tower.best = Math.max(S.tower.best, f); qAdd("win");
+      const rw = towerReward(f); for (const r in rw) S.res[r] += rw[r];
+      const extra = f % 5 ? "" : `<div style="text-align:left;margin-top:10px">${itemRow(dropItem(towerCamp(f), 0.3, 1))}</div><div class="desc">${giveShards(3)}</div>`;
+      html = `<h2 style="opacity:1;font-size:20px">🏆 Floor ${f} cleared!</h2><div>Reward: ${costTxt(rw)}</div>${extra}<div class="desc" style="margin-top:6px">Floor ${f + 1} is waiting. Best ever: ${S.tower.best}</div>`;
+    } else { addEnergy(Math.floor(towerCost(f) / 2)); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">Floor ${f} holds. ⚡${Math.floor(towerCost(f) / 2)} stamina refunded. Level up and come back.</div>`; }
   } else if (B.mode === "arena") {
     const rv = S.arena.rivals[B.rival];
     const delta = win ? 18 + Math.max(0, Math.round((rv.rating - S.arena.rating) / 10)) : -12;
