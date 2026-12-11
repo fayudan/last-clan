@@ -1324,8 +1324,10 @@ const league = r => r < 1100 ? ["Bronze", "🥉"] : r < 1300 ? ["Silver", "🥈"
 const ARENA_UNLOCK = 3;
 
 // ---- Etkinlikler: giriş ödülü, başarımlar, haftalık boss ----
-const LOGIN = [{ crystal: 30 }, { scrap: 500 }, { shards: 5 }, { food: 500 }, { crystal: 60 }, { item: 1 }, { crystal: 150 }];
-const loginTxt = r => r.shards ? `⭐ ${r.shards} hero shards` : r.item ? "🎁 Rare+ gear" : costTxt(r);
+// 28-day calendar: each week pays more, every 7th day is a big one (day 28 is the jackpot)
+const LOGIN = [0, 1, 2, 3].flatMap(w => [{ crystal: 30 + 10 * w }, { scrap: 500 * (w + 1) }, { shards: 5 + w }, { food: 500 * (w + 1) }, { crystal: 60 + 20 * w }, { item: 1 },
+  [{ crystal: 150 }, { crystal: 150, shards: 15 }, { crystal: 200, item: 1 }, { crystal: 400, shards: 30, item: 1 }][w]]);
+const loginTxt = r => [costTxt(Object.fromEntries(Object.entries(r).filter(([k]) => RES[k]))), r.shards ? `⭐ ${r.shards} hero shards` : "", r.item ? "🎁 Rare+ gear" : ""].filter(Boolean).join(" + ");
 const loginReady = () => S.login.last !== new Date().toDateString();
 const ACH = [
   { k: "camp5",  text: "Clear Camp 5",            v: () => S.stage - 1, n: 5,  rw: 50 },
@@ -1423,6 +1425,15 @@ const towerCost = f => f % 5 ? 6 : 10;
 const towerReward = f => ({ crystal: 8 + 2 * f, scrap: Math.round(60 * Math.pow(1.12, Math.min(f, 40))) });
 function towerEnemies(f) { const m = towerMul(f); return stageEnemies(towerCamp(f)).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) })); }
 function towerCheck() { const t = S.tower, wk = weekKey(); if (t.week !== wk) Object.assign(t, { week: wk, floor: 0 }); }
+// weekday dungeons: one resource per day (all three on Sunday), 3 runs a day, 3 difficulty levels
+const DUNGEONS = [
+  { k: "scrap", name: "Scrapyard Vault", icon: "🔩", days: [1, 4, 0], rw: l => ({ scrap: [600, 1600, 4000][l] }) },
+  { k: "food", name: "Ration Depot", icon: "🥫", days: [2, 5, 0], rw: l => ({ food: [600, 1600, 4000][l] }) },
+  { k: "ki", name: "Ki Spring", icon: "💠", days: [3, 6, 0], rw: l => ({ crystal: [30, 70, 140][l] }), shards: [1, 2, 4] },
+];
+const DNG_CAMP = [5, 10, 20], DNG_RUNS = 3;
+const dngOpen = d => DUNGEONS[d].days.includes(new Date().getDay());
+const dngRuns = () => (dailyCheck(), DNG_RUNS - (S.daily.dng || 0));
 const regionStars = r => REGIONS[r].pos.reduce((a, _, i) => a + (S.stars[REGIONS[r].from + i] || 0), 0);
 const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,34],[58,27],[26,22],[42,12],[74,7]];
 const STAGE_POS2 = [[78,92],[45,87],[18,77],[40,68],[76,62],[62,50],[28,47],[14,35],[42,29],[74,24],[56,13],[26,7]];
@@ -1761,11 +1772,12 @@ const VIEWS = {
     dailyCheck();
     const mid = new Date(); mid.setHours(24, 0, 0, 0);
     wbossCheck();
-    const ld = S.login.day % 7, ready = loginReady(), W = S.wboss, cs = colossusStats();
-    let h = `<h2>Daily Login</h2><div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${LOGIN.map((r, i) => {
+    const ld = S.login.day % 28, ready = loginReady(), W = S.wboss, cs = colossusStats();
+    let h = `<h2>Login Calendar · Day ${ld + 1}/28</h2><div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${LOGIN.map((r, i) => {
         const got = i < ld || (i === ld && !ready && S.login.day > 0 && false), cur = i === ld && ready;
-        return `<div style="padding:6px 2px;border-radius:8px;background:${cur ? "#e23a4e33" : "#07080c"};border:2px solid ${cur ? "#e23a4e" : "#ffffff14"};opacity:${i < ld ? .45 : 1}">
-          <div class="desc">Day ${i + 1}</div><div style="font-size:11px;font-weight:700">${r.shards ? "⭐" + r.shards : r.item ? "🎁" : costTxt(r)}</div>${i < ld ? "✅" : ""}</div>`; }).join("")}</div>
+        return `<div style="padding:6px 2px;border-radius:8px;background:${cur ? "#e23a4e33" : (i + 1) % 7 ? "#07080c" : "#ffc93c22"};border:2px solid ${cur ? "#e23a4e" : (i + 1) % 7 ? "#ffffff14" : "#ffc93c88"};opacity:${i < ld ? .45 : 1}">
+          <div class="desc">Day ${i + 1}</div><div style="font-size:11px;font-weight:700">${(i + 1) % 7 ? (r.shards ? "⭐" + r.shards : r.item ? "🎁" : costTxt(r)) : "🎁✨"}</div>${i < ld ? "✅" : ""}</div>`; }).join("")}</div>
+      <div class="desc" style="margin-top:6px">Every 7th day is a big chest. Day 28: 💠400 + ⭐30 shards + gear, then the calendar starts again.</div>
       <button class="b teal full" style="margin-top:8px" data-act="login" ${ready ? "" : "disabled"}>${ready ? `Claim day ${ld + 1}: ${loginTxt(LOGIN[ld])}` : "Come back tomorrow"}</button></div>
       <h2>Weekly Boss · Iron Colossus</h2><div class="card"><div class="row"><div class="ico">⚙️</div><div class="grow"><div class="name">Iron Colossus <span class="lv">❤️ ${fmt(cs.hp)} · ⚔️ ${cs.atk}</span></div>
         <div class="desc">Deal as much damage as you can in 8 rounds. No troops are lost. ${W.tries}/2 tries today.</div><div class="desc">This week: <b>${fmt(W.dmg)}</b> damage · best hit ${fmt(W.best)}</div></div></div>
@@ -1792,6 +1804,7 @@ const VIEWS = {
     const open = S.stage > ARENA_UNLOCK, lg = league(S.arena.rating);
     let h = `<button class="b ${open ? "" : "alt"} full" style="margin-bottom:10px" data-act="arena">🏟️ Arena ${open ? `· ${lg[1]} ${S.arena.rating}` : `🔒 (clear Camp ${ARENA_UNLOCK})`}</button>
       <button class="b ${S.stage > TOWER_UNLOCK ? "teal" : "alt"} full" style="margin-bottom:10px" data-act="tower">☠️ Endless Tower ${S.stage > TOWER_UNLOCK ? (towerCheck(), `· Floor ${S.tower.floor + 1} · best ${S.tower.best}`) : `🔒 (clear Camp ${TOWER_UNLOCK})`}</button>
+      <button class="b ${S.stage > 5 ? "teal" : "alt"} full" style="margin-bottom:10px" data-act="dungeon">🗝️ Daily Dungeon ${S.stage > 5 ? `· ${DUNGEONS.filter((_, d) => dngOpen(d)).map(g => g.icon).join("")} · ${dngRuns()}/${DNG_RUNS} runs` : "🔒 (clear Camp 5)"}</button>
       <div class="btns" style="margin:0 0 8px">${REGIONS.map((g, i) => { const lockd = S.stage < g.from;
         return `<button class="b ${S.region === i ? "" : "alt"}" style="flex:1" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""}>${lockd ? "🔒 " : ""}${g.name}</button>`; }).join("")}</div>`;
     const G = REGIONS[S.region] || REGIONS[0];
@@ -1885,6 +1898,14 @@ const ACT = {
       <div class="desc" style="margin:10px 0">Reward: ${costTxt(rw)}${f % 5 ? "" : " + gear + ⭐3 hero shards"}</div>
       <button class="b full" data-act="towerfight" ${battleTeam().length && energy() >= towerCost(f) ? "" : "disabled"}>⚔️ Climb · ⚡${towerCost(f)}</button>`; });
   },
+  dungeon() {
+    if (S.stage <= 5) return toast("Dungeons open after Camp 5");
+    openSheet(() => `<div class="name" style="font-size:18px">🗝️ Daily Dungeons</div>
+      <div class="desc" style="margin:4px 0 10px">${dngRuns()}/${DNG_RUNS} runs left today · a different dungeon opens each day, all of them on Sunday</div>
+      ${DUNGEONS.map((g, d) => `<div class="card" style="padding:10px;margin:6px 0;opacity:${dngOpen(d) ? 1 : .5}"><div class="name">${g.icon} ${g.name} <span class="lv">${dngOpen(d) ? "Open today" : "Opens " + g.days.slice(0, 2).map(x => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join("/")}</span></div>
+        ${dngOpen(d) ? `<div class="btns" style="margin-top:6px">${DNG_CAMP.map((c, l) => `<button class="b ${S.stage > c ? "teal" : "alt"}" style="flex:1;padding:6px 4px;font-size:12px" data-act="dngfight" data-arg="${d * 10 + l}" ${S.stage > c && dngRuns() > 0 ? "" : "disabled"}>${S.stage > c ? `Lv ${l + 1}<br>${costTxt(g.rw(l))}${g.shards ? ` ⭐${g.shards[l]}` : ""}` : `🔒 Camp ${c}`}</button>`).join("")}</div>` : ""}</div>`).join("")}`);
+  },
+  dngfight(a) { formSheet("dungeon", +a); },
   towerfight() { towerCheck(); formSheet("tower", S.tower.floor + 1); },
   arena() { if (S.stage <= ARENA_UNLOCK) return toast(`Arena unlocks after Camp ${ARENA_UNLOCK}`); openSheet(arenaHtml); },
   arenaFight(i) { formSheet("arena", +i); },
@@ -1932,6 +1953,7 @@ const ACT = {
     const [kind, a] = arg.split(":"), n = +a; closeSheet();
     if (kind === "arena") return startArena(n);
     if (kind === "tower") return startTower();
+    if (kind === "dungeon") return startDungeon(n);
     if (kind === "boss") return S.story.colossus ? startWorldBoss() : playStory("colossus", startWorldBoss);
     const pre = STORY_PRE[n];
     if (pre && !S.story[pre] && n === S.stage) playStory(pre, () => startBattle(n)); else startBattle(n);
@@ -1996,10 +2018,13 @@ const ACT = {
   },
   replay(k) { closeSheet(); playStory(k); },
   login() {
-    if (!loginReady()) return; const r = LOGIN[S.login.day % 7];
+    if (!loginReady()) return; const r = LOGIN[S.login.day % 28];
     S.login.last = new Date().toDateString(); S.login.day++; SND.play("coin"); addEnergy(20); toast("⚡ +20 stamina");
-    if (r.shards) toast(giveShards(r.shards)); else if (r.item) { const it = dropItem(Math.max(1, S.stage - 1), 0.1, 1); toast(`🎁 ${it.name}`); }
-    else { for (const k in r) S.res[k] += r[k]; toast(`Login reward: ${costTxt(r)}`); }
+    const got = [];
+    for (const k in r) if (RES[k]) { S.res[k] += r[k]; got.push(costTxt({ [k]: r[k] })); }
+    if (r.shards) got.push(giveShards(r.shards));
+    if (r.item) got.push(`🎁 ${dropItem(Math.max(1, S.stage - 1), 0.1, 1).name}`);
+    toast(got.join(" · "));
     render(); save();
   },
   wboss() { formSheet("boss", 0); },
@@ -2241,9 +2266,10 @@ function formSheet(kind, arg) {
     let foesHtml;
     if (kind === "stage") foesHtml = stageEnemies(arg).map(e => e.name).join(" · ");
     else if (kind === "arena") { const rv = S.arena.rivals[arg]; foesHtml = rv.heroes.map(id => HEROES[id].name).join(" · "); }
+    else if (kind === "dungeon") foesHtml = stageEnemies(DNG_CAMP[arg % 10]).map(e => e.name).join(" · ");
     else if (kind === "tower") foesHtml = towerEnemies(arg).map(e => e.name).join(" · ");
     else foesHtml = "Iron Colossus";
-    const team = battleTeam(), cells = teamCells(team), at = {}, tb = troopBonus(S.troops, true), fcost = kind === "stage" ? enCost(arg) : kind === "tower" ? towerCost(arg) : 0;
+    const team = battleTeam(), cells = teamCells(team), at = {}, tb = troopBonus(S.troops, true), fcost = kind === "stage" ? enCost(arg) : kind === "tower" ? towerCost(arg) : kind === "dungeon" ? 6 : 0;
     for (const id in cells) at[cells[id]] = id;
     let grid = "";
     for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
@@ -2268,6 +2294,17 @@ function startBattle(n) {
   S.en.v -= enCost(n); B.stage = n; save();
   addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
   const en = stageEnemies(n), cells = autoCells(en.map(e => e.kind));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  openBattleUI();
+}
+function startDungeon(a) {
+  const d = Math.floor(a / 10), l = a % 10, team = battleTeam();
+  if (!dngOpen(d) || S.stage <= DNG_CAMP[l] || dngRuns() <= 0 || !team.length) return toast("This dungeon is closed");
+  if (energy() < 6) return toast("Not enough stamina (⚡6 needed)");
+  if (!initBattle(`${DUNGEONS[d].name} · Lv ${l + 1}`, "dungeon")) return;
+  S.en.v -= 6; B.dng = a; save();
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const en = stageEnemies(DNG_CAMP[l]), cells = autoCells(en.map(e => e.kind));
   en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
   openBattleUI();
 }
@@ -2668,6 +2705,13 @@ function endBattle(win) {
     S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt);
     html = `<h2 style="opacity:1;font-size:20px">${win ? "Colossus destroyed" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b></div>
       <div class="desc">This week: ${fmt(S.wboss.dmg)} total · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
+  } else if (B.mode === "dungeon") {
+    const d = Math.floor(B.dng / 10), l = B.dng % 10, g = DUNGEONS[d];
+    if (win) {
+      dailyCheck(); S.daily.dng = (S.daily.dng || 0) + 1; qAdd("win");
+      const rw = g.rw(l); for (const r in rw) S.res[r] += rw[r];
+      html = `<h2 style="opacity:1;font-size:20px">🏆 ${g.name} cleared!</h2><div>Reward: ${costTxt(rw)}</div>${g.shards ? `<div class="desc">${giveShards(g.shards[l])}</div>` : ""}<div class="desc" style="margin-top:6px">${dngRuns()} runs left today</div>`;
+    } else { addEnergy(3); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">No run used. ⚡3 stamina refunded.</div>`; }
   } else if (B.mode === "tower") {
     const f = B.floor;
     if (win) {
