@@ -2359,7 +2359,8 @@ $("bheroes").addEventListener("click", e => {
   if (B.phase !== "p") return toast("Wait for your turn");
   const u = findHero(b.dataset.ult, "p"); if (!u) return;
   if (u.energy < 100) return toast(`${HEROES[u.kind].name}'s Ki is not full yet`);
-  castUlt(u, true);
+  if (KIT[u.kind].aim) { B.aim = B.aim === u ? null : u; return toast(B.aim ? "Tap an enemy to aim the ult" : "Ult cancelled"); }
+  castUlt(u);
 });
 // tap an enemy to attack it with the hero whose turn it is
 bc.addEventListener("pointerdown", e => {
@@ -2367,6 +2368,7 @@ bc.addEventListener("pointerdown", e => {
   const r = bc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   const near = foes(B.cur).filter(t => Math.hypot(t.x - x, t.y - 40 * usc(t) - y) < 60).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (!near) return;
+  if (B.aim) { const a = B.aim; B.aim = null; if (a.hp > 0) castUlt(a, near); return; }
   if (!validTargets(B.cur).includes(near)) return toast(B.st[near.side].taunt > 0 ? "Iwao is taunting: hit him first" : "Melee heroes must hit the front column first");
   act(B.cur, near);
 });
@@ -2424,9 +2426,15 @@ const KIT = {
       castLabel(u, "Crimson Fan"); addFx({ k: "wave", x: u.x, y: u.y - 25, dir: u.facing, dur: 0.5 });
       for (const e of foes(u)) if (Math.abs(e.x - u.x) < 320) after(0.15 + Math.abs(e.x - u.x) / 900, () => { dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 4); });
     },
-    ult(u) {
-      addFx({ k: "phoenix", y: (B.gTop + B.gBot) / 2 - 40, dur: 1.3, dir: u.side === "p" ? 1 : -1 });
-      after(0.6, () => { for (const e of foes(u)) { dmg(u, e, u.atk * 2.2, "#ffb13b"); burnOn(e, u.atk * 0.6, 2); burst(e.x, e.y - 30, "#ff8a2a", 12, 120); } B.shake = 0.45; });
+    aim: true,   // the player picks the phoenix's target
+    ult(u, t) {
+      if (!t || t.hp <= 0) t = aiTarget(u); if (!t) return;
+      addFx({ k: "phoenix", x0: u.x, y0: u.y - 50 * usc(u), x1: t.x, y1: t.y - 30, dur: 0.9, dir: t.x >= u.x ? 1 : -1 });
+      after(0.5, () => {
+        dmg(u, t, u.atk * 2.8, "#ffb13b"); burnOn(t, u.atk * 0.6, 2);
+        for (const e of foes(u)) if (e !== t && Math.hypot(e.x - t.x, e.y - t.y) < 170) { dmg(u, e, u.atk * 1.4, "#ffb13b"); burnOn(e, u.atk * 0.4, 2); }
+        burst(t.x, t.y - 30, "#ff8a2a", 22, 170); addFx({ k: "ring", x: t.x, y: t.y, dur: 0.6, col: "#ff8a2a", r: 90 }); B.shake = 0.45;
+      });
     },
   },
   iwao: {
@@ -2475,7 +2483,7 @@ const KIT = {
 };
 const ULT_NAMES = { renji: "Tempest Dance", yuki: "Blizzard", goro: "Overdrive", miku: "Seal Awakening", kagari: "Phoenix Awakening", iwao: "Like a Mountain", hotaru: "Thousand Fireflies", shiden: "Storm Web" };
 const CUT_T = 1.0;   // game seconds the cut-in holds before the ult lands
-function castUlt(u) {
+function castUlt(u, tgt) {
   if (!B || B.over || u.hp <= 0 || u.energy < 100 || u.stun > 0 || B.timers.length) return false;
   u.energy = 0; SND.play("ult");
   if (u.side === "p") qAdd("ult");
@@ -2483,7 +2491,7 @@ function castUlt(u) {
   setHTML(bn, `<img src="art/${u.kind}.webp" alt=""><div class="t"><small>${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}</small>${ULT_NAMES[u.kind]}</div>`);
   bn.style.setProperty("--c", ELEM[ELEM_OF[u.kind]]?.col || "#ffc93c"); bn.style.setProperty("--d", (CUT_T * 1.25 / B.speed) + "s");
   bn.className = u.side === "e" ? "e" : ""; void bn.offsetWidth; bn.classList.add("show");
-  B.timers.push({ t: CUT_T, fn: () => { if (u.hp > 0) KIT[u.kind].ult(u); } });
+  B.timers.push({ t: CUT_T, fn: () => { if (u.hp > 0) KIT[u.kind].ult(u, tgt); } });
   return true;
 }
 
@@ -2575,7 +2583,9 @@ function updateBattle(dt) {
   dt *= B.speed;
   if (!B.over) B.time += dt;
   if (B.shake > 0) B.shake -= dt;
-  B.timers = B.timers.filter(tm => { tm.t -= dt; if (tm.t <= 0 && !B.over) { tm.fn(); return false; } return tm.t > 0; });
+  // run due timers after the list is rebuilt, so timers they add (an ult's delayed hit) are kept
+  const due = []; B.timers = B.timers.filter(tm => (tm.t -= dt) > 0 || (due.push(tm), false));
+  if (!B.over) for (const tm of due) tm.fn();
   for (const u of B.units) updUnit(u, dt);
   if (!B.over) { if (B.wait > 0) B.wait -= dt; else if (!B.projs.length && !B.timers.length) turnStep(); }
   B.projs = B.projs.filter(p => {
@@ -2677,14 +2687,18 @@ function drawBattle() {
       const r = 40 + k * 300; c.strokeStyle = "#ff7a2a"; c.lineWidth = 14 * (1 - k) + 2; c.shadowColor = "#ff6a00"; c.shadowBlur = 20;
       c.beginPath(); c.arc(f.x, f.y, r, f.dir > 0 ? -0.7 : Math.PI - 0.7, f.dir > 0 ? 0.7 : Math.PI + 0.7); c.stroke();
     } else if (f.k === "phoenix") {
-      const dir = f.dir || 1, x = dir > 0 ? -80 + k * (B.W + 160) : B.W + 80 - k * (B.W + 160), y = f.y + Math.sin(k * 8) * 10, fl = Math.sin(f.t * 18) * 0.6;
-      c.globalAlpha = 1; c.translate(x, y); c.scale(dir, 1); c.shadowColor = "#ff6a00"; c.shadowBlur = 30;
+      // arcs from Kagari to her target over the first 55% of the effect, then fades
+      const p = Math.min(1, k / 0.55), q = 1 - p, cx = (f.x0 + f.x1) / 2, cy = Math.min(f.y0, f.y1) - 110;
+      const x = q * q * f.x0 + 2 * q * p * cx + p * p * f.x1, y = q * q * f.y0 + 2 * q * p * cy + p * p * f.y1, fl = Math.sin(f.t * 18) * 0.6;
+      const ang = Math.atan2(2 * q * (cy - f.y0) + 2 * p * (f.y1 - cy), 2 * q * (cx - f.x0) + 2 * p * (f.x1 - cx));
+      if (p >= 1) { c.restore(); continue; }
+      c.globalAlpha = 1; c.translate(x, y); c.rotate(ang); c.scale(0.8 + 0.4 * Math.sin(p * Math.PI), 0.8 + 0.4 * Math.sin(p * Math.PI)); c.shadowColor = "#ff6a00"; c.shadowBlur = 30;
       c.fillStyle = "#ff9a2a"; c.beginPath(); c.ellipse(0, 0, 34, 12, 0, 0, ART.TAU); c.fill();
       c.fillStyle = "#ffcf4a"; c.beginPath(); c.moveTo(-6, -4); c.quadraticCurveTo(-20, -50 - fl * 20, -60, -40 - fl * 30); c.quadraticCurveTo(-30, -12, -6, 4); c.fill();
       c.beginPath(); c.moveTo(-6, 4); c.quadraticCurveTo(-20, 40 + fl * 20, -60, 30 + fl * 30); c.quadraticCurveTo(-30, 10, -6, 0); c.fill();
       c.fillStyle = "#ff5a1a"; c.beginPath(); c.moveTo(-30, 0); c.lineTo(-90, -14); c.lineTo(-80, 0); c.lineTo(-90, 14); c.fill();
       c.fillStyle = "#fff3b0"; c.beginPath(); c.arc(30, -4, 8, 0, ART.TAU); c.fill();
-      for (let i = 0; i < 2; i++) B.parts.push({ x: x - 60 * dir, y: y + Math.random() * 20 - 10, vx: -40 * dir, vy: Math.random() * 40 - 20, life: 0.5, t: 0, color: "#ffb13b", r: 3 });
+      for (let i = 0; i < 3; i++) B.parts.push({ x: x - 50 * Math.cos(ang), y: y - 50 * Math.sin(ang) + Math.random() * 16 - 8, vx: -60 * Math.cos(ang), vy: Math.random() * 40 - 20, life: 0.5, t: 0, color: "#ffb13b", r: 3 });
     } else if (f.k === "bolt") {
       c.strokeStyle = "#e0c8ff"; c.lineWidth = 3; c.shadowColor = "#a66bff"; c.shadowBlur = 18; c.beginPath();
       let y = -10, x = f.x; c.moveTo(x, y); while (y < f.y - 30) { y += 26; x = f.x + (Math.random() - 0.5) * 24; c.lineTo(x, Math.min(y, f.y - 30)); } c.stroke();
