@@ -93,7 +93,8 @@
   .node img.mi { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 3px 2px #000c); pointer-events: none; }
   .node.pic, .node.pic.done, .node.pic.lock { background: none; border: none; box-shadow: none; opacity: 1; } .node.pic.cur { background: #e23a4e55; }
   .node.pic .n { background: #000b; color: #fff; padding: 1px 6px; border-radius: 8px; bottom: -14px; } .node.pic.lock .n { color: #bbb; } .node.pic.lock img.mi { filter: grayscale(.6) brightness(.85) drop-shadow(0 3px 2px #000c); }
-  .node.res img.mi { width: 44px; height: 44px; } .node.res.pic { background: #1d3b3d88; }
+  .node.res img.mi { width: 44px; height: 44px; }
+  .node .st { position: absolute; top: -8px; font-size: 12px; color: var(--gold); letter-spacing: 1px; text-shadow: 0 1px 0 #000, 0 0 3px #000; white-space: nowrap; } .node.res.pic { background: #1d3b3d88; }
   #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .node { position: absolute; transform: translate(-50%, -50%); border: 2px solid var(--ink); border-radius: 50%; width: 48px; height: 48px; font-size: 22px;
     display: grid; place-items: center; padding: 0; background: var(--s3); box-shadow: 0 3px 0 var(--ink); }
@@ -1397,6 +1398,23 @@ const COMBAT = {
   violet: { range: 50, speed: 80, int: 0.9 }, colossus: { range: 80, speed: 28, int: 1.5 },
 };
 const STAGE_COUNT = 24;
+// stamina: camp fights cost it, it refills over time (rewards may push it past the max)
+const EN_MAX = 60, EN_REGEN = 300, EN_BUY = { gain: 30, cost: 40, perDay: 2 };
+const isBossCamp = n => n % 5 === 0 || n === STAGE_COUNT;
+const enCost = n => isBossCamp(n) ? 10 : 6;
+function energy() {
+  const now = Date.now();
+  if (S.en.v >= EN_MAX) S.en.t = now;
+  else { const g = Math.floor((now - S.en.t) / (EN_REGEN * 1000)); if (g > 0) { S.en.v = Math.min(EN_MAX, S.en.v + g); S.en.t = S.en.v >= EN_MAX ? now : S.en.t + g * EN_REGEN * 1000; } }
+  return S.en.v;
+}
+const enNext = () => S.en.v >= EN_MAX ? 0 : Math.max(0, EN_REGEN - (Date.now() - S.en.t) / 1000);
+function addEnergy(n) { energy(); S.en.v += n; }
+// camp stars: 1 = win, 2 = at most one hero falls, 3 = win within STAR_ROUNDS rounds
+// (normal camps hit 30% harder; simulated: ~90% wins at hero level = camp, most camps lost 2 levels below)
+const STAR_ROUNDS = 15, STAR_CHEST = [{ need: 12, rw: { crystal: 40 }, shards: 3 }, { need: 24, rw: { crystal: 80 }, shards: 6 }, { need: 36, rw: { crystal: 150 }, shards: 12 }];
+const campStars = k => "★".repeat(k) + "☆".repeat(3 - k);
+const regionStars = r => REGIONS[r].pos.reduce((a, _, i) => a + (S.stars[REGIONS[r].from + i] || 0), 0);
 const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,34],[58,27],[26,22],[42,12],[74,7]];
 const STAGE_POS2 = [[78,92],[45,87],[18,77],[40,68],[76,62],[62,50],[28,47],[14,35],[42,29],[74,24],[56,13],[26,7]];
 const REGIONS = [{ name: "The Wastelands", from: 1, pos: STAGE_POS, note: "Attack the red camps, send heroes to gather from the green spots." },
@@ -1412,7 +1430,7 @@ function newState() {
     heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
     inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4 }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20 }], itemSeq: 2,
     summon: { pity: 0, free: "", total: 0 }, stats: { wins: 0, ults: 0 }, ach: {},
-    login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true }, story: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
+    login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true }, story: {}, en: { v: EN_MAX, t: Date.now() }, stars: {}, starChest: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
 }
 let S = newState();
 
@@ -1538,7 +1556,7 @@ function stageEnemies(n) {
   const hs = Math.pow(1.3, Math.min(n, 12) - 1) * Math.pow(1.09, Math.max(0, n - 12)), as = Math.pow(1.2, Math.min(n, 12) - 1) * Math.pow(1.06, Math.max(0, n - 12));
   // turn-based heroes fight without troops: scale later camps down (fitted by simulating ~75% wins at hero level ≈ camp number)
   const tb = (n <= 8 ? 1 : n <= 12 ? 0.72 : 0.34 * Math.pow(0.94, n - 15)) * (n > 8 && (n % 5 === 0 || n === 24) ? 0.9 : 1);
-  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k, hp: Math.round(ENEMIES[k].hp * hs * tb), atk: Math.round(ENEMIES[k].atk * as * tb) }));
+  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k, hp: Math.round(ENEMIES[k].hp * hs * tb * (n === 10 ? 0.88 : 1)), atk: Math.round(ENEMIES[k].atk * as * tb * (isBossCamp(n) ? (n === 10 ? 0.88 : 1) : 1.3)) }));
 }
 const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
 function stageReward(n, replay) { const m = replay ? 0.4 : 1; return { scrap: Math.round(70 * Math.pow(1.35, n - 1) * m), food: Math.round(50 * Math.pow(1.3, n - 1) * m), crystal: Math.round(5 * Math.pow(1.3, n - 1) * m) }; }
@@ -1566,7 +1584,7 @@ function load() {
   { const ns = newState(); for (const k of ["tlv", "wounded", "form"]) S[k] = Object.assign(ns[k], S[k]); }
   if (!S.team.includes("miku")) S.team = ["miku", ...S.team].slice(0, 3);
   S.summon = Object.assign({ pity: 0, free: "", total: 0 }, S.summon); const ns = newState();
-  for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {};
+  for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {}; S.en = S.en || { v: EN_MAX, t: Date.now() }; S.stars = S.stars || {}; S.starChest = S.starChest || {};
   S.arena = Object.assign(newState().arena, S.arena);
   dailyCheck();
   fillNodes();
@@ -1596,9 +1614,10 @@ function progress(key) {
   if (!t) return null;
   const now = Date.now(); return { frac: Math.min(1, (now - t.start) / (t.end - t.start)), left: (t.end - now) / 1000 };
 }
+const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 function live() {
   const chips = [...Object.keys(RES).map(r => `${RES[r].icon} ${fmt(S.res[r])}<small${netRate(r) < 0 ? ' style="color:var(--red)"' : ""}>${netRate(r) < 0 ? "" : "+"}${netRate(r).toFixed(r === "crystal" ? 2 : 1)}/s</small>`),
-    `🥷 ${troopTotal()}<small>troops</small>`, `💪 ${teamPower()}<small>power</small>`];
+    `⚡ ${energy()}/${EN_MAX}<small>${S.en.v >= EN_MAX ? "stamina" : "+1 " + clock(enNext())}</small>`, `💪 ${teamPower()}<small>power</small>`];
   setHTML($("top"), chips.map(c => `<div class="chip">${c}</div>`).join(""));
   const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
   document.querySelectorAll("[data-need]").forEach(b => { b.disabled = b.dataset.block === "1" || !canPay(JSON.parse(b.dataset.need)); });
@@ -1766,11 +1785,14 @@ const VIEWS = {
       <div class="btns" style="margin:0 0 8px">${REGIONS.map((g, i) => { const lockd = S.stage < g.from;
         return `<button class="b ${S.region === i ? "" : "alt"}" style="flex:1" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""}>${lockd ? "🔒 " : ""}${g.name}</button>`; }).join("")}</div>`;
     const G = REGIONS[S.region] || REGIONS[0];
-    h += `<p class="note">${G.note}</p><div id="map" class="${S.region ? "valley" : ""}">`;
+    const rs = regionStars(S.region);
+    h += `<p class="note">${G.note}</p><div class="card row" style="gap:8px;padding:10px"><div class="name" style="color:var(--gold);white-space:nowrap">★ ${rs}/36</div>${STAR_CHEST.map((c, i) => { const got = S.starChest[S.region + "-" + i], ok = rs >= c.need;
+        return `<button class="b ${got ? "alt" : ok ? "teal" : "alt"}" style="flex:1;padding:6px 4px;font-size:12px" data-act="starchest" data-arg="${S.region}-${i}" ${!got && ok ? "" : "disabled"}>${got ? "✅" : "🎁"} ${c.need}★</button>`; }).join("")}</div>
+      <div id="map" class="${S.region ? "valley" : ""}">`;
     h += `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${G.pos.map(p => p.join(",")).join(" ")}" fill="none" stroke="#ffffffaa" stroke-width=".8" stroke-dasharray="2 2"/></svg>`;
     G.pos.forEach(([x, y], i) => {
       const n = G.from + i, cls = n < S.stage ? "done" : n === S.stage ? "cur" : "lock";
-      h += `<button class="node pic ${cls}" style="left:${x}%;top:${y}%" data-act="stage" data-arg="${n}"><img class="mi" src="art/m-${n < S.stage ? "done" : n % 5 === 0 || n === 24 ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span></button>`;
+      h += `<button class="node pic ${cls}" style="left:${x}%;top:${y}%" data-act="stage" data-arg="${n}"><img class="mi" src="art/m-${n < S.stage ? "done" : n % 5 === 0 || n === 24 ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span>${S.stars[n] ? `<span class="st">${campStars(S.stars[n])}</span>` : ""}</button>`;
     });
     if (!S.region) for (const nd of S.nodes) {
       const who = Object.keys(S.gathers).find(id => S.gathers[id].nodeId === nd.id);
@@ -1799,7 +1821,9 @@ function stageSheet(n) {
       <div class="desc" style="margin:10px 0">Reward: ${costTxt(rw)}${unlock && !replay ? ` · <b style="color:#ffc93c">${HEROES[unlock].name} joins</b>` : ""}</div>
       <div class="desc" style="margin-bottom:10px">Team: ${team.map(id => HEROES[id].name).join(", ") || "none"} + ${troopTxt()}${busy.length ? ` (${busy.join(", ")} gathering)` : ""}</div>
       <div class="desc" style="margin-bottom:10px">Turn based: on each hero turn tap a red target. Tap a hero card when its Ki is full to use the ult</div>
-      <button class="b full" data-act="attack" data-arg="${n}" ${team.length ? "" : "disabled"}>⚔️ Attack</button>`;
+      <div class="desc" style="margin-bottom:10px">Stars: <b style="color:var(--gold)">${campStars(S.stars[n] || 0)}</b> · ★2 at most one hero falls · ★3 win within ${STAR_ROUNDS} rounds${isBossCamp(n) ? " · <b style='color:#ff8a8a'>Boss: enrages at half HP and unleashes a big attack every 3rd round</b>" : ""}</div>
+      ${energy() < enCost(n) ? `<button class="b teal full" style="margin-bottom:8px" data-act="enbuy" ${(S.daily.enbuy || 0) < EN_BUY.perDay && S.res.crystal >= EN_BUY.cost ? "" : "disabled"}>Refill ⚡${EN_BUY.gain} for 💠${EN_BUY.cost} (${EN_BUY.perDay - (S.daily.enbuy || 0)} left today)</button>` : ""}
+      <button class="b full" data-act="attack" data-arg="${n}" ${team.length && energy() >= enCost(n) ? "" : "disabled"}>⚔️ Attack · ⚡${enCost(n)}</button>`;
   });
 }
 function nodeSheet(id) {
@@ -1872,6 +1896,16 @@ const ACT = {
     qAdd("gather"); toast(`${HEROES[hid].name} went gathering`); closeSheet(); render(); save();
   },
   attack(n) { formSheet("stage", +n); },
+  enbuy() {
+    dailyCheck(); if ((S.daily.enbuy || 0) >= EN_BUY.perDay || S.res.crystal < EN_BUY.cost) return;
+    S.res.crystal -= EN_BUY.cost; S.daily.enbuy = (S.daily.enbuy || 0) + 1; addEnergy(EN_BUY.gain); SND.play("coin"); toast(`⚡ +${EN_BUY.gain} stamina`); refreshSheet(); render(); save();
+  },
+  starchest(arg) {
+    const [r, i] = arg.split("-").map(Number), c = STAR_CHEST[i], key = r + "-" + i;
+    if (!c || S.starChest[key] || regionStars(r) < c.need) return;
+    S.starChest[key] = true; for (const k in c.rw) S.res[k] += c.rw[k]; SND.play("coin");
+    toast(`${costTxt(c.rw)} · ${giveShards(c.shards)}`); render(); save();
+  },
   fight(arg) {
     const [kind, a] = arg.split(":"), n = +a; closeSheet();
     if (kind === "arena") return startArena(n);
@@ -1928,9 +1962,9 @@ const ACT = {
   },
   chest() {
     dailyCheck(); if (S.daily.chest || !QUESTS.every(q => S.daily.claimed[q.k])) return;
-    S.daily.chest = true; S.res.crystal += 30;
+    S.daily.chest = true; S.res.crystal += 30; addEnergy(30);
     const it = dropItem(Math.max(1, S.stage - 1), 0.1, 1), sh = giveShards(3);
-    openSheet(() => `<div class="name" style="font-size:18px;text-align:center">🎁 Daily Chest</div><p class="note" style="text-align:center;margin-top:6px">💠30 Ki crystals and:</p>${itemRow(it)}<div class="desc" style="text-align:center">${sh}</div>`);
+    openSheet(() => `<div class="name" style="font-size:18px;text-align:center">🎁 Daily Chest</div><p class="note" style="text-align:center;margin-top:6px">💠30 Ki crystals, ⚡30 stamina and:</p>${itemRow(it)}<div class="desc" style="text-align:center">${sh}</div>`);
     render(); save();
   },
   storylist() {
@@ -1940,7 +1974,7 @@ const ACT = {
   replay(k) { closeSheet(); playStory(k); },
   login() {
     if (!loginReady()) return; const r = LOGIN[S.login.day % 7];
-    S.login.last = new Date().toDateString(); S.login.day++; SND.play("coin");
+    S.login.last = new Date().toDateString(); S.login.day++; SND.play("coin"); addEnergy(20); toast("⚡ +20 stamina");
     if (r.shards) toast(giveShards(r.shards)); else if (r.item) { const it = dropItem(Math.max(1, S.stage - 1), 0.1, 1); toast(`🎁 ${it.name}`); }
     else { for (const k in r) S.res[k] += r[k]; toast(`Login reward: ${costTxt(r)}`); }
     render(); save();
@@ -2192,16 +2226,17 @@ function formSheet(kind, arg) {
       <div class="card"><div class="name">Army support</div>
         <div class="desc">${TROOPS.sword.icon} ${pct(tb.atk)} attack · ${TROOPS.shield.icon} ${pct(tb.hp)} HP · ${TROOPS.gun.icon} ${pct(tb.ki)} Ki gain</div>
         ${hungry() ? `<div class="desc" style="color:var(--red)">Your army is hungry: support is 30% weaker</div>` : ""}</div>
-      <button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length ? "" : "disabled"}>⚔️ Fight</button>`;
+      <button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length && (kind !== "stage" || energy() >= enCost(arg)) ? "" : "disabled"}>⚔️ Fight${kind === "stage" ? ` · ⚡${enCost(arg)}` : ""}</button>`;
   });
 }
 function startBattle(n) {
   const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
+  if (energy() < enCost(n)) return toast(`Not enough stamina (⚡${enCost(n)} needed)`);
   if (!initBattle(`Camp ${n}`, "stage")) return;
-  B.stage = n;
+  S.en.v -= enCost(n); B.stage = n; save();
   addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
   const en = stageEnemies(n), cells = autoCells(en.map(e => e.kind));
-  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art })));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
   openBattleUI();
 }
 function startArena(idx) {
@@ -2399,7 +2434,23 @@ function turnStep() {
   if (u.stun > 0) { u.stun--; floatText(u.x, u.y - 84 * usc(u), "Stunned", "#ffc93c", 13); B.wait = 0.5; return; }
   if (u.side === "p" && !B.auto) { B.cur = u; return; }
   if (u.isHero && u.energy >= 100) castUlt(u);
+  if (u.boss && bossMove(u)) return;
   act(u, aiTarget(u));
+}
+// camp bosses: enrage below half HP, warn one round ahead, then hit the whole team every 3rd round
+const BOSS_MOVE = { boss: "Crimson Massacre", warlord: "Venom Rain", violet: "Shadow Veil" };
+function bossMove(u) {
+  if (!u.enraged && u.hp < u.maxHp / 2) { u.enraged = true; u.atk *= 1.35; castLabel(u, "ENRAGED!"); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff3a3a", r: 60 }); B.shake = 0.3; }
+  if (B.round % 3 === 2 && u.warned !== B.round) { u.warned = B.round; floatText(u.x, u.y - 100 * usc(u), "Charging a big attack...", "#ff8a8a", 13); }
+  if (B.round % 3 !== 0 || u.bigRound === B.round) return false;
+  u.bigRound = B.round; u.strikeT = null; u.anim = 0; u.facing = -1; B.shake = 0.45; B.wait = 1.2;
+  castLabel(u, BOSS_MOVE[u.kind] || "Big attack");
+  for (const f of pSide()) {
+    dmg(u, f, u.atk * 0.55, "#ff5a5a"); addFx({ k: "slash", x: f.x, y: f.y - 30, dir: -1, dur: 0.3, col: "#ff5a5a" });
+    if (u.kind === "warlord") { f.burn = 2; f.burnDps = u.atk * 0.12; }
+  }
+  if (u.kind === "violet") { B.st.e.shield = 2; for (const e of eSide()) addFx({ k: "ring", x: e.x, y: e.y, dur: 0.6, col: "#b46aff", r: 40 }); }
+  return true;
 }
 function act(u, t) {
   B.cur = null; if (!t) return;
@@ -2588,7 +2639,10 @@ function endBattle(win) {
     const n = B.stage, replay = n < S.stage;
     if (win) {
       const rw = stageReward(n, replay); for (const r in rw) S.res[r] += rw[r];
-      let extra = "";
+      const alive = B.units.filter(u => u.side === "p" && u.isHero && u.hp <= 0).length <= 1, stars = 1 + (alive ? 1 : 0) + (B.round <= STAR_ROUNDS ? 1 : 0), best = S.stars[n] || 0;
+      S.stars[n] = Math.max(best, stars);
+      let extra = `<div style="font-size:30px;color:var(--gold);letter-spacing:4px;text-shadow:0 2px 0 #000">${campStars(stars)}</div>
+        <div class="desc">${alive ? "✅" : "❌"} At most one hero fell · ${B.round <= STAR_ROUNDS ? "✅" : "❌"} Won within ${STAR_ROUNDS} rounds${stars > best && best ? " · new best!" : ""}</div>`;
       qAdd("win");
       const drops = [];
       if (!replay) { drops.push(dropItem(n, 0)); if (n % 5 === 0) drops.push(dropItem(n, 0.25, 1)); }
@@ -2606,7 +2660,7 @@ function endBattle(win) {
         if (n === STAGE_COUNT) extra += `<div class="desc">You cleared every camp! (More coming soon)</div>`;
       }
       html = `<h2 style="opacity:1;font-size:20px">🏆 Victory!</h2><div>Reward: ${costTxt(rw)}</div>${extra}<div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
-    } else html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">Power up your heroes, train troops that counter the enemy, and use ults when Ki is full.</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
+    } else { addEnergy(Math.floor(enCost(B.stage) / 2)); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">⚡${Math.floor(enCost(B.stage) / 2)} stamina refunded</div><div class="desc">Power up your heroes, train troops that counter the enemy, and use ults when Ki is full.</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`; }
   }
   setHTML($("bresult"), `<div class="card">${html}<button class="b full" style="margin-top:14px" data-act="bdone">Continue</button></div>`);
   $("bresult").hidden = false; save();
