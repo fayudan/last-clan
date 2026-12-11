@@ -417,17 +417,20 @@ const ART = (() => {
     c.restore();
   }
 
-  // painted hero art (art/<id>.png, feet at the bottom); ax = where the feet sit across the image
-  const SPRITE = { miku: 0.52, kagari: 0.38, iwao: 0.35, hotaru: 0.44, shiden: 0.38 }, IMG = {};
+  // painted art (art/<id>.png, feet at the bottom): [where the feet sit across the image, drawn height]
+  const SPRITE = { miku: [0.52, 70], kagari: [0.38, 70], iwao: [0.35, 70], hotaru: [0.44, 70], shiden: [0.38, 70],
+    raider: [0.53, 70], dog: [0.53, 46], robot: [0.49, 58], sniper: [0.31, 70], boss: [0.47, 70], toxic: [0.4, 66],
+    shade: [0.43, 70], warlord: [0.42, 64], violet: [0.32, 60], colossus: [0.5, 70] }, IMG = {};
+  const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: "boss" };
   for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.png`; }
   function sprite(c, kind, s) {
     const im = IMG[kind]; if (!im || !im.complete || !im.naturalWidth) return false;
-    const H = 70, W = H * im.naturalWidth / im.naturalHeight, t = s.t || 0;
+    const [ax, H] = SPRITE[kind], W = H * im.naturalWidth / im.naturalHeight, t = s.t || 0;
     const lean = s.atk >= 0 ? Math.sin(Math.PI * Math.min(1, s.atk)) : 0;
     c.save(); c.translate(lean * 6, s.walk ? -Math.abs(Math.sin(t * 11)) * 2 : 0); c.rotate(lean * 0.12);
     c.scale(1, 1 + Math.sin(t * 2.5) * 0.012);
     if (s.glow) { c.shadowColor = "#ffd76a"; c.shadowBlur = 14; }
-    c.drawImage(im, -W * SPRITE[kind], -H, W, H);
+    c.drawImage(im, -W * ax, -H, W, H);
     c.restore(); return true;
   }
   function unit(c, kind, s) {
@@ -590,7 +593,7 @@ const ART = (() => {
 
   const cache = {};
   function portrait(id, size = 240) {
-    if (SPRITE[id]) return `art/${id}-face.png`;
+    if (FACE[id]) return `art/${FACE[id] === 1 ? id : FACE[id]}-face.png`;
     const key = id + ":" + size;
     if (cache[key]) return cache[key];
     const cv = document.createElement("canvas"); cv.width = cv.height = size;
