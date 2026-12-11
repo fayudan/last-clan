@@ -423,14 +423,23 @@ const ART = (() => {
     shade: [0.43, 70], warlord: [0.42, 64], violet: [0.32, 60], colossus: [0.5, 70], fang: [0.26, 70] }, IMG = {};
   const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, renji: 1, yuki: 1, goro: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: 1 };
   const BG = {}; for (const k of ["waste", "valley", "arena"]) { BG[k] = new Image(); BG[k].src = `art/bg-${k}.jpg`; }
-  const BIMG = {}; for (const k of ["hq", "scrap", "food", "reactor", "barracks", "dojo", "lab"]) { BIMG[k] = new Image(); BIMG[k].src = `art/b-${k}.png`; }
+  const BIMG = {}; for (const k of ["hq", "scrap", "food", "reactor", "barracks", "dojo", "lab"]) { BIMG[k] = new Image(); BIMG[k].src = `art/b-${k}.webp`; }
+  // painted props: drawn width in px, bottom-center on the tile point
+  const DSIZE = { tree: 74, ruin: 66, rock: 44, car: 66, barrel: 26, fire: 42 }, DIMG = {}, GROUND = new Image(); GROUND.src = "art/ground.jpg";
+  for (const k in DSIZE) { DIMG[k] = new Image(); DIMG[k].src = `art/d-${k}.webp`; }
+  function dimg(c, k, x, y, t) {
+    const im = DIMG[k]; if (!im || !im.complete || !im.naturalWidth) return false;
+    const w = DSIZE[k], h = w * im.naturalHeight / im.naturalWidth, [px, py] = iso(x, y), fl = k === "fire" ? 1 + Math.sin(t * 9) * 0.04 : 1;
+    if (k === "fire") { const g = c.createRadialGradient(px, py - 6, 2, px, py - 6, 50); g.addColorStop(0, "rgba(255,150,50,.35)"); g.addColorStop(1, "rgba(255,150,50,0)"); c.fillStyle = g; c.beginPath(); c.ellipse(px, py, 50, 28, 0, 0, TAU); c.fill(); }
+    c.drawImage(im, px - w / 2, py + 4 - h * fl, w, h * fl); return true;
+  }
   // painted building: image width spans the footprint diamond, bottom tip on its front corner; returns drawn height above the top corner (or 0 = not loaded)
   function bimg(c, k, x, y, s) {
     const im = BIMG[k]; if (!im || !im.complete || !im.naturalWidth) return 0;
     const w = s * 2 * TW * 1.08, h = w * im.naturalHeight / im.naturalWidth, [cx] = iso(x + s / 2, y + s / 2), by = iso(x + s, y + s)[1] + 2;
     c.drawImage(im, cx - w / 2, by - h, w, h); return h - (by - iso(x, y)[1]);
   }
-  for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.png`; }
+  for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.webp`; }
   function sprite(c, kind, s) {
     const im = IMG[kind]; if (!im || !im.complete || !im.naturalWidth) return false;
     const [ax, H] = SPRITE[kind], W = H * im.naturalWidth / im.naturalHeight, t = s.t || 0;
@@ -601,7 +610,7 @@ const ART = (() => {
 
   const cache = {};
   function portrait(id, size = 240) {
-    if (FACE[id]) return `art/${FACE[id] === 1 ? id : FACE[id]}-face.png`;
+    if (FACE[id]) return `art/${FACE[id] === 1 ? id : FACE[id]}-face.webp`;
     const key = id + ":" + size;
     if (cache[key]) return cache[key];
     const cv = document.createElement("canvas"); cv.width = cv.height = size;
@@ -761,7 +770,10 @@ const ART = (() => {
         groundCache.push([x, y, shade(base, 0.9 + r(x * 31 + y) * 0.2)]);
       }
     }
-    for (const [x, y, col] of groundCache) poly(c, [iso(x, y), iso(x + 1, y), iso(x + 1, y + 1), iso(x, y + 1)], col);
+    if (GROUND.complete && GROUND.naturalWidth) {
+      c.save(); c.beginPath(); for (const [a, b] of [[0, 0], [G, 0], [G, G], [0, G]]) c.lineTo(...iso(a, b)); c.closePath(); c.clip();
+      c.fillStyle = c.createPattern(GROUND, "repeat"); const [l] = iso(0, G), [r] = iso(G, 0), [, bt] = iso(G, G); c.fillRect(l, 0, r - l, bt); c.restore();
+    } else for (const [x, y, col] of groundCache) poly(c, [iso(x, y), iso(x + 1, y), iso(x + 1, y + 1), iso(x, y + 1)], col);
     c.strokeStyle = "#4a3c2c"; c.lineWidth = 2;
     for (let i = 0; i <= G; i++) for (const [p, q] of [[iso(i, 0), iso(i, 0)], [iso(0, i), iso(0, i)], [iso(i, G), iso(i, G)], [iso(G, i), iso(G, i)]]) {
       c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1] - 12); c.stroke();
@@ -771,7 +783,7 @@ const ART = (() => {
       for (const off of [5, 9]) { c.beginPath(); c.moveTo(a[0], a[1] - off); c.lineTo(b[0], b[1] - off); c.stroke(); }
   }
 
-  return { BG, bimg, unit, portrait, SCALE, PAL, BUILD, DECOR, ground, iso, rr, TAU, shade, glowDot };
+  return { BG, bimg, dimg, unit, portrait, SCALE, PAL, BUILD, DECOR, ground, iso, rr, TAU, shade, glowDot };
 })();
 
 // =====================================================================
@@ -988,7 +1000,14 @@ const SND = (() => {
       nextT += sp; step++;
     }
   }
-  function startLoop() { clearInterval(timer); if (!ac) return; nextT = ac.currentTime + 0.1; step = 0; timer = setInterval(schedule, 60); }
+  const BUF = {}, loading = {}; let src = null;
+  function load(name) { if (loading[name]) return; loading[name] = fetch(`music/${name}.m4a`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ac.decodeAudioData(a)).then(b => { BUF[name] = b; if (track === name) startLoop(); }).catch(() => { loading[name] = "fail"; if (track === name) startLoop(); }); }
+  function startLoop() {
+    clearInterval(timer); if (src) { try { src.stop(); } catch {} src = null; } if (!ac) return;
+    const b = BUF[track]; if (!b && loading[track] !== "fail") { load(track); return; }
+    if (b) { src = ac.createBufferSource(); src.buffer = b; src.loop = true; const g = ac.createGain(); g.gain.value = 1.6; src.connect(g); g.connect(musBus); src.start(); return; }
+    nextT = ac.currentTime + 0.1; step = 0; timer = setInterval(schedule, 60);
+  }
   function music(name) { if (track === name) return; track = name; startLoop(); }
   return { play, music, applyOpts, init };
 })();
@@ -1966,7 +1985,7 @@ function drawVillage(now) {
   ART.ground(c, GRID);
   const items = [];
   for (const k in BUILDINGS) { const [gx, gy, s] = BUILDINGS[k].pos; items.push({ d: gx + gy + s, f: () => { const h = ART.bimg(c, k, gx, gy, s); if (h) BUILDINGS[k].h = Math.round(h); else ART.BUILD[k](c, gx, gy, s, S.b[k], t); } }); }
-  for (const [k, x, y] of VILLAGE_DECOR) items.push({ d: x + y, f: () => ART.DECOR[k](c, x, y, t) });
+  for (const [k, x, y] of VILLAGE_DECOR) items.push({ d: x + y, f: () => ART.dimg(c, k, x, y, t) || ART.DECOR[k](c, x, y, t) });
   for (const w of V.walkers) items.push({ d: w.x + w.y, f: () => {
     const [px, py] = ART.iso(w.x, w.y); c.save(); c.translate(px, py);
     c.fillStyle = "#0005"; c.beginPath(); c.ellipse(0, 0, 9, 4, 0, 0, ART.TAU); c.fill();
