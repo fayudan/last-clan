@@ -442,12 +442,23 @@ const ART = (() => {
   for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.webp`; }
   function sprite(c, kind, s) {
     const im = IMG[kind]; if (!im || !im.complete || !im.naturalWidth) return false;
-    const [ax, H] = SPRITE[kind], W = H * im.naturalWidth / im.naturalHeight, t = s.t || 0;
-    const lean = s.atk >= 0 ? Math.sin(Math.PI * Math.min(1, s.atk)) : 0;
-    c.save(); c.translate(lean * 6, s.walk ? -Math.abs(Math.sin(t * 11)) * 2 : 0); c.rotate(lean * 0.12);
-    c.scale(1, 1 + Math.sin(t * 2.5) * 0.012);
+    const [ax, H] = SPRITE[kind], iw = im.naturalWidth, ih = im.naturalHeight, W = H * iw / ih, t = s.t || 0, x0 = -W * ax;
+    // attack pose: lean into the dash, wind up back, snap forward, recover (-0.5 .. 1)
+    const a = s.atk >= 0 ? Math.min(1, s.atk) : -1;
+    const pose = a < 0 ? 0 : a < 0.3 ? 0.3 * a / 0.3 : a < 0.42 ? 0.3 - 0.8 * (a - 0.3) / 0.12 : a < 0.52 ? -0.5 + 1.5 * (a - 0.42) / 0.1 : 1 - (a - 0.52) / 0.48;
+    const step = s.walk ? Math.sin(t * 10) : 0, bob = s.walk ? Math.abs(Math.cos(t * 10)) * 1.5 : 0, hit = Math.max(0, pose);
+    c.save(); c.translate(pose * 9, -bob); c.rotate(pose * 0.17 + step * 0.03);
+    c.scale(1 + hit * 0.07, 1 + Math.sin(t * 2.5) * 0.012 - hit * 0.04);
+    if (a > 0.42 && a < 0.64) { const ga = c.globalAlpha; c.globalAlpha = ga * 0.28; c.drawImage(im, x0 - 12, -H, W, H); c.globalAlpha = ga * 0.12; c.drawImage(im, x0 - 26, -H, W, H); c.globalAlpha = ga; }
     if (s.glow) { c.shadowColor = "#ffd76a"; c.shadowBlur = 14; }
-    c.drawImage(im, -W * ax, -H, W, H);
+    if (step) {
+      // walking: legs (lower part, split at the feet line) swing from the hip in opposite directions, body drawn over the seam
+      const cut = 0.64, sy = ih * cut, sx = iw * ax, k = W / iw;
+      for (const [sx0, sw, dir] of [[0, sx, 1], [sx, iw - sx, -1]]) {
+        c.save(); c.translate(0, -H * (1 - cut)); c.rotate(step * 0.24 * dir); c.drawImage(im, sx0, sy, sw, ih - sy, x0 + sx0 * k, 0, sw * k, H * (1 - cut)); c.restore();
+      }
+      c.drawImage(im, 0, 0, iw, ih * (cut + 0.03), x0, -H, W, H * (cut + 0.03));
+    } else c.drawImage(im, x0, -H, W, H);
     c.restore(); return true;
   }
   function unit(c, kind, s) {
@@ -2301,7 +2312,7 @@ function strike(u) {
   if (u.isHero) u.energy = Math.min(100, u.energy + 25 * u.kiMul);
   SND.play(u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
   if (u.proj) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 38 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : 400, src: u, amt: u.atk });
-  else { dmg(u, t, u.atk); if (!isTroop(u)) addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.2, col: u.side === "p" ? "#ffffff" : "#ff8a8a" }); }
+  else { dmg(u, t, u.atk); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u)) addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.2, col: u.side === "p" ? "#ffffff" : "#ff8a8a" }); }
 }
 // ---- turn engine: our side acts, then the enemy side ----
 function validTargets(u) {
@@ -2346,10 +2357,11 @@ function updUnit(u, dt) {
   u.t += dt;
   if (u.hp <= 0) { u.deadT += dt; return; }
   if (u.flash > 0) u.flash -= dt;
+  if (u.kb > 0) u.kb -= dt * 4;
   if (u.anim >= 0) { const pr = u.anim; u.anim += dt / 0.45; if (pr < 0.5 && u.anim >= 0.5) strike(u); if (u.anim >= 1) u.anim = -1; }
   if (u.lunge) {
-    const L = u.lunge; L.t += dt / 0.45; const k = Math.sin(Math.min(1, L.t) * Math.PI);
-    u.x = u.hx + (L.tx - u.hx) * k; u.y = u.hy + (L.ty - u.hy) * k; u.walk = L.t < 1;
+    const L = u.lunge; L.t += dt / 0.45; const p = Math.min(1, L.t), k = p < 0.3 ? 1 - Math.pow(1 - p / 0.3, 3) : p < 0.62 ? 1 : 1 - (p - 0.62) / 0.38;
+    u.x = u.hx + (L.tx - u.hx) * k; u.y = u.hy + (L.ty - u.hy) * k; u.walk = p < 0.3 || p > 0.62 && p < 1;
     if (L.t >= 1) { u.x = u.hx; u.y = u.hy; u.lunge = null; }
   } else if (u.anim < 0) u.facing = u.side === "p" ? 1 : -1;
 }
@@ -2420,7 +2432,7 @@ function drawBattle() {
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
     if (u.hp <= 0 && u.deadT > 0.9) continue;
     const sc = usc(u), st = B.st[u.side];
-    c.save(); c.translate(u.x, u.y);
+    c.save(); c.translate(u.x + (u.kb > 0 ? u.kbDir * 10 * u.kb : 0), u.y);
     c.globalAlpha = u.hp <= 0 ? Math.max(0, 1 - u.deadT / 0.9) : 1;
     c.fillStyle = u.side === "e" && u.isHero ? "#e8483a55" : "#0006"; c.beginPath(); c.ellipse(0, 0, 14 * sc, 5 * sc, 0, 0, ART.TAU); c.fill();
     if (u.kind === "iwao" && st.taunt > 0) { c.strokeStyle = "#ff5a3c"; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 26, 10, 0, 0, ART.TAU); c.stroke(); }
