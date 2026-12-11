@@ -427,6 +427,15 @@ const ART = (() => {
   // painted props: drawn width in px, bottom-center on the tile point
   const DSIZE = { tree: 74, ruin: 66, rock: 44, car: 66, barrel: 26, fire: 42 }, DIMG = {}, GROUND = new Image(); GROUND.src = "art/ground.jpg";
   for (const k in DSIZE) { DIMG[k] = new Image(); DIMG[k].src = `art/d-${k}.webp`; }
+  // chibi heroes for the village (art/c-<id>): waddle walk, gentle idle breathing
+  const CHIBI = {}; for (const k of ["miku", "kagari", "iwao", "hotaru", "shiden", "renji", "yuki", "goro"]) { CHIBI[k] = new Image(); CHIBI[k].src = `art/c-${k}.webp`; }
+  function chibi(c, k, s) {
+    const im = CHIBI[k]; if (!im || !im.complete || !im.naturalWidth) return false;
+    const H = 58, W = H * im.naturalWidth / im.naturalHeight, t = s.t || 0, w = s.walk ? Math.sin(t * 12) : 0;
+    c.save(); c.translate(0, s.walk ? -Math.abs(w) * 3 : 0); c.rotate(w * 0.12);
+    c.scale(1 + (s.walk ? 0 : Math.sin(t * 3) * 0.015), 1 + (s.walk ? Math.abs(w) * 0.04 : Math.sin(t * 3) * 0.025));
+    c.drawImage(im, -W / 2, -H, W, H); c.restore(); return true;
+  }
   function dimg(c, k, x, y, t) {
     const im = DIMG[k]; if (!im || !im.complete || !im.naturalWidth) return false;
     const w = DSIZE[k], h = w * im.naturalHeight / im.naturalWidth, [px, py] = iso(x, y), fl = k === "fire" ? 1 + Math.sin(t * 9) * 0.04 : 1;
@@ -794,7 +803,7 @@ const ART = (() => {
       for (const off of [5, 9]) { c.beginPath(); c.moveTo(a[0], a[1] - off); c.lineTo(b[0], b[1] - off); c.stroke(); }
   }
 
-  return { BG, bimg, dimg, unit, portrait, SCALE, PAL, BUILD, DECOR, ground, iso, rr, TAU, shade, glowDot };
+  return { BG, bimg, dimg, chibi, unit, portrait, SCALE, PAL, BUILD, DECOR, ground, iso, rr, TAU, shade, glowDot };
 })();
 
 // =====================================================================
@@ -2000,7 +2009,7 @@ function drawVillage(now) {
   for (const w of V.walkers) items.push({ d: w.x + w.y, f: () => {
     const [px, py] = ART.iso(w.x, w.y); c.save(); c.translate(px, py);
     c.fillStyle = "#0005"; c.beginPath(); c.ellipse(0, 0, 9, 4, 0, 0, ART.TAU); c.fill();
-    const sc = 0.85 * (ART.SCALE[w.id] || 1); c.scale(w.facing * sc, sc); ART.unit(c, w.id, { t: w.t, walk: w.walk, atk: -1 }); c.restore();
+    const sc = 0.85 * (ART.SCALE[w.id] || 1); c.scale(w.facing * sc, sc); const st = { t: w.t, walk: w.walk, atk: -1 }; ART.chibi(c, w.id, st) || ART.unit(c, w.id, st); c.restore();
   } });
   items.sort((a, b) => a.d - b.d).forEach(i => i.f());
   // etiketler
