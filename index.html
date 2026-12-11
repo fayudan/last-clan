@@ -89,6 +89,11 @@
   #map { position: relative; height: 720px; border-radius: 12px; overflow: hidden; border: 2px solid var(--ink);
     background: repeating-linear-gradient(45deg, #ffffff04 0 2px, transparent 2px 20px), #1a1d28; }
   #map.valley { background: repeating-linear-gradient(-45deg, #ffffff04 0 2px, transparent 2px 20px), #162119; }
+  #map { background: url(art/map-waste.jpg) center / cover, #1a1d28; } #map.valley { background: url(art/map-valley.jpg) center / cover, #162119; }
+  .node img.mi { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 3px 2px #000c); pointer-events: none; }
+  .node.pic, .node.pic.done, .node.pic.lock { background: none; border: none; box-shadow: none; opacity: 1; } .node.pic.cur { background: #e23a4e55; }
+  .node.pic .n { background: #000b; color: #fff; padding: 1px 6px; border-radius: 8px; bottom: -14px; } .node.pic.lock .n { color: #bbb; } .node.pic.lock img.mi { filter: grayscale(.6) brightness(.85) drop-shadow(0 3px 2px #000c); }
+  .node.res img.mi { width: 44px; height: 44px; } .node.res.pic { background: #1d3b3d88; }
   #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .node { position: absolute; transform: translate(-50%, -50%); border: 2px solid var(--ink); border-radius: 50%; width: 48px; height: 48px; font-size: 22px;
     display: grid; place-items: center; padding: 0; background: var(--s3); box-shadow: 0 3px 0 var(--ink); }
@@ -1722,14 +1727,14 @@ const VIEWS = {
         return `<button class="b ${S.region === i ? "" : "alt"}" style="flex:1" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""}>${lockd ? "🔒 " : ""}${g.name}</button>`; }).join("")}</div>`;
     const G = REGIONS[S.region] || REGIONS[0];
     h += `<p class="note">${G.note}</p><div id="map" class="${S.region ? "valley" : ""}">`;
-    h += `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${G.pos.map(p => p.join(",")).join(" ")}" fill="none" stroke="#ffffff22" stroke-width=".8" stroke-dasharray="2 2"/></svg>`;
+    h += `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${G.pos.map(p => p.join(",")).join(" ")}" fill="none" stroke="#ffffffaa" stroke-width=".8" stroke-dasharray="2 2"/></svg>`;
     G.pos.forEach(([x, y], i) => {
       const n = G.from + i, cls = n < S.stage ? "done" : n === S.stage ? "cur" : "lock";
-      h += `<button class="node ${cls}" style="left:${x}%;top:${y}%" data-act="stage" data-arg="${n}">${n < S.stage ? "✔️" : n % 5 === 0 || n === 24 ? "👺" : "⛺"}<span class="n">Camp ${n}</span></button>`;
+      h += `<button class="node pic ${cls}" style="left:${x}%;top:${y}%" data-act="stage" data-arg="${n}"><img class="mi" src="art/m-${n < S.stage ? "done" : n % 5 === 0 || n === 24 ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span></button>`;
     });
     if (!S.region) for (const nd of S.nodes) {
       const who = Object.keys(S.gathers).find(id => S.gathers[id].nodeId === nd.id);
-      h += `<button class="node res ${who ? "busy" : ""}" style="left:${nd.x}%;top:${nd.y}%" data-act="node" data-arg="${nd.id}">${who ? `<img src="${ART.portrait(who)}">` : NODE_TYPES[nd.type].icon}</button>`;
+      h += `<button class="node res ${who ? "busy" : "pic"}" style="left:${nd.x}%;top:${nd.y}%" data-act="node" data-arg="${nd.id}">${who ? `<img src="${ART.portrait(who)}">` : `<img class="mi" src="art/m-${nd.type}.webp" alt="${NODE_TYPES[nd.type].name}">`}</button>`;
     }
     return h + `</div>`;
   },
