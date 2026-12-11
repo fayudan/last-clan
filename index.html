@@ -1405,11 +1405,18 @@ const achReady = () => ACH.filter(a => !S.ach[a.k] && a.v() >= a.n).length;
 const weekKey = () => { const d = new Date(), j = new Date(d.getFullYear(), 0, 1); return d.getFullYear() + "-" + Math.ceil(((d - j) / 864e5 + j.getDay() + 1) / 7); };
 function wbossCheck() {
   const w = S.wboss, wk = weekKey(), today = new Date().toDateString();
-  if (w.week !== wk) Object.assign(w, { week: wk, dmg: 0, best: 0, claimed: {} });
+  if (w.week !== wk) Object.assign(w, { week: wk, dmg: 0, prog: 0, best: 0, claimed: {} });
   if (w.date !== today) { w.date = today; w.tries = 2; }
 }
-const WB_TIERS = [{ dmg: 5000, rw: { crystal: 40 } }, { dmg: 25000, rw: { crystal: 80 }, shards: 5 }, { dmg: 100000, rw: { crystal: 150 }, shards: 10 }, { dmg: 400000, rw: { crystal: 300 }, shards: 20 }];
-const colossusStats = () => ({ hp: Math.round(30000 * (1 + 0.35 * (S.stage - 1))), atk: Math.round(14 * Math.pow(1.12, S.stage - 1)) });
+// weekly boss scales to your full team (best 3 heroes + troop bonus), so it is beatable at any point of the game.
+// progress is counted in "Colossus HPs" dealt this week: 1.0 = one full Colossus destroyed
+const WB_TIERS = [{ prog: 0.5, rw: { crystal: 40 } }, { prog: 1, rw: { crystal: 80 }, shards: 5 }, { prog: 3, rw: { crystal: 150 }, shards: 10 }, { prog: 6, rw: { crystal: 300 }, shards: 20 }];
+const WB_K = { hp: 10, atk: 0.07 };   // simulated: a good full-team fight takes 90-100% of its HP, kills it roughly half the time
+function colossusStats() {
+  const top = Object.keys(S.heroes).map(heroStats).sort((a, b) => unitPower(b.hp, b.atk) - unitPower(a.hp, a.atk)).slice(0, 3), tb = troopBonus(S.troops, true);
+  const A = top.reduce((s, h) => s + h.atk, 0) * (1 + tb.atk), H = top.reduce((s, h) => s + h.hp, 0) * (1 + tb.hp);
+  return { hp: Math.round(A * WB_K.hp), atk: Math.round(H * WB_K.atk) };
+}
 
 // Ki Tapınağı (çağırma)
 const SUMMON_COST = 60, SUMMON10_COST = 540, PITY = 30;
@@ -1839,9 +1846,9 @@ const VIEWS = {
       <div class="desc" style="margin-top:6px">Every 7th day is a big chest. Day 28: 💠400 + ⭐30 shards + gear, then the calendar starts again.</div>
       <button class="b teal full" style="margin-top:8px" data-act="login" ${ready ? "" : "disabled"}>${ready ? `Claim day ${ld + 1}: ${loginTxt(LOGIN[ld])}` : "Come back tomorrow"}</button></div>
       <h2>Weekly Boss · Iron Colossus</h2><div class="card"><div class="row"><div class="ico">⚙️</div><div class="grow"><div class="name">Iron Colossus <span class="lv">❤️ ${fmt(cs.hp)} · ⚔️ ${cs.atk}</span></div>
-        <div class="desc">Deal as much damage as you can in 8 rounds. No troops are lost. ${W.tries}/2 tries today.</div><div class="desc">This week: <b>${fmt(W.dmg)}</b> damage · best hit ${fmt(W.best)}</div></div></div>
-        ${WB_TIERS.map((t, i) => { const ok = W.dmg >= t.dmg, got = W.claimed[i];
-          return `<div class="row" style="margin-top:6px"><div class="grow desc">${t.dmg / 1000}K damage → ${costTxt(t.rw)}${t.shards ? ` + ⭐${t.shards}` : ""}</div>${got ? "✅" : `<button class="b ${ok ? "teal" : "alt"}" data-act="wbclaim" data-arg="${i}" ${ok ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}
+        <div class="desc">It grows with your strongest 3 heroes, so it is always beatable. Destroy it in 8 rounds; every bit of damage counts. No troops are lost. ${W.tries}/2 tries today.</div><div class="desc">This week: <b>${(W.prog || 0).toFixed(1)}</b> Colossus destroyed · best hit ${fmt(W.best)}</div></div></div>
+        ${WB_TIERS.map((t, i) => { const ok = (W.prog || 0) >= t.prog, got = W.claimed[i];
+          return `<div class="row" style="margin-top:6px"><div class="grow desc">${t.prog < 1 ? "Half a Colossus" : t.prog + " Colossus"} → ${costTxt(t.rw)}${t.shards ? ` + ⭐${t.shards}` : ""}</div>${got ? "✅" : `<button class="b ${ok ? "teal" : "alt"}" data-act="wbclaim" data-arg="${i}" ${ok ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}
         <button class="b full" style="margin-top:8px" data-act="wboss" ${W.tries > 0 && battleTeam().length ? "" : "disabled"}>⚔️ Fight the Colossus</button></div>
       <h2>Achievements</h2><div class="card">${ACH.map(a => { const v = Math.min(a.n, a.v()), done = v >= a.n, got = S.ach[a.k];
         return `<div class="row" style="margin:6px 0"><div class="grow"><div class="name" style="font-size:13px">${got ? "✅ " : ""}${a.text} <span class="lv">${v}/${a.n}</span></div><div class="desc">Reward: 💠${a.rw}</div></div>
@@ -2088,7 +2095,7 @@ const ACT = {
   },
   wboss() { formSheet("boss", 0); },
   wbclaim(i) {
-    const t = WB_TIERS[+i]; if (!t || S.wboss.claimed[i] || S.wboss.dmg < t.dmg) return;
+    const t = WB_TIERS[+i]; if (!t || S.wboss.claimed[i] || (S.wboss.prog || 0) < t.prog) return;
     S.wboss.claimed[i] = true; for (const k in t.rw) S.res[k] += t.rw[k]; SND.play("coin");
     toast(`Reward: ${costTxt(t.rw)}${t.shards ? " · " + giveShards(t.shards) : ""}`); render(); save();
   },
@@ -2789,9 +2796,9 @@ function endBattle(win) {
   if (B.mode === "boss") {
     if (!S.story.colossus_after) B.post = "colossus_after";
     const boss = B.units.find(u => u.kind === "colossus"), dealt = Math.round(B.bossMax - Math.max(0, boss.hp));
-    S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt);
-    html = `<h2 style="opacity:1;font-size:20px">${win ? "Colossus destroyed" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b></div>
-      <div class="desc">This week: ${fmt(S.wboss.dmg)} total · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
+    S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt); S.wboss.prog = (S.wboss.prog || 0) + dealt / B.bossMax;
+    html = `<h2 style="opacity:1;font-size:20px">${win ? "Colossus destroyed" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b> (${Math.round(dealt / B.bossMax * 100)}% of its HP)</div>
+      <div class="desc">This week: ${(S.wboss.prog || 0).toFixed(1)} Colossus destroyed · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
   } else if (B.mode === "dungeon") {
     const d = Math.floor(B.dng / 10), l = B.dng % 10, g = DUNGEONS[d];
     if (win) {
