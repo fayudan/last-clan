@@ -129,12 +129,27 @@
   .hb.cur { transform: translateY(-6px); border-color: var(--t1); }
   .hb.ready::after { content: "ULT"; position: absolute; top: -10px; left: 50%; transform: translateX(-50%) rotate(-4deg); background: var(--gold); color: #2a1d00; border: 2px solid var(--ink); font-size: 10px; font-weight: 700; padding: 0 8px; border-radius: 4px; }
   .hb.dead { opacity: .3; filter: grayscale(1); }
-  #banner { position: absolute; left: 0; right: 0; top: 30%; display: flex; align-items: center; justify-content: center; gap: 12px; pointer-events: none;
-    background: var(--ink); border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold); padding: 12px; opacity: 0; transform: scaleY(0) skewY(-3deg); transition: opacity .15s, transform .15s; }
-  #banner.show { opacity: 1; transform: skewY(-3deg); }
-  #banner img { width: 56px; height: 56px; border-radius: 50%; }
-  #banner div { font-size: 22px; font-weight: 700; color: var(--gold); }
-  #banner small { display: block; font-size: 12px; font-weight: 400; color: var(--t2); }
+  /* ult cut-in: a slanted panel slides in from the hero's side, shows the hero art, then the ult fires */
+  #banner { position: absolute; left: 0; top: 17%; width: 82%; max-width: 420px; height: 210px; pointer-events: none; z-index: 5; opacity: 0; overflow: hidden;
+    clip-path: polygon(0 8%, 100% 0, 86% 100%, 0 92%); background: linear-gradient(100deg, #07080cf2 30%, color-mix(in srgb, var(--c) 45%, #07080c) 100%); }
+  #banner::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-62deg, transparent 0 18px, color-mix(in srgb, var(--c) 22%, transparent) 18px 20px); animation: cutLines .5s linear infinite; }
+  #banner::after { content: ""; position: absolute; left: 0; right: 0; top: 8%; height: 3px; background: var(--gold); box-shadow: 0 0 10px var(--c); transform: rotate(-4.5deg); transform-origin: left; }
+  #banner img { position: absolute; left: -2%; top: 6px; height: 310px; filter: drop-shadow(0 0 10px var(--c)) drop-shadow(4px 0 0 #07080c); }
+  #banner .t { position: absolute; right: 18%; bottom: 22px; text-align: right; font-size: 25px; font-weight: 800; font-style: italic; color: var(--gold); line-height: 1.05; max-width: 58%;
+    text-shadow: 0 2px 0 #07080c, 0 0 12px var(--c); letter-spacing: .5px; }
+  #banner small { display: block; font-size: 12px; font-weight: 700; font-style: normal; color: var(--c); letter-spacing: 2px; text-transform: uppercase; }
+  #banner.e { left: auto; right: 0; clip-path: polygon(0 0, 100% 8%, 100% 92%, 14% 100%); background: linear-gradient(260deg, #07080cf2 30%, color-mix(in srgb, var(--c) 45%, #07080c) 100%); }
+  #banner.e img { left: auto; right: -2%; transform: scaleX(-1); }
+  #banner.e .t { right: auto; left: 18%; text-align: left; }
+  #banner.show { animation: cutIn var(--d) ease-out forwards; }
+  #banner.show img { animation: cutHero var(--d) ease-out forwards; }
+  #banner.show .t { animation: cutText var(--d) ease-out forwards; }
+  #banner.e.show { animation-name: cutInE; }
+  @keyframes cutIn { 0% { opacity: 0; transform: translateX(-100%); } 14% { opacity: 1; transform: translateX(0); } 82% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(-30%); } }
+  @keyframes cutInE { 0% { opacity: 0; transform: translateX(100%); } 14% { opacity: 1; transform: translateX(0); } 82% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(30%); } }
+  @keyframes cutHero { 0% { translate: -40px 0; scale: 1.15; } 20% { translate: 0 0; scale: 1; } 100% { translate: 12px 0; scale: 1.03; } }
+  @keyframes cutText { 0%, 12% { opacity: 0; translate: 30px 0; } 26% { opacity: 1; translate: 0 0; } 100% { opacity: 1; translate: -8px 0; } }
+  @keyframes cutLines { to { background-position: 40px 0; } }
   #bresult { position: absolute; inset: 0; background: #000c; display: flex; align-items: center; justify-content: center; padding: 24px; }
   #bresult[hidden] { display: none; }
   #bresult .card { width: 100%; max-width: 360px; text-align: center; background: var(--s1); border: 2px solid var(--ink); }
@@ -2348,7 +2363,7 @@ $("bheroes").addEventListener("click", e => {
 });
 // tap an enemy to attack it with the hero whose turn it is
 bc.addEventListener("pointerdown", e => {
-  if (!B || !B.cur || B.over || B.wait > 0) return;
+  if (!B || !B.cur || B.over || B.wait > 0 || B.timers.length) return;
   const r = bc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   const near = foes(B.cur).filter(t => Math.hypot(t.x - x, t.y - 40 * usc(t) - y) < 60).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (!near) return;
@@ -2459,12 +2474,17 @@ const KIT = {
   },
 };
 const ULT_NAMES = { renji: "Tempest Dance", yuki: "Blizzard", goro: "Overdrive", miku: "Seal Awakening", kagari: "Phoenix Awakening", iwao: "Like a Mountain", hotaru: "Thousand Fireflies", shiden: "Storm Web" };
+const CUT_T = 1.0;   // game seconds the cut-in holds before the ult lands
 function castUlt(u) {
-  if (!B || B.over || u.hp <= 0 || u.energy < 100 || u.stun > 0) return;
-  u.energy = 0; SND.play("ult"); KIT[u.kind].ult(u);
+  if (!B || B.over || u.hp <= 0 || u.energy < 100 || u.stun > 0 || B.timers.length) return false;
+  u.energy = 0; SND.play("ult");
   if (u.side === "p") qAdd("ult");
-  const bn = $("banner"); setHTML(bn, `<img src="${ART.portrait(u.kind)}"><div>${ULT_NAMES[u.kind]}<small>${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}</small></div>`);
-  bn.classList.add("show"); clearTimeout(bn._t); bn._t = setTimeout(() => bn.classList.remove("show"), 1100);
+  const bn = $("banner");
+  setHTML(bn, `<img src="art/${u.kind}.webp" alt=""><div class="t"><small>${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}</small>${ULT_NAMES[u.kind]}</div>`);
+  bn.style.setProperty("--c", ELEM[ELEM_OF[u.kind]]?.col || "#ffc93c"); bn.style.setProperty("--d", (CUT_T * 1.25 / B.speed) + "s");
+  bn.className = u.side === "e" ? "e" : ""; void bn.offsetWidth; bn.classList.add("show");
+  B.timers.push({ t: CUT_T, fn: () => { if (u.hp > 0) KIT[u.kind].ult(u); } });
+  return true;
 }
 
 function pickTarget(u) {
@@ -2513,7 +2533,7 @@ function turnStep() {
   if (u.hp <= 0) return;
   if (u.stun > 0) { u.stun--; floatText(u.x, u.y - 84 * usc(u), "Stunned", "#ffc93c", 13); B.wait = 0.5; return; }
   if (u.side === "p" && !B.auto) { B.cur = u; return; }
-  if (u.isHero && u.energy >= 100) castUlt(u);
+  if (u.isHero && u.energy >= 100 && castUlt(u)) { B.order.unshift(u); return; }
   if (u.boss && bossMove(u)) return;
   act(u, aiTarget(u));
 }
