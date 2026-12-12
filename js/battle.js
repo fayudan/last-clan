@@ -238,6 +238,8 @@ const FX_SND = { wave: "fire", phoenix: "fire", bolt: "bolt", slam: "taiko", aft
 function addFx(o) { if (FX_SND[o.k]) SND.play(FX_SND[o.k]); B.fx.push(Object.assign({ t: 0 }, o)); }
 function burst(x, y, color, n = 10, sp = 80) { for (let i = 0; i < n; i++) { const a = Math.random() * ART.TAU, v = sp * (0.4 + Math.random()); B.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.6 + Math.random() * 0.4, t: 0, color, r: 1.5 + Math.random() * 2 }); } }
 const after = (s, fn) => B.timers.push({ t: s, fn });
+// blink back to the home cell after a teleport strike
+const goHome = (u, s) => after(s, () => { if (u.hp <= 0) return; addFx({ k: "after", x1: u.x, y1: u.y, x2: u.hx, y2: u.hy, dur: 0.3 }); u.x = u.hx; u.y = u.hy; u.facing = u.side === "p" ? 1 : -1; });
 const camPunch = (x, y, k, dur) => { B.cam = { x, y, k, dur, t: 0 }; };
 const cutIn = (u, text, col) => { B.cut = { u, text, col, t: 0 }; };
 // anime impact frame: one inverted blink, then speed lines; at most every 0.6s so it never strobes
@@ -310,13 +312,13 @@ const KIT = {
       const t = lowestRatio(foes(u)); if (!t) return;
       const side = Math.sign(u.x - t.x) || -1, nx = t.x + side * 30;
       addFx({ k: "after", x1: u.x, y1: u.y, x2: nx, y2: t.y, dur: 0.3 }); u.x = nx; u.y = t.y; u.facing = -side;
-      castLabel(u, "Shadow Strike"); dmg(u, t, u.atk * 2.5); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.25, col: "#fff2b0" });
+      castLabel(u, "Shadow Strike"); dmg(u, t, u.atk * 2.5); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.25, col: "#fff2b0" }); goHome(u, 0.4);
     },
     ult(u) {
       B.st[u.side].seal = 2; for (const h of allies(u)) addFx({ k: "ring", x: h.x, y: h.y, dur: 0.7, col: "#ffd76a", r: 50 }); B.shake = 0.3;
       after(0.45, () => { const t = lowestRatio(foes(u)); if (!t || u.hp <= 0) return; const side = Math.sign(u.x - t.x) || -1;
         addFx({ k: "after", x1: u.x, y1: u.y, x2: t.x + side * 30, y2: t.y, dur: 0.3 }); u.x = t.x + side * 30; u.y = t.y; u.facing = -side;
-        dmg(u, t, u.atk * 2.5, "#ffd76a"); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.3, col: "#fff2b0" }); B.shake = 0.4; });
+        dmg(u, t, u.atk * 2.5, "#ffd76a"); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.3, col: "#fff2b0" }); B.shake = 0.4; goHome(u, 0.4); });
     },
   },
   kagari: {
@@ -593,9 +595,9 @@ function drawBattle() {
   if (arena) { c.strokeStyle = "#ffffff22"; c.lineWidth = 3; c.beginPath(); c.ellipse(W / 2, (B.gTop + B.gBot) / 2 + 20, W * 0.45, (B.gBot - B.gTop) * 0.45, 0, 0, ART.TAU); c.stroke(); }
   }
   if (valley) { for (let i = 0; i < 4; i++) { const mx = ((B.time * 12 + i * 260) % (W + 400)) - 200, my = B.gTop + 20 + i * (B.gBot - B.gTop) / 4;
-    const mg = c.createRadialGradient(mx, my, 10, mx, my, 160); mg.addColorStop(0, "#7dff6a22"); mg.addColorStop(1, "#7dff6a00"); c.fillStyle = mg; c.fillRect(mx - 160, my - 160, 320, 320); } }
+    const mg = c.createRadialGradient(mx, my, 10, mx, my, 160); mg.addColorStop(0, "#d8fff422"); mg.addColorStop(1, "#d8fff400"); c.fillStyle = mg; c.fillRect(mx - 160, my - 160, 320, 320); } }
   if (!painted) c.fillStyle = valley ? "#26301e" : "#3a2c20"; if (!painted) for (const d of B.debris) { c.beginPath(); c.ellipse(d.x * W, B.gTop + d.y * (H - B.gTop - 120), d.r * 2, d.r, 0, 0, ART.TAU); c.fill(); }
-  { const col = arena ? "#ffffff" : valley ? "#9dff7a" : "#ffb060"; c.save(); c.globalCompositeOperation = "lighter";
+  { const col = arena ? "#ffc8dc" : valley ? "#b8ffe8" : "#ffd08a"; c.save(); c.globalCompositeOperation = "lighter";
     for (const m of B.amb) { c.globalAlpha = 0.35 + 0.35 * Math.sin(B.time * 2 + m.ph); ART.glowDot(c, m.x, m.y, m.r, col); } c.restore(); }
   if (B.dim) { const d = B.dim; c.fillStyle = `rgba(4,5,10,${0.6 * Math.max(0, Math.min(1, d.t / 0.25, (d.dur - d.t) / 0.4))})`; c.fillRect(-20, -20, W + 40, H + 40); }
   for (const sd of ["p", "e"]) for (let i = 0; i < 9; i++) { const [x, y] = cellXY(sd, i); c.fillStyle = "#ffffff0a"; c.strokeStyle = "#ffffff1c"; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, 28, 10, 0, 0, ART.TAU); c.fill(); c.stroke(); }
