@@ -26,9 +26,15 @@ const elemMul = (a, b) => { const x = ELEM_OF[a], y = ELEM_OF[b]; return !x || !
 const elTag = k => ELEM_OF[k] ? `<span class="el" style="--c:${ELEM[ELEM_OF[k]].col}">${ELEM[ELEM_OF[k]].name}</span>` : "";
 const weakTo = k => Object.keys(ELEM_BEATS).filter(e => ELEM_BEATS[e].includes(ELEM_OF[k])).map(e => ELEM[e].name).join("/");
 const isTroop = u => u.kind.startsWith("troop");
+// speed decides who acts next: 100 = once per round, faster units get extra turns over a fight
+const SPD = { miku: 115, kagari: 104, iwao: 86, hotaru: 98, shiden: 124, renji: 120, yuki: 108, goro: 90,
+  raider: 102, dog: 122, robot: 82, sniper: 94, boss: 100, toxic: 92, shade: 112, warlord: 100, violet: 110, colossus: 100 };
+// enemy toughness: every hit chips 1 (2 with a weak element); at 0 the enemy is Broken: skips its next turn and takes +50% damage
+// (simulated: with these values camp win rates stay close to the old engine)
+const TOUGH = u => u.kind === "colossus" ? 16 : u.boss ? 8 : u.isHero ? 5 : 4;
 
 function makeUnit(kind, side, hp, atk, x, y, extra = {}) {
-  return Object.assign({ kind, side, hp, maxHp: hp, atk, x, y, ...COMBAT[kind], range: COMBAT[kind].range * BS, cd: Math.random() * 0.6, anim: -1, facing: side === "p" ? 1 : -1, energy: 0,
+  return Object.assign({ kind, side, hp, maxHp: hp, atk, x, y, ...COMBAT[kind], range: COMBAT[kind].range * BS, cd: Math.random() * 0.6, anim: -1, facing: side === "p" ? 1 : -1, energy: 0, spd: SPD[kind] || 100, av: 0,
     skillCd: 2 + Math.random() * 2, burn: 0, burnDps: 0, burnAcc: 0, stun: 0, flash: 0, deadT: 0, t: Math.random() * 5, retarget: 0, target: null, walk: false }, extra);
 }
 const pSide = () => B.units.filter(u => u.side === "p" && u.hp > 0);
@@ -70,9 +76,9 @@ function unitAt(kind, side, hp, atk, cell, extra = {}) {
 function addHeroes(side, list, statsOf, cells, bonus = { atk: 0, hp: 0, ki: 0 }) {
   const ids = new Set(list);
   list.forEach(id => {
-    const st = statsOf(id), bond = (id === "miku" && ids.has("kagari")) || (id === "kagari" && ids.has("miku")) ? 1.1 : 1;
-    B.units.push(unitAt(id, side, Math.round(st.hp * (1 + bonus.hp)), st.atk * bond * (1 + bonus.atk), cells[id],
-      { isHero: true, kiMul: (1 + (st.ki || 0) / 100) * (1 + bonus.ki), energy: 10 * ((st.stars || 1) - 1), healMul: id === "hotaru" && ids.has("miku") ? 1.15 : 1 }));
+    const st = statsOf(id), bf = bondFx(id, ids);
+    B.units.push(unitAt(id, side, Math.round(st.hp * (1 + bonus.hp) * (1 + bf.hp)), st.atk * (1 + bf.atk) * (1 + bonus.atk), cells[id],
+      { isHero: true, kiMul: (1 + (st.ki || 0) / 100) * (1 + bonus.ki) * (1 + bf.kim) * (eventNow()?.k === "kistorm" ? 1.5 : 1), energy: Math.min(100, 10 * ((st.stars || 1) - 1) + bf.ki), healMul: 1 + bf.heal, spd: (SPD[id] || 100) + bf.spd }));
   });
 }
 
@@ -92,7 +98,10 @@ function openBattleUI() {
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA" : "FIGHT", "#ffd76a", 22);
-  beginPhase("p");
+  B.clock = 0; B.roundAt = 100;
+  // first turns come at half a cycle; ties go to our side, then the front column
+  for (const u of B.units) { u.av = 5000 / u.spd + (u.side === "e" ? 0.3 : 0) + (8 - u.cell) * 0.01; if (u.side === "e") u.tough = u.tMax = TOUGH(u); }
+  newRound();
 }
 
 let fsel = null;   // hero picked in the formation grid
@@ -104,6 +113,7 @@ function formSheet(kind, arg) {
     else if (kind === "arena") { const rv = S.arena.rivals[arg]; foesHtml = rv.heroes.map(id => HEROES[id].name).join(" · "); }
     else if (kind === "dungeon") foesHtml = stageEnemies(DNG_CAMP[arg % 10]).map(e => e.name).join(" · ");
     else if (kind === "tower") foesHtml = towerEnemies(arg).map(e => e.name).join(" · ");
+    else if (kind === "exp") foesHtml = expEnemies(arg).map(e => e.name).join(" · ");
     else foesHtml = "Iron Colossus";
     const team = battleTeam(), cells = teamCells(team), at = {}, tb = troopBonus(S.troops, true), fcost = kind === "stage" ? enCost(arg) : kind === "tower" ? towerCost(arg) : kind === "dungeon" ? 6 : 0;
     for (const id in cells) at[cells[id]] = id;
@@ -120,6 +130,8 @@ function formSheet(kind, arg) {
       <div class="card"><div class="name">Army support</div>
         <div class="desc">${TROOPS.sword.icon} ${pct(tb.atk)} attack · ${TROOPS.shield.icon} ${pct(tb.hp)} HP · ${TROOPS.gun.icon} ${pct(tb.ki)} Ki gain</div>
         ${hungry() ? `<div class="desc" style="color:var(--red)">Your army is hungry: support is 30% weaker</div>` : ""}</div>
+      <div class="card"><div class="name">🤝 Bonds</div><div class="desc">${(() => { const ts = new Set(team), on = BONDS.filter(b => ts.has(b.a) && ts.has(b.b));
+        return on.length ? on.map(b => `<b>${HEROES[b.a].name} + ${HEROES[b.b].name}</b>: ${b.text} · Link Ult <i>${b.link}</i>`).join("<br>") : "No bonds in this team. Pair bonded heroes (see Heroes) for bonuses and Link Ults"; })()}</div></div>
       <button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length && energy() >= fcost ? "" : "disabled"}>⚔️ Fight${fcost ? ` · ⚡${fcost}` : ""}</button>`;
   });
 }
@@ -154,6 +166,29 @@ function startTower() {
   en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
   openBattleUI();
 }
+function startExpedition() {
+  expCheck(); const run = S.exp.run; if (!run || run.pick) return;
+  const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
+  const f = run.f + 1, bo = run.boons, n = k => bo[k] || 0;
+  if (!initBattle(`Expedition · ${f}/${EXP_FLOORS}`, "exp")) return;
+  B.boon = bo; B.expTeam = team;
+  const tb = troopBonus(S.troops, true);
+  addHeroes("p", team, heroStats, teamCells(team), { atk: tb.atk + 0.15 * n("atk"), hp: tb.hp + 0.2 * n("hp"), ki: tb.ki });
+  for (const u of pSide()) { u.hp = Math.max(1, Math.round(u.maxHp * (run.hp[u.kind] ?? 1))); u.energy = Math.min(100, u.energy + 35 * n("ki")); u.spd += 12 * n("spd"); }
+  const en = expEnemies(f), cells = autoCells(en.map(e => e.kind));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  openBattleUI();
+  if (n("ambush")) for (const u of eSide()) { u.broken = 1; u.tough = 0; }
+}
+// ends the run and pays for every floor cleared
+function expEnd() {
+  const f = S.exp.run.f, rw = expReward(f); S.exp.run = null; S.exp.best = Math.max(S.exp.best, f);
+  for (const r in rw) S.res[r] += rw[r];
+  let h = `<div>Floors cleared: <b>${f}/${EXP_FLOORS}</b> · Reward: ${costTxt(rw)}</div>`;
+  if (f >= 4) h += `<div class="desc">${giveShards(Math.floor(f / 2))}</div>`;
+  if (f >= EXP_FLOORS) h += `<div style="text-align:left;margin-top:10px">${itemRow(dropItem(Math.min(STAGE_COUNT, S.stage), 0.3, 1))}</div>`;
+  return h;
+}
 function startArena(idx) {
   arenaCheck();
   const rv = S.arena.rivals[idx]; if (!rv) return;
@@ -173,13 +208,14 @@ function startWorldBoss() {
   S.wboss.tries--;
   addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
   const st = colossusStats(); B.units.push(unitAt("colossus", "e", st.hp, st.atk, 4, { name: "Iron Colossus" }));
-  B.bossMax = st.hp; openBattleUI();
+  openBattleUI(); B.bossMax = B.units.find(u => u.kind === "colossus").maxHp;
 }
 $("bheroes").addEventListener("click", e => {
   const b = e.target.closest("[data-ult]"); if (!b || !B || B.over) return;
   if (B.phase !== "p") return toast("Wait for your turn");
   const u = findHero(b.dataset.ult, "p"); if (!u) return;
   if (u.energy < 100) return toast(`${HEROES[u.kind].name}'s Ki is not full yet`);
+  if (u.silence > 0) return toast(`${HEROES[u.kind].name} is silenced`);
   if (KIT[u.kind].aim) { B.aim = B.aim === u ? null : u; return toast(B.aim ? "Tap an enemy to aim the ult" : "Ult cancelled"); }
   castUlt(u);
 });
@@ -204,17 +240,20 @@ const after = (s, fn) => B.timers.push({ t: s, fn });
 
 function dmg(src, t, amount, color) {
   if (!t || t.hp <= 0) return;
-  let d = amount, counter = false;
+  let d = amount, counter = false, em = 1;
   if (src && src.side) {
     if (B.st[src.side].seal > 0) d *= 1.3;
+    if (B.link && B.link.t > 0 && B.link.side === src.side) d *= 1.2;
     if (src.kind === "miku" && src.hp < src.maxHp / 2) d *= 1.25;
     if (src.kind !== "miku" && findHero("miku", src.side)) d *= 1.1;
     if (src.kind === "kagari" && t.burn > 0) d *= 1.2;
     const a = CLASS[src.kind], b = CLASS[t.kind];
     if (a && b && BEATS[a] === b) { d *= 1.5; counter = true; }
-    const em = elemMul(src.kind, t.kind); d *= em; if (em > 1) counter = true;
+    em = elemMul(src.kind, t.kind); d *= em; if (em > 1) counter = true;
   }
   const ts = B.st[t.side];
+  if (t.broken) d *= 1.5;
+  if (t.frozen) { d *= 1.3; t.frozen = false; floatText(t.x, t.y - 90 * usc(t), "Shatter!", "#bdefff", 14); }
   if (ts.shield > 0) d *= 0.6;
   if (t.kind === "iwao" && ts.taunt > 0) d *= 0.2;
   if (t.kind === "miku" && t.isHero) d *= 0.85;   // Kurogane Heir
@@ -222,6 +261,10 @@ function dmg(src, t, amount, color) {
   t.hp = Math.max(0, t.hp - d); t.flash = 0.15;
   if (t.isHero) t.energy = Math.min(100, t.energy + 10 * t.kiMul);
   floatText(t.x + (Math.random() * 16 - 8), t.y - 72 * usc(t), "-" + d + (counter ? "!" : ""), color || (counter ? "#ffd23a" : t.side === "p" ? "#ff7b6b" : "#ffffff"), t.isHero || d > 40 || counter ? 16 : 13);
+  if (t.tMax && src && src.side && src.side !== t.side && !t.broken && t.hp > 0 && (t.tough -= (em > 1 ? 2 : 1) * (src.side === "p" && B.boon && B.boon.brk ? 2 : 1)) <= 0) breakUnit(t);
+  if (B.boon && src === B.actor && src.side === "p") { if (B.boon.burn) burnOn(t, src.atk * 0.2 * B.boon.burn, 2); if (B.boon.vamp) heal(src, d * 0.12 * B.boon.vamp); }
+  // a basic attack on a weak element earns one extra turn (never chains)
+  if (em > 1 && src && src === B.actor && !B.noExtra && !B.extra && src.hp > 0) { B.extra = src; floatText(src.x, src.y - 100 * usc(src), "ONE MORE!", "#7dffea", 15); }
   if (t.hp <= 0) {
     burst(t.x, t.y - 30, "#777", 8, 60);
     if (src && src.kind === "miku" && src.isHero && src.hp > 0) { heal(src, src.maxHp * 0.12); src.energy = Math.min(100, src.energy + 25); }
@@ -231,6 +274,17 @@ function heal(t, v) {
   if (!t || t.hp <= 0) return;
   const h = Math.round(Math.min(v, t.maxHp - t.hp)); if (h <= 0) return;
   t.hp += h; SND.play("heal"); floatText(t.x, t.y - 72 * usc(t), "+" + h, "#7dff8c", 15);
+}
+function breakUnit(t) {
+  t.broken = 1; t.tough = 0; SND.play("taiko"); B.shake = Math.max(B.shake, 0.25);
+  floatText(t.x, t.y - 96 * usc(t), "BREAK!", "#e8f4ff", 18); burst(t.x, t.y - 40, "#e8f4ff", 16, 140);
+}
+const freeze = t => { if (t.hp > 0) { t.stun = Math.max(t.stun, 1); t.frozen = true; } };
+// basic attacks of some enemies carry a status
+function onHit(src, t) {
+  if (!src || t.hp <= 0) return;
+  if (src.kind === "toxic") { t.poison = 2; t.pStack = Math.min(3, (t.pStack || 0) + 1); t.pDmg = Math.max(t.pDmg || 0, src.atk * 0.15); }
+  if (src.kind === "shade" && t.isHero && Math.random() < 0.25) { t.silence = 2; floatText(t.x, t.y - 90 * usc(t), "Silenced", "#c09aff", 13); }
 }
 const burnOn = (t, dps, s) => { if (t.hp > 0) { t.burn = Math.max(t.burn, s); t.burnDps = Math.max(t.burnDps, dps); } };
 const lowestRatio = list => list.reduce((a, b) => (a.hp / a.maxHp <= b.hp / b.maxHp ? a : b), list[0]);
@@ -279,6 +333,7 @@ const KIT = {
       for (let i = 0; i < 6; i++) B.projs.push({ kind: "firefly", x: u.x + Math.random() * 20 - 10, y: u.y - 50 + Math.random() * 20, tg: t, speed: 220 + i * 25, fn: i === 0 ? () => heal(t, u.atk * 2.6 * u.healMul) : null });
     },
     ult(u) {
+      for (const p of allies(u)) { pushTurn(p, -30); p.burn = p.poison = p.pStack = p.silence = 0; }
       for (const p of allies(u)) for (let i = 0; i < 3; i++) B.projs.push({ kind: "firefly", x: u.x + Math.random() * 30 - 15, y: u.y - 50, tg: p, speed: 200 + i * 40, fn: i === 0 ? () => heal(p, u.atk * 2.2 * u.healMul) : null });
     },
   },
@@ -287,7 +342,7 @@ const KIT = {
       const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b);
       castLabel(u, "Violet Lightning"); addFx({ k: "bolt", x: t.x, y: t.y, dur: 0.35 }); dmg(u, t, u.atk, "#d6b3ff"); t.stun = Math.max(t.stun, 2);
     },
-    ult(u) { foes(u).forEach((e, i) => after(i * 0.12, () => { addFx({ k: "bolt", x: e.x, y: e.y, dur: 0.35 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); if (Math.random() < 0.6) e.stun = 1; })); B.shake = 0.35; },
+    ult(u) { foes(u).forEach((e, i) => after(i * 0.12, () => { addFx({ k: "bolt", x: e.x, y: e.y, dur: 0.35 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); pushTurn(e, 25); if (Math.random() < 0.6) e.stun = 1; })); B.shake = 0.35; },
   },
   renji: {
     skill(u) {
@@ -301,7 +356,7 @@ const KIT = {
       const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b);
       castLabel(u, "Frost Needle"); B.projs.push({ kind: "ice", x: u.x + u.facing * 14, y: u.y - 40, tg: t, speed: 700, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); t.stun = Math.max(t.stun, 1.5); burst(t.x, t.y - 30, "#cfefff", 10, 70); } });
     },
-    ult(u) { foes(u).forEach((e, i) => after(i * 0.08, () => { burst(e.x, e.y - 40, "#e8f8ff", 14, 90); dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) e.stun = 1; })); B.shake = 0.3; },
+    ult(u) { foes(u).forEach((e, i) => after(i * 0.08, () => { burst(e.x, e.y - 40, "#e8f8ff", 14, 90); dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) freeze(e); })); B.shake = 0.3; },
   },
   goro: {
     skill(u) {
@@ -314,11 +369,14 @@ const KIT = {
 const ULT_NAMES = { renji: "Tempest Dance", yuki: "Blizzard", goro: "Overdrive", miku: "Seal Awakening", kagari: "Phoenix Awakening", iwao: "Like a Mountain", hotaru: "Thousand Fireflies", shiden: "Storm Web" };
 const CUT_T = 1.6;   // game seconds the cut-in holds before the ult lands
 function castUlt(u, tgt) {
-  if (!B || B.over || u.hp <= 0 || u.energy < 100 || u.stun > 0 || B.timers.length) return false;
+  if (!B || B.over || u.hp <= 0 || u.energy < 100 || u.stun > 0 || u.silence > 0 || B.timers.length) return false;
+  // a bonded partner with full Ki joins in: both ults fire as one Link Ult
+  const pt = B.units.find(x => x !== u && x.side === u.side && x.isHero && x.hp > 0 && x.energy >= 100 && !(x.stun > 0) && !(x.silence > 0) && bondOf(u.kind, x.kind));
   u.energy = 0; SND.play("ult");
   if (u.side === "p") qAdd("ult");
-  const bn = $("banner");
-  setHTML(bn, `<div class="pn"><div class="rays"></div><img src="art/${u.kind}.webp" alt=""></div><span class="ln a"></span><span class="ln b"></span><span class="tag">ULTIMATE</span><div class="t"><small>${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}</small>${ULT_NAMES[u.kind]}</div><div class="fl"></div>`);
+  const bn = $("banner"), who = `${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}${pt ? " + " + HEROES[pt.kind].name : ""}`;
+  setHTML(bn, `<div class="pn"><div class="rays"></div>${pt ? `<img class="b2" src="art/${pt.kind}.webp" alt="">` : ""}<img src="art/${u.kind}.webp" alt=""></div><span class="ln a"></span><span class="ln b"></span><span class="tag">${pt ? "LINK ULT" : "ULTIMATE"}</span><div class="t"><small>${who}</small>${pt ? bondOf(u.kind, pt.kind).link : ULT_NAMES[u.kind]}</div><div class="fl"></div>`);
+  if (pt) { pt.energy = 0; B.timers.push({ t: CUT_T + 0.5, fn: () => { if (pt.hp > 0) KIT[pt.kind].ult(pt); } }); B.link = { side: u.side, t: CUT_T + 3 }; }
   bn.style.setProperty("--c", ELEM[ELEM_OF[u.kind]]?.col || "#ffc93c"); bn.style.setProperty("--d", (CUT_T * 1.2 / B.speed) + "s");
   bn.className = u.side === "e" ? "e" : ""; void bn.offsetWidth; bn.classList.add("show");
   B.timers.push({ t: CUT_T, fn: () => { if (u.hp > 0) KIT[u.kind].ult(u, tgt); } });
@@ -339,7 +397,7 @@ function strike(u) {
   if (u.isHero) u.energy = Math.min(100, u.energy + 25 * u.kiMul);
   SND.play(u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
   if (u.proj) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 38 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : 400, src: u, amt: u.atk });
-  else { dmg(u, t, u.atk); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u)) addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.2, col: u.side === "p" ? "#ffffff" : "#ff8a8a" }); }
+  else { dmg(u, t, u.atk); onHit(u, t); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u)) addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.2, col: u.side === "p" ? "#ffffff" : "#ff8a8a" }); }
 }
 // ---- turn engine: our side acts, then the enemy side ----
 function validTargets(u) {
@@ -355,23 +413,45 @@ function aiTarget(u) {
   if (iwao && Math.random() < 0.5) t = iwao;
   return t;
 }
-function beginPhase(side) {
-  B.phase = side; B.cur = null;
-  B.order = B.units.filter(u => u.side === side && u.hp > 0).sort((a, b) => b.cell - a.cell);
-  if (side !== "p") return;
+// ---- timeline: every unit waits `av` ticks (10000 / speed) between turns; a round is 100 ticks ----
+function nextActor() {
+  const alive = B.units.filter(u => u.hp > 0); if (!alive.length) return null;
+  const u = alive.reduce((a, b) => b.av < a.av ? b : a), d = Math.max(0, u.av);
+  for (const x of alive) x.av -= d;
+  B.clock += d; while (B.clock > B.roundAt) { B.roundAt += 100; newRound(); }
+  u.av = 10000 / u.spd;
+  return u;
+}
+// face art when there is one (heroes and bosses), otherwise the top of the full-body sprite
+const HAS_FACE = new Set([...Object.keys(HEROES), "boss", "warlord", "violet", "colossus", "fang"]);
+const FACES = {}, faceImg = k => FACES[k] || (FACES[k] = Object.assign(new Image(), { crop: !HAS_FACE.has(k), src: `art/${k}${HAS_FACE.has(k) ? "-face" : ""}.webp` }));
+function turnQueue(n) {   // who acts next, without touching the real timeline
+  const alive = B.units.filter(u => u.hp > 0), av = new Map(alive.map(u => [u, u.av])), out = [B.cur, B.extra].filter(Boolean);
+  while (out.length < n && alive.length) { const u = alive.reduce((a, b) => av.get(b) < av.get(a) ? b : a), d = av.get(u); for (const x of alive) av.set(x, av.get(x) - d); av.set(u, 10000 / u.spd); out.push(u); }
+  return out;
+}
+const pushTurn = (u, t) => { u.av = Math.max(0, u.av + t); };
+function newRound() {
   B.round++;
   if (B.round > 1) for (const sd of ["p", "e"]) for (const k in B.st[sd]) if (B.st[sd][k] > 0) B.st[sd][k]--;
+  for (const u of B.units) if (u.hp > 0) {
+    if (u.silence > 0) u.silence--;
+    if (u.poison > 0) { u.poison--; const d = Math.round(u.pDmg * u.pStack); u.hp = Math.max(1, u.hp - d); floatText(u.x + 12, u.y - 60, "-" + d, "#9dff6a", 13); if (!u.poison) u.pStack = 0; }
+  }
   for (const u of B.units) if (u.hp > 0 && u.burn > 0) { u.burn--; const d = Math.round(u.burnDps); u.hp = Math.max(0, u.hp - d); floatText(u.x, u.y - 66, "-" + d, "#ff8a3d", 13); if (!u.burn) u.burnDps = 0; }
   if (B.round > 1) floatText(B.W / 2, B.gTop - 20, `Round ${B.round}`, "#eef0f6", 16);
 }
 function turnStep() {
   if (B.cur) { if (B.auto) act(B.cur, aiTarget(B.cur)); return; }   // waiting for the player's tap
-  const u = B.order.shift();
-  if (!u) return beginPhase(B.phase === "p" ? "e" : "p");
-  if (u.hp <= 0) return;
-  if (u.stun > 0) { u.stun--; floatText(u.x, u.y - 84 * usc(u), "Stunned", "#ffc93c", 13); B.wait = 0.5; return; }
+  // an ult does not use the turn (again); a weak-element hit earns one more (extra), which cannot earn another
+  const u = B.again || B.extra || nextActor();
+  B.noExtra = !B.again && u === B.extra || B.again && B.noExtra; B.again = B.extra = B.actor = null;
+  if (!u || u.hp <= 0) return;
+  B.phase = u.side;
+  if (u.broken) { u.broken = 0; u.tough = u.tMax; floatText(u.x, u.y - 84 * usc(u), "Recovered", "#e8f4ff", 13); B.wait = 0.5; return; }
+  if (u.stun > 0) { u.stun--; floatText(u.x, u.y - 84 * usc(u), u.frozen ? "Frozen" : "Stunned", u.frozen ? "#bdefff" : "#ffc93c", 13); u.frozen = false; B.wait = 0.5; return; }
   if (u.side === "p" && !B.auto) { B.cur = u; return; }
-  if (u.isHero && u.energy >= 100 && castUlt(u)) { B.order.unshift(u); return; }
+  if (u.isHero && u.energy >= 100 && castUlt(u)) { B.again = u; return; }
   if (u.boss && bossMove(u)) return;
   act(u, aiTarget(u));
 }
@@ -387,11 +467,12 @@ function bossMove(u) {
     dmg(u, f, u.atk * 0.55, "#ff5a5a"); addFx({ k: "slash", x: f.x, y: f.y - 30, dir: -1, dur: 0.3, col: "#ff5a5a" });
     if (u.kind === "warlord") { f.burn = 2; f.burnDps = u.atk * 0.12; }
   }
-  if (u.kind === "violet") { B.st.e.shield = 2; for (const e of eSide()) addFx({ k: "ring", x: e.x, y: e.y, dur: 0.6, col: "#b46aff", r: 40 }); }
+  if (u.kind === "violet") { for (const f of pSide()) f.silence = 2; B.st.e.shield = 2; for (const e of eSide()) addFx({ k: "ring", x: e.x, y: e.y, dur: 0.6, col: "#b46aff", r: 40 }); }
   return true;
 }
 function act(u, t) {
   B.cur = null; if (!t) return;
+  B.actor = u;
   u.facing = t.x > u.x ? 1 : -1; u.strikeT = t; u.anim = 0;
   if (!isRanged(u.kind)) u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0 };
   B.wait = 0.85;
@@ -413,6 +494,7 @@ function updateBattle(dt) {
   dt *= B.speed;
   if (!B.over) B.time += dt;
   if (B.shake > 0) B.shake -= dt;
+  if (B.link) B.link.t -= dt;
   // run due timers after the list is rebuilt, so timers they add (an ult's delayed hit) are kept
   const due = []; B.timers = B.timers.filter(tm => (tm.t -= dt) > 0 || (due.push(tm), false));
   if (!B.over) for (const tm of due) tm.fn();
@@ -421,7 +503,7 @@ function updateBattle(dt) {
   B.projs = B.projs.filter(p => {
     const tg = p.tg; if (!tg || tg.hp <= 0) return false;
     const tx = tg.x, ty = tg.y - 34 * usc(tg), dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
-    if (d < 12 || d <= p.speed * dt) { if (p.fn) p.fn(); else if (p.src) { dmg(p.src, tg, p.amt); if (p.kind === "fire") burst(tx, ty, "#ff9a3a", 5, 50); } return false; }
+    if (d < 12 || d <= p.speed * dt) { if (p.fn) p.fn(); else if (p.src) { dmg(p.src, tg, p.amt); onHit(p.src, tg); if (p.kind === "fire") burst(tx, ty, "#ff9a3a", 5, 50); } return false; }
     const sp = p.speed * dt; p.x += dx / d * sp; p.y += dy / d * sp; p.t = (p.t || 0) + dt; return true;
   });
   B.fx = B.fx.filter(f => (f.t += dt) < f.dur);
@@ -497,6 +579,11 @@ function drawBattle() {
       c.font = "11px sans-serif"; c.textAlign = "center";
       if (u.burn > 0) ICON.draw(c, "fire", -w / 2 - 7, top + 2, 12);
       if (u.stun > 0) ICON.draw(c, "stun", 0, top - 8, 14);
+      if (u.tMax) { const pw = w / u.tMax; for (let i = 0; i < u.tMax; i++) { c.fillStyle = i < u.tough ? "#e8f4ff" : "#ffffff26"; c.fillRect(-w / 2 + i * pw + 0.5, top + (u.isHero ? 9 : 5), pw - 1, 2.5); } }
+      if (u.poison > 0) { c.fillStyle = "#7dff4a"; c.beginPath(); c.arc(w / 2 + 6, top + 2, 4, 0, ART.TAU); c.fill(); if (u.pStack > 1) { c.font = "800 9px sans-serif"; c.fillText(u.pStack, w / 2 + 14, top + 5); } }
+      if (u.silence > 0) { c.font = "900 10px sans-serif"; c.fillStyle = "#c09aff"; c.fillText("✕Ki", -w / 2 - 12, top + 12); }
+      if (u.frozen) { c.fillStyle = "#bdefff40"; c.strokeStyle = "#bdefffaa"; c.beginPath(); c.ellipse(0, -32 * usc(u), 20 * usc(u), 36 * usc(u), 0, 0, ART.TAU); c.fill(); c.stroke(); }
+      if (u.broken) { c.font = "900 10px sans-serif"; c.fillStyle = "#e8f4ff"; c.fillText("BROKEN", 0, top - 4); }
     }
     c.restore();
   }
@@ -542,6 +629,12 @@ function drawBattle() {
     const y = x.y - x.t * 30; c.strokeText(x.text, x.x, y); c.fillStyle = x.color; c.fillText(x.text, x.x, y);
   }
   c.globalAlpha = 1;
+  // turn order strip: the gold ring acts now, green = ours, red = enemy
+  if (!B.over) { const q = turnQueue(7), r = 15, gap = 36, x0 = W / 2 - (q.length - 1) * gap / 2, y0 = 104;
+    q.forEach((u, i) => { const x = x0 + i * gap, rr = i ? r : r + 3; c.save(); c.beginPath(); c.arc(x, y0, rr, 0, ART.TAU); c.fillStyle = "#0b0d14d0"; c.fill();
+      c.lineWidth = 2; c.strokeStyle = !i ? "#ffc93c" : u.side === "p" ? "#5fd36e" : "#e8483a"; c.stroke(); c.clip();
+      const im = faceImg(u.art || u.kind), w = im.naturalWidth;
+      if (im.complete && w) { if (im.crop) c.drawImage(im, w * 0.2, 0, w * 0.6, w * 0.6, x - rr, y0 - rr, rr * 2, rr * 2); else c.drawImage(im, x - rr, y0 - rr, rr * 2, rr * 2); } c.restore(); }); }
 }
 
 // Savaş sonu: kayıplar, ödüller, parçalar
@@ -569,18 +662,32 @@ function endBattle(win) {
     S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt); S.wboss.prog = (S.wboss.prog || 0) + dealt / B.bossMax;
     html = `<h2 style="opacity:1;font-size:20px">${win ? "Colossus destroyed" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b> (${Math.round(dealt / B.bossMax * 100)}% of its HP)</div>
       <div class="desc">This week: ${(S.wboss.prog || 0).toFixed(1)} Colossus destroyed · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
+  } else if (B.mode === "exp") {
+    const run = S.exp.run;
+    for (const u of B.units) if (u.side === "p" && u.isHero) run.hp[u.kind] = u.hp > 0 ? Math.min(1, u.hp / u.maxHp + 0.2) : 0.1;   // the living rest 20%, the fallen get up with 10%
+    if (win) {
+      run.f++; qAdd("win");
+      if (run.f >= EXP_FLOORS) html = `<h2 style="opacity:1;font-size:20px">🧭 Expedition complete!</h2>${expEnd()}`;
+      else {
+        const hurt = Object.values(run.hp).some(v => v < 0.7), pool = Object.keys(BOONS).filter(k => k !== "rest" || hurt);
+        run.pick = pool.sort(() => Math.random() - 0.5).slice(0, 3);
+        html = `<h2 style="opacity:1;font-size:20px">🧭 Floor ${run.f} cleared!</h2><div class="desc">Pick a boon for the rest of the run</div>
+          ${run.pick.map(k => `<button class="b teal full" style="margin-top:8px" data-act="exppick" data-arg="${k}"><b>${BOONS[k].name}</b><br><small>${BOONS[k].text}</small></button>`).join("")}`;
+        setHTML($("bresult"), `<div class="card">${html}</div>`); $("bresult").hidden = false; save(); return;
+      }
+    } else html = `<h2 style="opacity:1;font-size:20px">☠️ The expedition ends</h2>${expEnd()}`;
   } else if (B.mode === "dungeon") {
     const d = Math.floor(B.dng / 10), l = B.dng % 10, g = DUNGEONS[d];
     if (win) {
       dailyCheck(); S.daily.dng = (S.daily.dng || 0) + 1; qAdd("win");
-      const rw = g.rw(l); for (const r in rw) S.res[r] += rw[r];
+      const rw = evBoost(g.rw(l), true); for (const r in rw) S.res[r] += rw[r];
       html = `<h2 style="opacity:1;font-size:20px">🏆 ${g.name} cleared!</h2><div>Reward: ${costTxt(rw)}</div>${g.shards ? `<div class="desc">${giveShards(g.shards[l])}</div>` : ""}<div class="desc" style="margin-top:6px">${dngRuns()} runs left today</div>`;
     } else { addEnergy(3); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">No run used. ⚡3 stamina refunded.</div>`; }
   } else if (B.mode === "tower") {
     const f = B.floor;
     if (win) {
       towerCheck(); S.tower.floor = Math.max(S.tower.floor, f); S.tower.best = Math.max(S.tower.best, f); qAdd("win");
-      const rw = towerReward(f); for (const r in rw) S.res[r] += rw[r];
+      const rw = evBoost(towerReward(f), false); for (const r in rw) S.res[r] += rw[r];
       const extra = f % 5 ? "" : `<div style="text-align:left;margin-top:10px">${itemRow(dropItem(towerCamp(f), 0.3, 1))}</div><div class="desc">${giveShards(3)}</div>`;
       html = `<h2 style="opacity:1;font-size:20px">🏆 Floor ${f} cleared!</h2><div>Reward: ${costTxt(rw)}</div>${extra}<div class="desc" style="margin-top:6px">Floor ${f + 1} is waiting. Best ever: ${S.tower.best}</div>`;
     } else { addEnergy(Math.floor(towerCost(f) / 2)); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">Floor ${f} holds. ⚡${Math.floor(towerCost(f) / 2)} stamina refunded. Level up and come back.</div>`; }
@@ -597,7 +704,7 @@ function endBattle(win) {
   } else {
     const n = B.stage, replay = n < S.stage;
     if (win) {
-      const rw = stageReward(n, replay); for (const r in rw) S.res[r] += rw[r];
+      const rw = evBoost(stageReward(n, replay), true); for (const r in rw) S.res[r] += rw[r];
       const alive = B.units.filter(u => u.side === "p" && u.isHero && u.hp <= 0).length <= 1, stars = 1 + (alive ? 1 : 0) + (B.round <= STAR_ROUNDS ? 1 : 0), best = S.stars[n] || 0;
       S.stars[n] = Math.max(best, stars);
       let extra = `<div style="font-size:30px;color:var(--gold);letter-spacing:4px;text-shadow:0 2px 0 #000">${campStars(stars)}</div>

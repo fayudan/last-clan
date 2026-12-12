@@ -11,13 +11,13 @@ const HEROES = {
   iwao: { name: "Iwao", role: "Defense · Shield", hp: 230, atk: 12, unlock: 2, bio: "A silent giant sworn to the Akagane Clan. Protects Kagari.",
     skills: [["Iron Wall", "Active · 30 Ki", "Team takes 40% less damage for 5s"], ["Sworn Shield", "Passive", "Draws half of the attacks aimed at Kagari"], ["Like a Mountain", "Ult · 100 Ki", "All enemies must attack him for 2 rounds, he takes 80% less damage"]] },
   hotaru: { name: "Hotaru", role: "Support · Healer", hp: 105, atk: 16, unlock: 4, bio: "A confident woman who heals with her firefly drones.",
-    skills: [["Swarm of Light", "Active · 30 Ki", "Heals the most wounded ally"], ["Light of Hope", "Passive", "While alive, the team gains Ki faster"], ["Thousand Fireflies", "Ult · 100 Ki", "Heals the whole team"]] },
+    skills: [["Swarm of Light", "Active · 30 Ki", "Heals the most wounded ally"], ["Light of Hope", "Passive", "While alive, the team gains Ki faster"], ["Thousand Fireflies", "Ult · 100 Ki", "Heals the whole team, cleanses burn, poison and silence, and moves everyone up in the turn order"]] },
   shiden: { name: "Shiden", role: "Control · Scout", hp: 110, atk: 21, unlock: 6, bio: "Raised by the enemy, then switched sides. Miku doesn't trust him.",
-    skills: [["Violet Lightning", "Active · 30 Ki", "Strikes the strongest enemy: damage + 2s stun"], ["Infiltration", "Passive", "Gathers 40% faster on the map, +50% resources"], ["Storm Web", "Ult · 100 Ki", "Lightning hits all enemies, 60% chance to stun for 1 turn"]] },
+    skills: [["Violet Lightning", "Active · 30 Ki", "Strikes the strongest enemy: damage + 2s stun"], ["Infiltration", "Passive", "Gathers 40% faster on the map, +50% resources"], ["Storm Web", "Ult · 100 Ki", "Lightning hits all enemies and pushes them back in the turn order, 60% chance to stun for 1 turn"]] },
   renji: { name: "Renji", role: "Assassin · Wind", hp: 105, atk: 30, unlock: -1, bio: "A wandering swordsman who rides the wind. Laughs too much, misses nothing.",
     skills: [["Gale Cut", "Active · 30 Ki", "Slashes the two closest enemies for 1.6x damage each"], ["Tailwind", "Passive", "Moves and attacks faster than anyone"], ["Tempest Dance", "Ult · 100 Ki", "Strikes every enemy three times"]] },
   yuki: { name: "Yuki", role: "Ranged · Ice", hp: 95, atk: 24, unlock: -1, bio: "The silent ice ninja of a frozen northern clan. Cold to strangers, fiercely loyal to friends.",
-    skills: [["Frost Needle", "Active · 30 Ki", "Pierces the toughest enemy for 2.2x damage and freezes it"], ["Winter Heart", "Passive", "Frozen enemies take her hits without fighting back"], ["Blizzard", "Ult · 100 Ki", "Ice storm damages all enemies, 70% chance to freeze for 1 turn"]] },
+    skills: [["Frost Needle", "Active · 30 Ki", "Pierces the toughest enemy for 2.2x damage and freezes it"], ["Winter Heart", "Passive", "Frozen enemies take her hits without fighting back"], ["Blizzard", "Ult · 100 Ki", "Ice storm damages all enemies, 70% chance to freeze them: frozen enemies skip a turn and the next hit shatters for +30%"]] },
   goro: { name: "Goro", role: "Bruiser · Mech", hp: 200, atk: 20, unlock: -1, bio: "A scrapyard brawler with a home-made rocket arm. Loud, stubborn and impossible to knock down.",
     skills: [["Rocket Punch", "Active · 30 Ki", "2.4x damage and knocks the enemy back"], ["Scrap Plating", "Passive", "Built tough: high HP"], ["Overdrive", "Ult · 100 Ki", "Heals 35% HP and gets +50% attack for the rest of the battle"]] },
 };
@@ -177,7 +177,23 @@ const STORY = {
 const STORY_PRE = { 5: "boss5", 10: "boss10", 13: "valley13", 15: "boss15", 20: "boss20", 24: "boss24" };                                        // savaştan önce
 const STORY_POST = { 2: "iwao", 4: "hotaru", 5: "boss5_after", 6: "shiden", 10: "boss10_after", 12: "end12", 15: "boss15_after", 20: "boss20_after", 24: "end24" }; // ilk zaferden sonra
 
-const BONDS = [{ a: "miku", b: "kagari", text: "Oath Bond: both get +10% attack" }, { a: "miku", b: "hotaru", text: "Hotaru's healing +15%" }];
+// team bonds: both heroes in the team get fx; with both Ki full, their ults fire together as a Link Ult (+20% damage)
+const BONDS = [
+  { a: "miku", b: "kagari", text: "Oath Bond: both get +10% attack", fx: { atk: 0.1 }, link: "Twin Oath Blaze" },
+  { a: "miku", b: "hotaru", text: "Dawn Pact: Hotaru's healing +15%", fx: { heal: 0.15 }, link: "Dawn of the Clan" },
+  { a: "kagari", b: "iwao", text: "Sworn Shield: both get +15% HP", fx: { hp: 0.15 }, link: "Mountain of Flame" },
+  { a: "miku", b: "shiden", text: "Uneasy Truce: both get +8 speed", fx: { spd: 8 }, link: "Shadow and Storm" },
+  { a: "shiden", b: "renji", text: "Storm Riders: both get +8% attack", fx: { atk: 0.08 }, link: "Thunder Gale" },
+  { a: "kagari", b: "yuki", text: "Fire and Ice: both start with +30 Ki", fx: { ki: 30 }, link: "Frostfire" },
+  { a: "iwao", b: "goro", text: "Iron Brothers: both get +10% HP and +5% attack", fx: { hp: 0.1, atk: 0.05 }, link: "Steel Avalanche" },
+  { a: "hotaru", b: "yuki", text: "Quiet Light: both gain Ki 15% faster", fx: { kim: 0.15 }, link: "Snowlight" },
+];
+const bondOf = (a, b) => BONDS.find(x => x.a === a && x.b === b || x.a === b && x.b === a);
+function bondFx(id, ids) {
+  const fx = { atk: 0, hp: 0, spd: 0, ki: 0, kim: 0, heal: 0 };
+  for (const b of BONDS) if (b.a === id && ids.has(b.b) || b.b === id && ids.has(b.a)) for (const k in b.fx) fx[k] += b.fx[k];
+  return fx;
+}
 
 const BUILDINGS = {
   hq:       { name: "Command Center",  icon: "🏚️", cost: { scrap: 120, food: 60 },   time: 20, pos: [6, 6, 3],   h: 90 },
@@ -318,6 +334,8 @@ const ENEMIES = {
   toxic: { name: "Toxic Mutant", hp: 150, atk: 14 }, shade: { name: "Shadow Ninja", hp: 70, atk: 20 }, warlord: { name: "Venom Warlord", hp: 360, atk: 24 },
   violet: { name: "Violet Shadow", hp: 600, atk: 30 },
 };
+// what some enemies do besides hitting (shown on the camp sheet)
+const ETRAIT = { toxic: "poisons on hit", shade: "may silence a hero (no ult)", violet: "big attack silences your team", warlord: "big attack burns", boss: "enrages below half HP" };
 // Savaş hareket ayarları: menzil (px), hız (px/sn), saldırı aralığı (sn)
 const COMBAT = {
   miku: { range: 42, speed: 85, int: 0.9 }, kagari: { range: 140, speed: 70, int: 1.1, proj: "fire" }, iwao: { range: 44, speed: 60, int: 1.3 },
@@ -354,6 +372,36 @@ const towerCost = f => f % 5 ? 6 : 10;
 const towerReward = f => ({ crystal: 8 + 2 * f, scrap: Math.round(60 * Math.pow(1.12, Math.min(f, 40))) });
 function towerEnemies(f) { const m = towerMul(f); return stageEnemies(towerCamp(f)).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) })); }
 function towerCheck() { const t = S.tower, wk = weekKey(); if (t.week !== wk) Object.assign(t, { week: wk, floor: 0 }); }
+// weekend events (Fri-Sun), a different one each week
+const EVENTS = [
+  { k: "harvest", name: "Harvest Festival", icon: "🌾", text: "Camp and dungeon rewards x2" },
+  { k: "kistorm", name: "Ki Storm", icon: "🌀", text: "Heroes gain Ki 50% faster in every battle" },
+  { k: "crystal", name: "Crystal Rain", icon: "💠", text: "+50% Ki crystals from camps, dungeons, the tower and the expedition" },
+];
+const evOfWeek = () => EVENTS[Math.floor((Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) + 3) / 7) % EVENTS.length];   // weeks start on Monday
+const eventNow = () => [5, 6, 0].includes(new Date().getDay()) ? evOfWeek() : null;
+function evBoost(rw, camp) {   // camp: camp/dungeon rewards (Harvest doubles those only)
+  const ev = eventNow(), o = Object.assign({}, rw); if (!ev) return o;
+  for (const r in o) { if (ev.k === "harvest" && camp) o[r] *= 2; if (ev.k === "crystal" && r === "crystal") o[r] = Math.round(o[r] * 1.5); }
+  return o;
+}
+// expedition: 10 battles in a row, HP carries over (fallen heroes get up with 10% after a win), pick 1 of 3 boons after each win. 1 run a day
+const EXP_UNLOCK = 6, EXP_FLOORS = 10;
+const BOONS = {
+  atk: { name: "Sharpened Blades", text: "+15% attack" }, hp: { name: "Iron Skin", text: "+20% max HP" },
+  ki: { name: "Ki Overflow", text: "Start every battle with +35 Ki" }, spd: { name: "Swift Feet", text: "+12 speed" },
+  burn: { name: "Ember Edge", text: "Your basic attacks burn" }, vamp: { name: "Blood Pact", text: "Basic attacks heal 12% of the damage" },
+  brk: { name: "Breaker", text: "Double toughness damage" }, ambush: { name: "Ambush", text: "Enemies start every battle Broken" },
+  rest: { name: "Field Rations", text: "Heal the team 50% now" },
+};
+// floor 1 is 6 camps below your next camp, floor 10 is 3 above it; floors 5 and 10 are boss camps; every floor adds +6% on top, past the last camp +12% more a floor
+const expRaw = f => Math.max(1, S.stage - 7 + f);
+function expEnemies(f) {
+  const raw = expRaw(f), n = f % 5 ? Math.min(STAGE_COUNT, raw) : raw >= STAGE_COUNT ? STAGE_COUNT : Math.max(5, Math.floor(raw / 5) * 5), m = Math.pow(1.12, Math.max(0, raw - STAGE_COUNT)) * (1 + 0.06 * f);
+  return stageEnemies(n).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) }));
+}
+const expReward = f => evBoost({ crystal: 12 * f, scrap: Math.round(stageReward(Math.max(1, S.stage - 1), false).scrap * 0.12 * f) }, false);
+function expCheck() { const e = S.exp, today = new Date().toDateString(); if (e.date !== today) Object.assign(e, { date: today, runs: 1 }); }
 // weekday dungeons: one resource per day (all three on Sunday), 3 runs a day, 3 difficulty levels
 const DUNGEONS = [
   { k: "scrap", name: "Scrapyard Vault", icon: "🔩", days: [1, 4, 0], rw: l => ({ scrap: [600, 1600, 4000][l] }) },

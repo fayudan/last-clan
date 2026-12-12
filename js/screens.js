@@ -31,7 +31,7 @@ function heroCard(id) {
   if (!own) return `<div class="card locked"><div class="row">${avatar(id)}<div class="grow"><div class="name">${d.name}</div><div class="desc">${d.role}</div>
     <div class="desc">${d.unlock > 0 ? `🔒 Joins after you clear Camp ${d.unlock} on the Map` : "🔒 Summon at the ✨ Ki Shrine"}</div></div></div></div>`;
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), gathering = S.gathers[id];
-  const bonds = BONDS.filter(b => b.a === id || b.b === id).map(b => `<div>🤝 <b>${HEROES[b.a === id ? b.b : b.a].name}</b>: ${b.text}</div>`).join("");
+  const bonds = BONDS.filter(b => b.a === id || b.b === id).map(b => `<div>🤝 <b>${HEROES[b.a === id ? b.b : b.a].name}</b>: ${b.text} · Link Ult <i>${b.link}</i> (both Ki full)</div>`).join("");
   return `<div class="card"><div class="row">${avatar(id)}<div class="grow">
     <div class="name">${d.name}${elTag(id)} <span class="lv">Lv ${own.lv}</span> <span class="stars">${starTxt(own.stars)}</span>${inTeam ? `<span class="tag team">In team</span>` : ""}${gathering ? `<span class="tag">Gathering</span>` : ""}</div>
     <div class="desc">${d.role}</div><div class="desc">❤️ ${st.hp} · ⚔️ ${st.atk}${st.ki ? ` · ⚡+${st.ki}% Ki` : ""}</div></div></div>
@@ -123,7 +123,7 @@ const VIEWS = {
     const mid = new Date(); mid.setHours(24, 0, 0, 0);
     wbossCheck();
     const ld = S.login.day % 28, ready = loginReady(), W = S.wboss, cs = colossusStats();
-    let h = `<h2>Login Calendar · Day ${ld + 1}/28</h2><div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${LOGIN.map((r, i) => {
+    let h = `${evCard()}<h2>Login Calendar · Day ${ld + 1}/28</h2><div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${LOGIN.map((r, i) => {
         const got = i < ld || (i === ld && !ready && S.login.day > 0 && false), cur = i === ld && ready;
         return `<div style="padding:6px 2px;border-radius:12px;background:${cur ? "rgba(210,64,90,.22)" : (i + 1) % 7 ? "rgba(255,255,255,.04)" : "rgba(241,210,138,.12)"};border:1px solid ${cur ? "rgba(228,90,112,.8)" : (i + 1) % 7 ? "rgba(255,255,255,.07)" : "rgba(241,210,138,.45)"};box-shadow:${cur ? "0 0 14px rgba(210,64,90,.45)" : "none"};opacity:${i < ld ? .45 : 1}">
           <div class="desc">Day ${i + 1}</div><div style="font-size:11px;font-weight:700">${(i + 1) % 7 ? (r.shards ? "⭐" + r.shards : r.item ? "🎁" : costTxt(r)) : "🎁✨"}</div>${i < ld ? "✅" : ""}</div>`; }).join("")}</div>
@@ -152,8 +152,9 @@ const VIEWS = {
   },
   map() {
     const open = S.stage > ARENA_UNLOCK, lg = league(S.arena.rating);
-    let h = `<button class="b ${open ? "" : "alt"} full" style="margin-bottom:10px" data-act="arena">🏟️ Arena ${open ? `· ${lg[1]} ${S.arena.rating}` : `🔒 (clear Camp ${ARENA_UNLOCK})`}</button>
+    let h = `${evCard()}<button class="b ${open ? "" : "alt"} full" style="margin-bottom:10px" data-act="arena">🏟️ Arena ${open ? `· ${lg[1]} ${S.arena.rating}` : `🔒 (clear Camp ${ARENA_UNLOCK})`}</button>
       <button class="b ${S.stage > TOWER_UNLOCK ? "teal" : "alt"} full" style="margin-bottom:10px" data-act="tower">☠️ Endless Tower ${S.stage > TOWER_UNLOCK ? (towerCheck(), `· Floor ${S.tower.floor + 1} · best ${S.tower.best}`) : `🔒 (clear Camp ${TOWER_UNLOCK})`}</button>
+      <button class="b ${S.stage > EXP_UNLOCK ? "teal" : "alt"} full" style="margin-bottom:10px" data-act="exp">🧭 Expedition ${S.stage > EXP_UNLOCK ? (expCheck(), S.exp.run ? `· Floor ${S.exp.run.f + 1}/${EXP_FLOORS}` : `· ${S.exp.runs} run today · best ${S.exp.best}`) : `🔒 (clear Camp ${EXP_UNLOCK})`}</button>
       <button class="b ${S.stage > 5 ? "teal" : "alt"} full" style="margin-bottom:10px" data-act="dungeon">🗝️ Daily Dungeon ${S.stage > 5 ? `· ${DUNGEONS.filter((_, d) => dngOpen(d)).map(g => g.icon).join("")} · ${dngRuns()}/${DNG_RUNS} runs` : "🔒 (clear Camp 5)"}</button>
       <div class="btns" style="margin:0 0 8px">${REGIONS.map((g, i) => { const lockd = S.stage < g.from;
         return `<button class="b ${S.region === i ? "" : "alt"}" style="flex:1" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""}>${lockd ? "🔒 " : ""}${g.name}</button>`; }).join("")}</div>`;
@@ -182,11 +183,16 @@ function refreshSheet() { if (sheetFn && !$("sheet").hidden) { setHTML($("sheetB
 function closeSheet() { $("sheet").hidden = true; sheetFn = null; }
 $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
 
-const enemyRows = en => en.map(e => `<div class="row" style="margin:4px 0"><div class="grow"><div class="name">${TROOPS[CLASS[e.kind]].icon} ${e.name}${elTag(e.kind)}</div><div class="desc">❤️ ${e.hp} · ⚔️ ${e.atk}${weakTo(e.kind) ? ` · weak to <b>${weakTo(e.kind)}</b>` : ""}</div></div></div>`).join("");
+function evCard() {
+  const ev = eventNow(); if (ev) return `<div class="card" style="border-color:#ffb53a88"><div class="name">${ev.icon} ${ev.name} <span class="lv">Weekend event · live</span></div><div class="desc">${ev.text}</div></div>`;
+  const nx = evOfWeek(), left = (5 - new Date().getDay() + 7) % 7;
+  return `<div class="card" style="opacity:.75"><div class="name">${nx.icon} Next weekend: ${nx.name}</div><div class="desc">${nx.text} · starts in ${left} day${left === 1 ? "" : "s"}</div></div>`;
+}
+const enemyRows = en => en.map(e => `<div class="row" style="margin:4px 0"><div class="grow"><div class="name">${TROOPS[CLASS[e.kind]].icon} ${e.name}${elTag(e.kind)}</div><div class="desc">❤️ ${e.hp} · ⚔️ ${e.atk}${weakTo(e.kind) ? ` · weak to <b>${weakTo(e.kind)}</b>` : ""}${ETRAIT[e.kind] ? ` · ${ETRAIT[e.kind]}` : ""}</div></div></div>`).join("");
 function stageSheet(n) {
   if (n > S.stage) return toast("Clear the previous camp first");
   openSheet(() => {
-    const en = stageEnemies(n), replay = n < S.stage, rw = stageReward(n, replay), team = battleTeam();
+    const en = stageEnemies(n), replay = n < S.stage, rw = evBoost(stageReward(n, replay), true), team = battleTeam();
     const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
     const busy = S.team.filter(id => S.gathers[id]).map(id => HEROES[id].name);
     return `<div class="name" style="font-size:18px">⛺ Camp ${n}${replay ? " · replay" : ""}</div>
@@ -241,7 +247,7 @@ const ACT = {
   tower() {
     if (S.stage <= TOWER_UNLOCK) return toast(`The Endless Tower opens after Camp ${TOWER_UNLOCK}`);
     towerCheck();
-    openSheet(() => { const f = S.tower.floor + 1, rw = towerReward(f);
+    openSheet(() => { const f = S.tower.floor + 1, rw = evBoost(towerReward(f), false);
       return `<div class="name" style="font-size:18px">☠️ Endless Tower · Floor ${f}${f % 5 ? "" : " · Boss"}</div>
       <div class="desc" style="margin:4px 0 10px">This week: floor ${S.tower.floor} cleared · best ever: ${S.tower.best} · the tower resets every Monday and every floor pays again</div>
       ${enemyRows(towerEnemies(f))}
@@ -253,9 +259,38 @@ const ACT = {
     openSheet(() => `<div class="name" style="font-size:18px">🗝️ Daily Dungeons</div>
       <div class="desc" style="margin:4px 0 10px">${dngRuns()}/${DNG_RUNS} runs left today · a different dungeon opens each day, all of them on Sunday</div>
       ${DUNGEONS.map((g, d) => `<div class="card" style="padding:10px;margin:6px 0;opacity:${dngOpen(d) ? 1 : .5}"><div class="name">${g.icon} ${g.name} <span class="lv">${dngOpen(d) ? "Open today" : "Opens " + g.days.slice(0, 2).map(x => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join("/")}</span></div>
-        ${dngOpen(d) ? `<div class="btns" style="margin-top:6px">${DNG_CAMP.map((c, l) => `<button class="b ${S.stage > c ? "teal" : "alt"}" style="flex:1;padding:6px 4px;font-size:12px" data-act="dngfight" data-arg="${d * 10 + l}" ${S.stage > c && dngRuns() > 0 ? "" : "disabled"}>${S.stage > c ? `Lv ${l + 1}<br>${costTxt(g.rw(l))}${g.shards ? ` ⭐${g.shards[l]}` : ""}` : `🔒 Camp ${c}`}</button>`).join("")}</div>` : ""}</div>`).join("")}`);
+        ${dngOpen(d) ? `<div class="btns" style="margin-top:6px">${DNG_CAMP.map((c, l) => `<button class="b ${S.stage > c ? "teal" : "alt"}" style="flex:1;padding:6px 4px;font-size:12px" data-act="dngfight" data-arg="${d * 10 + l}" ${S.stage > c && dngRuns() > 0 ? "" : "disabled"}>${S.stage > c ? `Lv ${l + 1}<br>${costTxt(evBoost(g.rw(l), true))}${g.shards ? ` ⭐${g.shards[l]}` : ""}` : `🔒 Camp ${c}`}</button>`).join("")}</div>` : ""}</div>`).join("")}`);
   },
   dngfight(a) { formSheet("dungeon", +a); },
+  exp() {
+    if (S.stage <= EXP_UNLOCK) return toast(`The Expedition opens after Camp ${EXP_UNLOCK}`);
+    expCheck();
+    openSheet(() => {
+      const e = S.exp, run = e.run;
+      let h = `<div class="name" style="font-size:18px">🧭 Expedition</div>
+        <div class="desc" style="margin:4px 0 10px">${EXP_FLOORS} battles in a row. Hero HP carries over: after a win the living rest 20% and the fallen get up with 10%. Lose a battle and the run ends. After every win pick 1 of 3 boons. Every floor cleared pays at the end · best: ${e.best}</div>`;
+      if (!run) return h + `<div class="desc">Full run reward: ${costTxt(expReward(EXP_FLOORS))} + ⭐5 shards + gear</div>
+        <button class="b full" style="margin-top:10px" data-act="expstart" ${e.runs > 0 ? "" : "disabled"}>🧭 Start · ${e.runs} run left today</button>`;
+      const bo = Object.keys(run.boons);
+      h += `<div class="card"><div class="name">Team</div><div class="desc">${battleTeam().map(id => `${HEROES[id].name} ${Math.round((run.hp[id] ?? 1) * 100)}%`).join(" · ")}</div>
+        <div class="desc">Boons: ${bo.length ? bo.map(k => BOONS[k].name + (run.boons[k] > 1 ? " x" + run.boons[k] : "")).join(" · ") : "none yet"}</div></div>`;
+      if (run.pick) return h + `<div class="desc">Pick a boon:</div>` + run.pick.map(k => `<button class="b teal full" style="margin-top:8px" data-act="exppick" data-arg="${k}"><b>${BOONS[k].name}</b><br><small>${BOONS[k].text}</small></button>`).join("");
+      const f = run.f + 1;
+      return h + `<div class="name" style="margin-top:8px">Floor ${f}/${EXP_FLOORS}${f % 5 ? "" : " · Boss"}</div>${enemyRows(expEnemies(f))}
+        <button class="b full" style="margin-top:10px" data-act="expfight">⚔️ Fight</button>
+        <button class="b alt full" style="margin-top:8px" data-act="expquit">Leave and take the rewards (${costTxt(expReward(run.f))})</button>`;
+    });
+  },
+  expstart() { expCheck(); if (S.exp.runs <= 0 || S.exp.run) return; S.exp.runs--; S.exp.run = { f: 0, boons: {}, hp: {}, pick: null }; refreshSheet(); render(); save(); },
+  expfight() { const run = S.exp.run; if (run && !run.pick) formSheet("exp", run.f + 1); },
+  exppick(k) {
+    const run = S.exp.run; if (!run || !run.pick || !run.pick.includes(k)) return;
+    if (k === "rest") for (const id in run.hp) run.hp[id] = Math.min(1, run.hp[id] + 0.5);
+    else run.boons[k] = (run.boons[k] || 0) + 1;
+    run.pick = null; toast(`${BOONS[k].name}: ${BOONS[k].text}`); save();
+    if (B && !$("battle").hidden) ACT.bdone(); else refreshSheet();
+  },
+  expquit() { if (!S.exp.run) return; const h = expEnd(); closeSheet(); setTimeout(() => toast(h.replace(/<[^>]+>/g, " ")), 50); render(); save(); },
   towerfight() { towerCheck(); formSheet("tower", S.tower.floor + 1); },
   arena() { if (S.stage <= ARENA_UNLOCK) return toast(`Arena unlocks after Camp ${ARENA_UNLOCK}`); openSheet(arenaHtml); },
   arenaFight(i) { formSheet("arena", +i); },
@@ -304,6 +339,7 @@ const ACT = {
     if (kind === "arena") return startArena(n);
     if (kind === "tower") return startTower();
     if (kind === "dungeon") return startDungeon(n);
+    if (kind === "exp") return startExpedition();
     if (kind === "boss") return S.story.colossus ? startWorldBoss() : playStory("colossus", startWorldBoss);
     const pre = STORY_PRE[n];
     if (pre && !S.story[pre] && n === S.stage) playStory(pre, () => startBattle(n)); else startBattle(n);
@@ -405,7 +441,7 @@ const ACT = {
   },
   opt(k) { S.opts[k] = !S.opts[k]; SND.init(); SND.applyOpts(); refreshSheet(); save(); },
   reset() { if (confirm("Delete all progress?")) { if (store) store.removeItem(SAVE_KEY); S = newState(); fillNodes(); closeSheet(); render(); intro(); } },
-  bdone() { SND.music("base"); const post = B && B.post, arena = B && B.mode === "arena"; $("battle").hidden = true; B = null; render(); if (post) playStory(post); else if (arena) ACT.arena(); },
+  bdone() { SND.music("base"); const post = B && B.post, arena = B && B.mode === "arena", exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playStory(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled) return; SND.play("click"); ACT[b.dataset.act](b.dataset.arg); });
 
