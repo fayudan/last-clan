@@ -195,7 +195,8 @@ const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).pad
 function live() {
   const chips = [...Object.keys(RES).map(r => `${RES[r].icon} ${fmt(S.res[r])}<small${netRate(r) < 0 ? ' style="color:var(--red)"' : ""}>${netRate(r) < 0 ? "" : "+"}${netRate(r).toFixed(r === "crystal" ? 2 : 1)}/s</small>`),
     `⚡ ${energy()}/${EN_MAX}<small>${S.en.v >= EN_MAX ? "stamina" : "+1 " + clock(enNext())}</small>`, `💪 ${teamPower()}<small>power</small>`];
-  setHTML($("top"), chips.map(c => `<div class="chip">${c}</div>`).join(""));
+  // rebuild the bar only when its text changes, so the icon images are not recreated 4 times a second
+  const top = chips.map(c => `<div class="chip">${c}</div>`).join(""); if (top !== live.top) { live.top = top; setHTML($("top"), top); }
   const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
   document.querySelectorAll("[data-need]").forEach(b => { b.disabled = b.dataset.block === "1" || !canPay(JSON.parse(b.dataset.need)); });
   document.querySelectorAll("[data-prog]").forEach(el => {
