@@ -263,7 +263,7 @@ function dmg(src, t, amount, color) {
   if (t.kind === "iwao" && ts.taunt > 0) d *= 0.2;
   if (t.kind === "miku" && t.isHero) d *= 0.85;   // Kurogane Heir
   d = Math.max(1, Math.round(d * (0.9 + Math.random() * 0.2)));
-  t.hp = Math.max(0, t.hp - d); t.flash = 0.15; t.sq = 1; t.lagT = 0; B.lastHit = t;
+  t.hp = Math.max(0, t.hp - d); t.flash = 0.15; t.hurtT = 0.35; t.sq = 1; t.lagT = 0; B.lastHit = t;
   if (t.isHero) t.energy = Math.min(100, t.energy + 10 * t.kiMul);
   const ec = em > 1 ? ELEM[ELEM_OF[src.kind]].col : null;
   floatText(t.x + (Math.random() * 16 - 8), t.y - 72 * usc(t), "-" + d + (counter ? "!" : ""), color || ec || (counter ? "#ffd23a" : t.side === "p" ? "#ff7b6b" : "#ffffff"), counter ? 19 : t.isHero || d > 40 ? 16 : 13);
@@ -393,7 +393,7 @@ function castUlt(u, tgt) {
   if (pt) { pt.energy = 0; B.timers.push({ t: CUT_T + 0.5, fn: () => { if (pt.hp > 0) KIT[pt.kind].ult(pt); } }); B.link = { side: u.side, t: CUT_T + 3 }; }
   bn.style.setProperty("--c", ELEM[ELEM_OF[u.kind]]?.col || "#ffc93c"); bn.style.setProperty("--d", (CUT_T * 1.2 / B.speed) + "s");
   bn.className = u.side === "e" ? "e" : ""; void bn.offsetWidth; bn.classList.add("show");
-  B.dim = { t: 0, dur: CUT_T + (pt ? 2.4 : 1.7), on: new Set([u, pt]) };
+  B.dim = { t: 0, dur: CUT_T + (pt ? 2.4 : 1.7), on: new Set([u, pt]), who: new Set([u, pt]) };
   B.timers.push({ t: CUT_T, fn: () => { if (u.hp <= 0) return; KIT[u.kind].ult(u, tgt); const fs = foes(u); if (B.dim) for (const f of fs) B.dim.on.add(f);
     if (fs.length) camPunch(fs.reduce((a, f) => a + f.x, 0) / fs.length, fs.reduce((a, f) => a + f.y, 0) / fs.length - 40, 0.07, 0.7); } });
   return true;
@@ -502,6 +502,7 @@ function updUnit(u, dt) {
   u.t += dt;
   if (u.sq > 0) u.sq -= dt * 5;
   if (u.warn > 0) u.warn -= dt;
+  if (u.hurtT > 0) u.hurtT -= dt;
   if (u.ghosts) u.ghosts = u.ghosts.filter(g => (g.a += dt) < 0.2);
   // the white "lost HP" chunk waits a moment, then melts down to the real HP
   if (u.lag === undefined || u.hp >= u.lag) { u.lag = u.hp; u.lagT = 0; } else if ((u.lagT += dt) > 0.35) u.lag = Math.max(u.hp, u.lag - u.maxHp * 0.9 * dt);
@@ -567,6 +568,9 @@ function updateBattle(dt) {
   setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`);
 }
 
+// which drawn pose a hero shows right now (null = the standing sprite)
+const heroPose = u => !u.isHero || u.hp <= 0 ? null : B.over && B.win && u.side === "p" ? "win" : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
+  : u.anim >= 0.18 && u.anim < 0.85 ? "atk" : u.hurtT > 0 ? "hurt" : null;
 function drawBattle() {
   const c = bc.getContext("2d"), { W, H } = B; c.imageSmoothingQuality = "high";
   c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
@@ -605,7 +609,7 @@ function drawBattle() {
   for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
   for (const u of B.units) if (u.ghosts) for (const g of u.ghosts) {
     c.save(); c.globalAlpha = 0.35 * (1 - g.a / 0.2); c.translate(g.x, g.y); c.scale(u.facing * usc(u), usc(u)); c.filter = "brightness(1.8)";
-    ART.unit(c, u.art || u.kind, { t: u.t, walk: false, atk: u.anim }); c.restore();
+    ART.unit(c, u.art || u.kind, { t: u.t, walk: false, atk: u.anim, pose: heroPose(u) || "atk" }); c.restore();
   }
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
     if (u.hp <= 0 && u.deadT > 0.6) continue;
@@ -622,7 +626,7 @@ function drawBattle() {
     const sq = Math.max(0, u.sq || 0) * 0.1, br = u.hp > 0 && u.anim < 0 && !u.walk ? 1 + 0.018 * Math.sin(u.t * 2.4 + u.x) : 1, die = u.hp <= 0 ? 1 + u.deadT * 0.4 : 1;
     c.scale(u.facing * sc * (1 + sq) * die, sc * (1 - sq) * br * die);
     if (u.hp <= 0) c.filter = "brightness(3)"; else if (u.flash > 0) c.filter = "brightness(2.2)"; else if (B.dim && !B.dim.on.has(u)) c.filter = "brightness(0.45)";
-    ART.unit(c, u.art || u.kind, { t: u.t, walk: u.walk, atk: u.anim, glow: u.kind === "miku" && st.seal > 0 });
+    ART.unit(c, u.art || u.kind, { t: u.t, walk: u.walk, atk: u.anim, glow: u.kind === "miku" && st.seal > 0, pose: heroPose(u) });
     c.filter = "none";
     c.restore();
     if (st.shield > 0 && u.hp > 0) { c.strokeStyle = "#6ab8ffaa"; c.fillStyle = "#6ab8ff1a"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, -32 * sc, 22 * sc, 38 * sc, 0, 0, ART.TAU); c.fill(); c.stroke(); }

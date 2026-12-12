@@ -261,9 +261,27 @@ const ART = (() => {
     c.drawImage(im, cx - w / 2, by - h, w, h); return h - (by - iso(x, y)[1]);
   }
   for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.webp`; }
+  // battle poses (art/<id>-<pose>): [foot anchor x, height vs the standing sprite]
+  const POSE = {
+    miku:   { atk: [0.44, 0.84], hurt: [0.6, 0.9],   ult: [0.48, 1.04], win: [0.47, 1] },
+    kagari: { atk: [0.47, 0.9],  hurt: [0.5, 0.95],  ult: [0.47, 1.08], win: [0.5, 1] },
+    iwao:   { atk: [0.41, 1.16], hurt: [0.48, 0.98], ult: [0.48, 1.04], win: [0.5, 1] },
+    hotaru: { atk: [0.48, 0.99], hurt: [0.55, 0.96], ult: [0.51, 1],    win: [0.47, 1] },
+    shiden: { atk: [0.48, 0.83], hurt: [0.46, 0.85], ult: [0.54, 1.34], win: [0.45, 1] },
+    renji:  { atk: [0.48, 0.84], hurt: [0.5, 0.88],  ult: [0.5, 1.02],  win: [0.5, 1] },
+    yuki:   { atk: [0.45, 0.95], hurt: [0.55, 0.92], ult: [0.51, 1.19], win: [0.52, 1] },
+    goro:   { atk: [0.46, 0.88], hurt: [0.5, 0.91],  ult: [0.47, 0.92], win: [0.51, 1] },
+  }, PIMG = {};
+  for (const k in POSE) { PIMG[k] = {}; for (const p in POSE[k]) { PIMG[k][p] = new Image(); PIMG[k][p].src = `art/${k}-${p}.webp`; } }
   function sprite(c, kind, s) {
     const im = IMG[kind]; if (!im || !im.complete || !im.naturalWidth) return false;
     const [ax, H] = SPRITE[kind], iw = im.naturalWidth, ih = im.naturalHeight, W = H * iw / ih, t = s.t || 0, x0 = -W * ax;
+    const pz = s.pose && POSE[kind]?.[s.pose], pim = pz && PIMG[kind][s.pose];
+    if (pim && pim.complete && pim.naturalWidth) {   // a drawn pose replaces the lean/stretch tricks below
+      const h = H * pz[1], w = h * pim.naturalWidth / pim.naturalHeight;
+      c.save(); if (s.glow) { c.shadowColor = "#ffd76a"; c.shadowBlur = 14; }
+      c.scale(1, 1 + Math.sin(t * 2.5) * 0.01); c.drawImage(pim, -w * pz[0], -h, w, h); c.restore(); return true;
+    }
     // attack pose: lean into the dash, wind up back, snap forward, recover (-0.5 .. 1)
     const a = s.atk >= 0 ? Math.min(1, s.atk) : -1;
     const pose = a < 0 ? 0 : a < 0.3 ? 0.3 * a / 0.3 : a < 0.42 ? 0.3 - 0.8 * (a - 0.3) / 0.12 : a < 0.52 ? -0.5 + 1.5 * (a - 0.42) / 0.1 : 1 - (a - 0.52) / 0.48;
