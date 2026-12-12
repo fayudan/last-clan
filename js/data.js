@@ -204,11 +204,11 @@ const BUILDINGS = {
   dojo:     { name: "Dojo",            icon: "⛩️", cost: { scrap: 90, crystal: 10 }, time: 10, pos: [7, 12, 2],  h: 70 },
   lab:      { name: "Laboratory",      icon: "🔬", cost: { scrap: 80, crystal: 15 }, time: 10, pos: [2, 6, 2],   h: 70 },
 };
-const VILLAGE_DECOR = [["fire", 10.5, 10.5], ["tree", 0.7, 9.6], ["tree", 15, 7.5], ["tree", 5, 15], ["ruin", 5, 0.6], ["ruin", 13.5, 15], ["rock", 9.5, 3.5], ["rock", 3.5, 15],
-  ["car", 10, 14.5], ["barrel", 0.8, 5], ["barrel", 15.2, 10], ["barrel", 9.2, 1.2],
+const VILLAGE_DECOR = [["fire", 10.5, 10.5], ["tree", 0.7, 9.6], ["tree", 15, 7.5], ["tree", 5, 15], ["lantern", 5, 0.6], ["lantern", 13.5, 15], ["rock", 9.5, 3.5], ["rock", 3.5, 15],
+  ["tree", 10, 14.5], ["rock", 0.8, 5], ["rock", 15.2, 10], ["rock", 9.2, 1.2],
   // outside the fence
-  ["ruin", -2.5, 3], ["tree", -1.8, 8], ["rock", -3, 12], ["car", -2.2, 15.5], ["tree", 3, -2], ["rock", 8, -2.5], ["ruin", 12, -2.2], ["tree", 17.5, 2],
-  ["rock", 18.5, 6], ["ruin", 18, 11], ["tree", 18.8, 15], ["car", 14, 18], ["rock", 9, 18.6], ["tree", 4, 18.2], ["barrel", -1, 17.5], ["ruin", -4, 18], ["tree", 21, 9], ["rock", 13, 21]];
+  ["lantern", -2.5, 3], ["tree", -1.8, 8], ["rock", -3, 12], ["tree", -2.2, 15.5], ["tree", 3, -2], ["rock", 8, -2.5], ["lantern", 12, -2.2], ["tree", 17.5, 2],
+  ["rock", 18.5, 6], ["lantern", 18, 11], ["tree", 18.8, 15], ["tree", 14, 18], ["rock", 9, 18.6], ["tree", 4, 18.2], ["rock", -1, 17.5], ["lantern", -4, 18], ["tree", 21, 9], ["rock", 13, 21]];
 const GRID = 16;
 const COST_GROWTH = 1.55, TIME_GROWTH = 1.45;
 

@@ -71,7 +71,7 @@ function drawVillage(now) {
   ART.ground(c, GRID);
   const items = [];
   for (const k in BUILDINGS) { const [gx, gy, s] = BUILDINGS[k].pos; items.push({ d: gx + gy + s, f: () => { const h = ART.bimg(c, k, gx, gy, s); if (h) BUILDINGS[k].h = Math.round(h); else ART.BUILD[k](c, gx, gy, s, S.b[k], t); } }); }
-  for (const [k, x, y] of VILLAGE_DECOR) items.push({ d: x + y, f: () => ART.dimg(c, k, x, y, t) || ART.DECOR[k](c, x, y, t) });
+  for (const [k, x, y] of VILLAGE_DECOR) items.push({ d: x + y, f: () => ART.dimg(c, k, x, y, t) || ART.DECOR[k]?.(c, x, y, t) });
   for (const w of V.walkers) items.push({ d: w.x + w.y, f: () => {
     const [px, py] = ART.iso(w.x, w.y); c.save(); c.translate(px, py);
     c.fillStyle = "#0005"; c.beginPath(); c.ellipse(0, 0, 9, 4, 0, 0, ART.TAU); c.fill();

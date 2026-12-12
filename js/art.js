@@ -237,7 +237,7 @@ const ART = (() => {
   const BG = {}; for (const k of ["waste", "valley", "arena"]) { BG[k] = new Image(); BG[k].src = `art/bg-${k}.jpg`; }
   const BIMG = {}; for (const k of ["hq", "scrap", "food", "reactor", "barracks", "dojo", "lab"]) { BIMG[k] = new Image(); BIMG[k].src = `art/b-${k}.webp`; }
   // painted props: drawn width in px, bottom-center on the tile point
-  const DSIZE = { tree: 74, ruin: 66, rock: 44, car: 66, barrel: 26, fire: 42 }, DIMG = {}, GROUND = new Image(); GROUND.src = "art/ground.jpg";
+  const DSIZE = { tree: 74, lantern: 58, rock: 44, fire: 42 }, DIMG = {}, GROUND = new Image(); GROUND.src = "art/ground.jpg";
   for (const k in DSIZE) { DIMG[k] = new Image(); DIMG[k].src = `art/d-${k}.webp`; }
   // chibi heroes for the village (art/c-<id>): waddle walk, gentle idle breathing
   const CHIBI = {}; for (const k of ["miku", "kagari", "iwao", "hotaru", "shiden", "renji", "yuki", "goro"]) { CHIBI[k] = new Image(); CHIBI[k].src = `art/c-${k}.webp`; }
@@ -598,8 +598,8 @@ const ART = (() => {
     const w = GROUND.naturalWidth, h = GROUND.naturalHeight, m = document.createElement("canvas"); m.width = w * 2; m.height = h * 2; const g = m.getContext("2d");
     for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.save(); g.translate(sx < 0 ? w * 2 : 0, sy < 0 ? h * 2 : 0); g.scale(sx, sy); g.drawImage(GROUND, 0, 0); g.restore(); }
     // soften: pull saturation down, then a faint cool wash so it sits with the navy UI
-    g.globalCompositeOperation = "saturation"; g.fillStyle = "rgba(128,128,128,.5)"; g.fillRect(0, 0, w * 2, h * 2);
-    g.globalCompositeOperation = "source-over"; g.fillStyle = "rgba(24,26,40,.22)"; g.fillRect(0, 0, w * 2, h * 2);
+    g.globalCompositeOperation = "saturation"; g.fillStyle = "rgba(128,128,128,.25)"; g.fillRect(0, 0, w * 2, h * 2);
+    g.globalCompositeOperation = "source-over"; g.fillStyle = "rgba(24,26,40,.12)"; g.fillRect(0, 0, w * 2, h * 2);
     return gpat = c.createPattern(m, "repeat");
   }
   function ground(c, G) {
