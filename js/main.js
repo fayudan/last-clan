@@ -1,0 +1,34 @@
+// =====================================================================
+//  ANA DÖNGÜ + BAŞLAT
+// =====================================================================
+function toast(msg) { const d = document.createElement("div"); d.className = "toast"; setHTML(d, msg); $("toasts").appendChild(d); setTimeout(() => d.remove(), 2600); }
+function intro() { if (S.seenIntro || S.story.intro) return; S.seenIntro = true; playStory("intro"); }
+
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
+  if (B && !$("battle").hidden) { updateBattle(dt); drawBattle(); }
+  else if (S.tab === "base" && V.ctx && $("vc")) { updateVillage(dt); drawVillage(now); }
+  requestAnimationFrame(frame);
+}
+
+// Ana ekran simgesi (iPhone "Ana Ekrana Ekle")
+(() => { if (location.protocol === "https:") return; const img = new Image(); img.onload = () => {
+  const c = document.createElement("canvas"); c.width = c.height = 180; const x = c.getContext("2d");
+  x.fillStyle = "#15130f"; x.fillRect(0, 0, 180, 180); x.drawImage(img, 0, 0, 180, 180);
+  const l = document.createElement("link"); l.rel = "apple-touch-icon"; l.href = c.toDataURL("image/png"); document.head.appendChild(l);
+}; img.src = ART.portrait("miku"); })();
+
+// Çevrimdışı çalışma (yalnızca HTTPS sitede)
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+setHTML($("tabs"), $("tabs").innerHTML);
+load();
+SND.music("base");
+render();
+intro();
+setInterval(tick, 250);
+setInterval(save, 5000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+addEventListener("pagehide", save);
+requestAnimationFrame(frame);

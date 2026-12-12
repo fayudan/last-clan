@@ -1,0 +1,627 @@
+// =====================================================================
+//  SAVAŞ — gerçek zamanlı. Karakterler koşar, vurur, Ki toplar, yetenek atar.
+//  Ki dolunca kahramanın kartına dokunarak ultiyi sen atarsın (veya "Oto ulti").
+// =====================================================================
+let B = null;
+const BS = 1.35;   // savaşta karakter büyüklüğü
+const usc = u => (ART.SCALE[u.kind] || 1) * BS;
+const bc = $("bc");
+function sizeBattle() {
+  const dpr = window.devicePixelRatio || 1, w = innerWidth, h = innerHeight;
+  bc.width = w * dpr; bc.height = h * dpr; bc.style.width = w + "px"; bc.style.height = h + "px";
+  if (B) { B.W = w; B.H = h; B.dpr = dpr; B.gTop = h * 0.42; B.gBot = h - 150; }
+}
+addEventListener("resize", () => { sizeBattle(); if (S.tab === "base" && $("villageWrap")) villageInit(); });
+
+// Asker sınıfları: Kılıççı > Nişancı > Muhafız > Kılıççı (karşı sınıfa +%50 hasar)
+const CLASS = { troop: "sword", troopGun: "gun", troopShield: "shield", raider: "sword", dog: "sword", boss: "sword", robot: "shield", sniper: "gun",
+  toxic: "shield", shade: "gun", warlord: "sword", violet: "sword", colossus: "shield" };
+const BEATS = { sword: "gun", gun: "shield", shield: "sword" };
+// elements: fire > ice > wind > fire, light and shadow beat each other, steel is neutral. Strong +30%, weak -20%
+const ELEM = { fire: { name: "Fire", col: "#ff8a4a" }, ice: { name: "Ice", col: "#7ad8ff" }, wind: { name: "Wind", col: "#8dffa8" }, light: { name: "Light", col: "#ffe27a" }, shadow: { name: "Shadow", col: "#c09aff" }, steel: { name: "Steel", col: "#c4ccd8" } };
+const ELEM_OF = { miku: "shadow", kagari: "fire", iwao: "steel", hotaru: "light", shiden: "shadow", renji: "wind", yuki: "ice", goro: "steel",
+  raider: "fire", dog: "wind", robot: "steel", sniper: "ice", boss: "fire", toxic: "wind", shade: "shadow", warlord: "shadow", violet: "shadow", colossus: "steel" };
+const ELEM_BEATS = { fire: ["ice"], ice: ["wind"], wind: ["fire"], light: ["shadow"], shadow: ["light"], steel: [] };
+const elemMul = (a, b) => { const x = ELEM_OF[a], y = ELEM_OF[b]; return !x || !y ? 1 : ELEM_BEATS[x].includes(y) ? 1.3 : ELEM_BEATS[y].includes(x) ? 0.8 : 1; };
+const elTag = k => ELEM_OF[k] ? `<span class="el" style="--c:${ELEM[ELEM_OF[k]].col}">${ELEM[ELEM_OF[k]].name}</span>` : "";
+const weakTo = k => Object.keys(ELEM_BEATS).filter(e => ELEM_BEATS[e].includes(ELEM_OF[k])).map(e => ELEM[e].name).join("/");
+const isTroop = u => u.kind.startsWith("troop");
+
+function makeUnit(kind, side, hp, atk, x, y, extra = {}) {
+  return Object.assign({ kind, side, hp, maxHp: hp, atk, x, y, ...COMBAT[kind], range: COMBAT[kind].range * BS, cd: Math.random() * 0.6, anim: -1, facing: side === "p" ? 1 : -1, energy: 0,
+    skillCd: 2 + Math.random() * 2, burn: 0, burnDps: 0, burnAcc: 0, stun: 0, flash: 0, deadT: 0, t: Math.random() * 5, retarget: 0, target: null, walk: false }, extra);
+}
+const pSide = () => B.units.filter(u => u.side === "p" && u.hp > 0);
+const eSide = () => B.units.filter(u => u.side === "e" && u.hp > 0);
+const foes = u => B.units.filter(x => x.side !== u.side && x.hp > 0);
+const allies = u => B.units.filter(x => x.side === u.side && x.hp > 0);
+const allyHeroes = u => allies(u).filter(x => x.isHero);
+const findHero = (id, side) => B.units.find(x => x.kind === id && x.isHero && x.hp > 0 && (!side || x.side === side));
+
+// ---- 3x3 grid per side. cell = col * 3 + row, col 0 = back, col 2 = front ----
+const FRONT_FIRST = [7, 6, 8, 4, 3, 5, 1, 0, 2], BACK_FIRST = [1, 0, 2, 4, 3, 5, 7, 6, 8];
+const isRanged = k => COMBAT[k].range > 60;
+const colOf = cell => Math.floor(cell / 3);
+function cellXY(side, cell) {
+  const half = B.W / 2, x = half * (0.2 + colOf(cell) * 0.3), y = B.gTop + 40 + (cell % 3) * (B.gBot - B.gTop - 40) / 2.4;
+  return [side === "p" ? x : B.W - x, y];
+}
+// melee kinds fill the front first, ranged the back; cells already in `used` are skipped
+function autoCells(kinds, used = new Set()) {
+  return kinds.map(k => { const c = (isRanged(k) ? BACK_FIRST : FRONT_FIRST).find(i => !used.has(i)); used.add(c); return c; });
+}
+function teamCells(team) {
+  const used = new Set(), out = {};
+  for (const id of team) { const c = S.form.cell[id]; if (c >= 0 && c < 9 && !used.has(c)) { out[id] = c; used.add(c); } }
+  const rest = team.filter(id => !(id in out));
+  autoCells(rest, used).forEach((c, i) => out[rest[i]] = c);
+  return out;
+}
+// troops back the heroes instead of fighting: Swordsman → attack, Guardian → HP, Gunner → Ki gain
+function troopBonus(t, own) {
+  const m = ty => (t[ty] || 0) * (own ? tMul(ty) * (hungry() ? 0.7 : 1) : 1);
+  return { atk: 0.005 * m("sword"), hp: 0.008 * m("shield"), ki: 0.01 * m("gun") };
+}
+const pct = v => `+${Math.round(v * 100)}%`;
+function unitAt(kind, side, hp, atk, cell, extra = {}) {
+  const [x, y] = cellXY(side, cell);
+  return makeUnit(kind, side, hp, atk, x, y, Object.assign({ cell, hx: x, hy: y }, extra));
+}
+function addHeroes(side, list, statsOf, cells, bonus = { atk: 0, hp: 0, ki: 0 }) {
+  const ids = new Set(list);
+  list.forEach(id => {
+    const st = statsOf(id), bond = (id === "miku" && ids.has("kagari")) || (id === "kagari" && ids.has("miku")) ? 1.1 : 1;
+    B.units.push(unitAt(id, side, Math.round(st.hp * (1 + bonus.hp)), st.atk * bond * (1 + bonus.atk), cells[id],
+      { isHero: true, kiMul: (1 + (st.ki || 0) / 100) * (1 + bonus.ki), energy: 10 * ((st.stars || 1) - 1), healMul: id === "hotaru" && ids.has("miku") ? 1.15 : 1 }));
+  });
+}
+
+function initBattle(title, mode) {
+  if (!$("battle").hidden) return false;
+  B = { title, mode, units: [], projs: [], fx: [], parts: [], texts: [], timers: [], time: 0, shake: 0, speed: 1, auto: false, over: false, endT: 0,
+        round: 0, maxRounds: mode === "boss" ? 8 : 20, phase: "p", order: [], cur: null, wait: 1,
+        st: { p: { seal: 0, shield: 0, taunt: 0 }, e: { seal: 0, shield: 0, taunt: 0 } } };
+  sizeBattle();
+  B.sky = Array.from({ length: 14 }, (_, i) => ({ x: i / 14, w: 0.05 + Math.random() * 0.06, h: 0.08 + Math.random() * 0.18, cut: Math.random() }));
+  B.debris = Array.from({ length: 18 }, () => ({ x: Math.random(), y: Math.random(), r: 2 + Math.random() * 5 }));
+  return true;
+}
+function openBattleUI() {
+  $("bspeed").textContent = "Speed x1"; $("bauto").classList.remove("on");
+  $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}"><div class="nm">${HEROES[u.kind].name}</div>
+    <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
+  $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
+  floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA" : "FIGHT", "#ffd76a", 22);
+  beginPhase("p");
+}
+
+let fsel = null;   // hero picked in the formation grid
+function formSheet(kind, arg) {
+  fsel = null;
+  openSheet(() => {
+    let foesHtml;
+    if (kind === "stage") foesHtml = stageEnemies(arg).map(e => e.name).join(" · ");
+    else if (kind === "arena") { const rv = S.arena.rivals[arg]; foesHtml = rv.heroes.map(id => HEROES[id].name).join(" · "); }
+    else if (kind === "dungeon") foesHtml = stageEnemies(DNG_CAMP[arg % 10]).map(e => e.name).join(" · ");
+    else if (kind === "tower") foesHtml = towerEnemies(arg).map(e => e.name).join(" · ");
+    else foesHtml = "Iron Colossus";
+    const team = battleTeam(), cells = teamCells(team), at = {}, tb = troopBonus(S.troops, true), fcost = kind === "stage" ? enCost(arg) : kind === "tower" ? towerCost(arg) : kind === "dungeon" ? 6 : 0;
+    for (const id in cells) at[cells[id]] = id;
+    let grid = "";
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
+      const i = col * 3 + row, id = at[i];
+      grid += `<button class="slot" style="height:64px;display:grid;place-items:center;border-color:${id && id === fsel ? "var(--gold)" : "var(--line)"}" data-act="fcell" data-arg="${i}">${id ? avatar(id, 44) : ""}</button>`;
+    }
+    return `<h2>Formation</h2>
+      <div class="desc" style="margin-bottom:12px">Enemy: ${foesHtml}</div>
+      <div class="card"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center" class="desc"><div>Back</div><div>Middle</div><div>Front</div></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px">${grid}</div>
+        <div class="desc" style="margin-top:8px">${fsel ? `Tap a square to move ${HEROES[fsel].name}` : "Tap a hero, then a square to move them"}. Melee heroes can only hit the enemy's front column. Ranged heroes hit anyone</div></div>
+      <div class="card"><div class="name">Army support</div>
+        <div class="desc">${TROOPS.sword.icon} ${pct(tb.atk)} attack · ${TROOPS.shield.icon} ${pct(tb.hp)} HP · ${TROOPS.gun.icon} ${pct(tb.ki)} Ki gain</div>
+        ${hungry() ? `<div class="desc" style="color:var(--red)">Your army is hungry: support is 30% weaker</div>` : ""}</div>
+      <button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length && energy() >= fcost ? "" : "disabled"}>⚔️ Fight${fcost ? ` · ⚡${fcost}` : ""}</button>`;
+  });
+}
+function startBattle(n) {
+  const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
+  if (energy() < enCost(n)) return toast(`Not enough stamina (⚡${enCost(n)} needed)`);
+  if (!initBattle(`Camp ${n}`, "stage")) return;
+  S.en.v -= enCost(n); B.stage = n; save();
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const en = stageEnemies(n), cells = autoCells(en.map(e => e.kind));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  openBattleUI();
+}
+function startDungeon(a) {
+  const d = Math.floor(a / 10), l = a % 10, team = battleTeam();
+  if (!dngOpen(d) || S.stage <= DNG_CAMP[l] || dngRuns() <= 0 || !team.length) return toast("This dungeon is closed");
+  if (energy() < 6) return toast("Not enough stamina (⚡6 needed)");
+  if (!initBattle(`${DUNGEONS[d].name} · Lv ${l + 1}`, "dungeon")) return;
+  S.en.v -= 6; B.dng = a; save();
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const en = stageEnemies(DNG_CAMP[l]), cells = autoCells(en.map(e => e.kind));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  openBattleUI();
+}
+function startTower() {
+  towerCheck(); const f = S.tower.floor + 1, team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
+  if (energy() < towerCost(f)) return toast(`Not enough stamina (⚡${towerCost(f)} needed)`);
+  if (!initBattle(`Tower · Floor ${f}`, "tower")) return;
+  S.en.v -= towerCost(f); B.floor = f; save();
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const en = towerEnemies(f), cells = autoCells(en.map(e => e.kind));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  openBattleUI();
+}
+function startArena(idx) {
+  arenaCheck();
+  const rv = S.arena.rivals[idx]; if (!rv) return;
+  if (S.arena.tickets <= 0) return toast("No arena tickets left today");
+  const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
+  if (!initBattle(`🏟️ ${rv.name}`, "arena")) return;
+  S.arena.tickets--; B.rival = idx;
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const ec = autoCells(rv.heroes), cells = {}; rv.heroes.forEach((id, i) => cells[id] = ec[i]);
+  addHeroes("e", rv.heroes, id => ({ ...baseStats(id, rv.lv, rv.stars), ki: 0, stars: rv.stars }), cells, troopBonus(rv.troops, false));
+  openBattleUI();
+}
+function startWorldBoss() {
+  wbossCheck(); if (S.wboss.tries <= 0) return toast("No tries left today");
+  const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
+  if (!initBattle("⚙️ Iron Colossus", "boss")) return;
+  S.wboss.tries--;
+  addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
+  const st = colossusStats(); B.units.push(unitAt("colossus", "e", st.hp, st.atk, 4, { name: "Iron Colossus" }));
+  B.bossMax = st.hp; openBattleUI();
+}
+$("bheroes").addEventListener("click", e => {
+  const b = e.target.closest("[data-ult]"); if (!b || !B || B.over) return;
+  if (B.phase !== "p") return toast("Wait for your turn");
+  const u = findHero(b.dataset.ult, "p"); if (!u) return;
+  if (u.energy < 100) return toast(`${HEROES[u.kind].name}'s Ki is not full yet`);
+  if (KIT[u.kind].aim) { B.aim = B.aim === u ? null : u; return toast(B.aim ? "Tap an enemy to aim the ult" : "Ult cancelled"); }
+  castUlt(u);
+});
+// tap an enemy to attack it with the hero whose turn it is
+bc.addEventListener("pointerdown", e => {
+  if (!B || !B.cur || B.over || B.wait > 0 || B.timers.length) return;
+  const r = bc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const near = foes(B.cur).filter(t => Math.hypot(t.x - x, t.y - 40 * usc(t) - y) < 60).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  if (!near) return;
+  if (B.aim) { const a = B.aim; B.aim = null; if (a.hp > 0) castUlt(a, near); return; }
+  if (!validTargets(B.cur).includes(near)) return toast(B.st[near.side].taunt > 0 ? "Iwao is taunting: hit him first" : "Melee heroes must hit the front column first");
+  act(B.cur, near);
+});
+$("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `Speed x${B.speed}`; };
+$("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; $("bauto").classList.toggle("on", B.auto); };
+
+function floatText(x, y, text, color, size = 14) { B.texts.push({ x, y, text, color, size, t: 0 }); }
+const FX_SND = { wave: "fire", phoenix: "fire", bolt: "bolt", slam: "taiko", after: "slash" };
+function addFx(o) { if (FX_SND[o.k]) SND.play(FX_SND[o.k]); B.fx.push(Object.assign({ t: 0 }, o)); }
+function burst(x, y, color, n = 10, sp = 80) { for (let i = 0; i < n; i++) { const a = Math.random() * ART.TAU, v = sp * (0.4 + Math.random()); B.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.6 + Math.random() * 0.4, t: 0, color, r: 1.5 + Math.random() * 2 }); } }
+const after = (s, fn) => B.timers.push({ t: s, fn });
+
+function dmg(src, t, amount, color) {
+  if (!t || t.hp <= 0) return;
+  let d = amount, counter = false;
+  if (src && src.side) {
+    if (B.st[src.side].seal > 0) d *= 1.3;
+    if (src.kind === "miku" && src.hp < src.maxHp / 2) d *= 1.25;
+    if (src.kind !== "miku" && findHero("miku", src.side)) d *= 1.1;
+    if (src.kind === "kagari" && t.burn > 0) d *= 1.2;
+    const a = CLASS[src.kind], b = CLASS[t.kind];
+    if (a && b && BEATS[a] === b) { d *= 1.5; counter = true; }
+    const em = elemMul(src.kind, t.kind); d *= em; if (em > 1) counter = true;
+  }
+  const ts = B.st[t.side];
+  if (ts.shield > 0) d *= 0.6;
+  if (t.kind === "iwao" && ts.taunt > 0) d *= 0.2;
+  if (t.kind === "miku" && t.isHero) d *= 0.85;   // Kurogane Heir
+  d = Math.max(1, Math.round(d * (0.9 + Math.random() * 0.2)));
+  t.hp = Math.max(0, t.hp - d); t.flash = 0.15;
+  if (t.isHero) t.energy = Math.min(100, t.energy + 10 * t.kiMul);
+  floatText(t.x + (Math.random() * 16 - 8), t.y - 72 * usc(t), "-" + d + (counter ? "!" : ""), color || (counter ? "#ffd23a" : t.side === "p" ? "#ff7b6b" : "#ffffff"), t.isHero || d > 40 || counter ? 16 : 13);
+  if (t.hp <= 0) {
+    burst(t.x, t.y - 30, "#777", 8, 60);
+    if (src && src.kind === "miku" && src.isHero && src.hp > 0) { heal(src, src.maxHp * 0.12); src.energy = Math.min(100, src.energy + 25); }
+  }
+}
+function heal(t, v) {
+  if (!t || t.hp <= 0) return;
+  const h = Math.round(Math.min(v, t.maxHp - t.hp)); if (h <= 0) return;
+  t.hp += h; SND.play("heal"); floatText(t.x, t.y - 72 * usc(t), "+" + h, "#7dff8c", 15);
+}
+const burnOn = (t, dps, s) => { if (t.hp > 0) { t.burn = Math.max(t.burn, s); t.burnDps = Math.max(t.burnDps, dps); } };
+const lowestRatio = list => list.reduce((a, b) => (a.hp / a.maxHp <= b.hp / b.maxHp ? a : b), list[0]);
+
+function castLabel(u, text) { SND.play("skill"); floatText(u.x, u.y - 92 * usc(u), text, "#ffd76a", 13); }
+const KIT = {
+  miku: {
+    skill(u) {
+      const t = lowestRatio(foes(u)); if (!t) return;
+      const side = Math.sign(u.x - t.x) || -1, nx = t.x + side * 30;
+      addFx({ k: "after", x1: u.x, y1: u.y, x2: nx, y2: t.y, dur: 0.3 }); u.x = nx; u.y = t.y; u.facing = -side;
+      castLabel(u, "Shadow Strike"); dmg(u, t, u.atk * 2.5); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.25, col: "#fff2b0" });
+    },
+    ult(u) {
+      B.st[u.side].seal = 2; for (const h of allies(u)) addFx({ k: "ring", x: h.x, y: h.y, dur: 0.7, col: "#ffd76a", r: 50 }); B.shake = 0.3;
+      after(0.45, () => { const t = lowestRatio(foes(u)); if (!t || u.hp <= 0) return; const side = Math.sign(u.x - t.x) || -1;
+        addFx({ k: "after", x1: u.x, y1: u.y, x2: t.x + side * 30, y2: t.y, dur: 0.3 }); u.x = t.x + side * 30; u.y = t.y; u.facing = -side;
+        dmg(u, t, u.atk * 2.5, "#ffd76a"); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.3, col: "#fff2b0" }); B.shake = 0.4; });
+    },
+  },
+  kagari: {
+    skill(u) {
+      castLabel(u, "Crimson Fan"); addFx({ k: "wave", x: u.x, y: u.y - 25, dir: u.facing, dur: 0.5 });
+      for (const e of foes(u)) if (Math.abs(e.x - u.x) < 320) after(0.15 + Math.abs(e.x - u.x) / 900, () => { dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 4); });
+    },
+    aim: true,   // the player picks the phoenix's target
+    ult(u, t) {
+      if (!t || t.hp <= 0) t = aiTarget(u); if (!t) return;
+      addFx({ k: "phoenix", x0: u.x, y0: u.y - 50 * usc(u), x1: t.x, y1: t.y - 30, dur: 0.9, dir: t.x >= u.x ? 1 : -1 });
+      after(0.5, () => {
+        dmg(u, t, u.atk * 2.8, "#ffb13b"); burnOn(t, u.atk * 0.6, 2);
+        for (const e of foes(u)) if (e !== t && Math.hypot(e.x - t.x, e.y - t.y) < 170) { dmg(u, e, u.atk * 1.4, "#ffb13b"); burnOn(e, u.atk * 0.4, 2); }
+        burst(t.x, t.y - 30, "#ff8a2a", 22, 170); addFx({ k: "ring", x: t.x, y: t.y, dur: 0.6, col: "#ff8a2a", r: 90 }); B.shake = 0.45;
+      });
+    },
+  },
+  iwao: {
+    ok: u => B.st[u.side].shield <= 0,
+    skill(u) { castLabel(u, "Iron Wall"); B.st[u.side].shield = 5; for (const h of allies(u)) addFx({ k: "ring", x: h.x, y: h.y, dur: 0.6, col: "#6ab8ff", r: 36 }); },
+    ult(u) { B.st[u.side].taunt = 2; addFx({ k: "slam", x: u.x, y: u.y, dur: 0.7 }); B.shake = 0.4; for (const e of foes(u)) e.target = u; },
+  },
+  hotaru: {
+    ok: u => allyHeroes(u).some(h => h.hp < h.maxHp * 0.8),
+    skill(u) {
+      const t = lowestRatio(allyHeroes(u)); castLabel(u, "Swarm of Light");
+      for (let i = 0; i < 6; i++) B.projs.push({ kind: "firefly", x: u.x + Math.random() * 20 - 10, y: u.y - 50 + Math.random() * 20, tg: t, speed: 220 + i * 25, fn: i === 0 ? () => heal(t, u.atk * 2.6 * u.healMul) : null });
+    },
+    ult(u) {
+      for (const p of allies(u)) for (let i = 0; i < 3; i++) B.projs.push({ kind: "firefly", x: u.x + Math.random() * 30 - 15, y: u.y - 50, tg: p, speed: 200 + i * 40, fn: i === 0 ? () => heal(p, u.atk * 2.2 * u.healMul) : null });
+    },
+  },
+  shiden: {
+    skill(u) {
+      const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b);
+      castLabel(u, "Violet Lightning"); addFx({ k: "bolt", x: t.x, y: t.y, dur: 0.35 }); dmg(u, t, u.atk, "#d6b3ff"); t.stun = Math.max(t.stun, 2);
+    },
+    ult(u) { foes(u).forEach((e, i) => after(i * 0.12, () => { addFx({ k: "bolt", x: e.x, y: e.y, dur: 0.35 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); if (Math.random() < 0.6) e.stun = 1; })); B.shake = 0.35; },
+  },
+  renji: {
+    skill(u) {
+      const fs = foes(u).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, 2); if (!fs.length) return;
+      castLabel(u, "Gale Cut"); fs.forEach((t, i) => after(i * 0.15, () => { addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.25, col: "#9adfff" }); dmg(u, t, u.atk * 1.6); }));
+    },
+    ult(u) { for (let k = 0; k < 3; k++) foes(u).forEach((e, i) => after(k * 0.35 + i * 0.05, () => { addFx({ k: "slash", x: e.x, y: e.y - 30, dir: k % 2 ? 1 : -1, dur: 0.25, col: "#9adfff" }); dmg(u, e, u.atk * 0.9); })); B.shake = 0.3; },
+  },
+  yuki: {
+    skill(u) {
+      const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b);
+      castLabel(u, "Frost Needle"); B.projs.push({ kind: "ice", x: u.x + u.facing * 14, y: u.y - 40, tg: t, speed: 700, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); t.stun = Math.max(t.stun, 1.5); burst(t.x, t.y - 30, "#cfefff", 10, 70); } });
+    },
+    ult(u) { foes(u).forEach((e, i) => after(i * 0.08, () => { burst(e.x, e.y - 40, "#e8f8ff", 14, 90); dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) e.stun = 1; })); B.shake = 0.3; },
+  },
+  goro: {
+    skill(u) {
+      const t = u.target && u.target.hp > 0 ? u.target : pickTarget(u); if (!t) return;
+      castLabel(u, "Rocket Punch"); addFx({ k: "slam", x: t.x, y: t.y, dur: 0.4 }); dmg(u, t, u.atk * 2.4); t.x += Math.sign(t.x - u.x || 1) * 60; t.stun = Math.max(t.stun, 0.6);
+    },
+    ult(u) { heal(u, u.maxHp * 0.35); if (!u.overdrive) { u.overdrive = true; u.atk *= 1.5; } addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff9a3a", r: 60 }); B.shake = 0.25; },
+  },
+};
+const ULT_NAMES = { renji: "Tempest Dance", yuki: "Blizzard", goro: "Overdrive", miku: "Seal Awakening", kagari: "Phoenix Awakening", iwao: "Like a Mountain", hotaru: "Thousand Fireflies", shiden: "Storm Web" };
+const CUT_T = 1.6;   // game seconds the cut-in holds before the ult lands
+function castUlt(u, tgt) {
+  if (!B || B.over || u.hp <= 0 || u.energy < 100 || u.stun > 0 || B.timers.length) return false;
+  u.energy = 0; SND.play("ult");
+  if (u.side === "p") qAdd("ult");
+  const bn = $("banner");
+  setHTML(bn, `<div class="pn"><div class="rays"></div><img src="art/${u.kind}.webp" alt=""></div><span class="ln a"></span><span class="ln b"></span><span class="tag">ULTIMATE</span><div class="t"><small>${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}</small>${ULT_NAMES[u.kind]}</div><div class="fl"></div>`);
+  bn.style.setProperty("--c", ELEM[ELEM_OF[u.kind]]?.col || "#ffc93c"); bn.style.setProperty("--d", (CUT_T * 1.2 / B.speed) + "s");
+  bn.className = u.side === "e" ? "e" : ""; void bn.offsetWidth; bn.classList.add("show");
+  B.timers.push({ t: CUT_T, fn: () => { if (u.hp > 0) KIT[u.kind].ult(u, tgt); } });
+  return true;
+}
+
+function pickTarget(u) {
+  const fs = foes(u); if (!fs.length) return null;
+  const iwao = findHero("iwao", u.side === "p" ? "e" : "p");
+  if (iwao && B.st[iwao.side].taunt > 0) return iwao;
+  let best = fs[0], bd = Infinity;
+  for (const f of fs) { const d = Math.hypot(f.x - u.x, (f.y - u.y) * 1.5); if (d < bd) { bd = d; best = f; } }
+  if (iwao && best.kind === "kagari" && Math.random() < 0.5) return iwao;
+  return best;
+}
+function strike(u) {
+  const t = u.strikeT; if (!t || t.hp <= 0) return;
+  if (u.isHero) u.energy = Math.min(100, u.energy + 25 * u.kiMul);
+  SND.play(u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
+  if (u.proj) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 38 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : 400, src: u, amt: u.atk });
+  else { dmg(u, t, u.atk); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u)) addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.2, col: u.side === "p" ? "#ffffff" : "#ff8a8a" }); }
+}
+// ---- turn engine: our side acts, then the enemy side ----
+function validTargets(u) {
+  const fs = foes(u); if (!fs.length) return [];
+  const tank = fs.find(f => f.kind === "iwao" && f.isHero && B.st[f.side].taunt > 0); if (tank) return [tank];
+  if (isRanged(u.kind)) return fs;
+  const front = Math.max(...fs.map(f => colOf(f.cell)));
+  return fs.filter(f => colOf(f.cell) === front);
+}
+function aiTarget(u) {
+  const v = validTargets(u); let t = v.reduce((a, b) => (a.hp <= b.hp ? a : b), v[0]);
+  const iwao = t && t.kind === "kagari" && findHero("iwao", t.side);   // Sworn Shield
+  if (iwao && Math.random() < 0.5) t = iwao;
+  return t;
+}
+function beginPhase(side) {
+  B.phase = side; B.cur = null;
+  B.order = B.units.filter(u => u.side === side && u.hp > 0).sort((a, b) => b.cell - a.cell);
+  if (side !== "p") return;
+  B.round++;
+  if (B.round > 1) for (const sd of ["p", "e"]) for (const k in B.st[sd]) if (B.st[sd][k] > 0) B.st[sd][k]--;
+  for (const u of B.units) if (u.hp > 0 && u.burn > 0) { u.burn--; const d = Math.round(u.burnDps); u.hp = Math.max(0, u.hp - d); floatText(u.x, u.y - 66, "-" + d, "#ff8a3d", 13); if (!u.burn) u.burnDps = 0; }
+  if (B.round > 1) floatText(B.W / 2, B.gTop - 20, `Round ${B.round}`, "#eef0f6", 16);
+}
+function turnStep() {
+  if (B.cur) { if (B.auto) act(B.cur, aiTarget(B.cur)); return; }   // waiting for the player's tap
+  const u = B.order.shift();
+  if (!u) return beginPhase(B.phase === "p" ? "e" : "p");
+  if (u.hp <= 0) return;
+  if (u.stun > 0) { u.stun--; floatText(u.x, u.y - 84 * usc(u), "Stunned", "#ffc93c", 13); B.wait = 0.5; return; }
+  if (u.side === "p" && !B.auto) { B.cur = u; return; }
+  if (u.isHero && u.energy >= 100 && castUlt(u)) { B.order.unshift(u); return; }
+  if (u.boss && bossMove(u)) return;
+  act(u, aiTarget(u));
+}
+// camp bosses: enrage below half HP, warn one round ahead, then hit the whole team every 3rd round
+const BOSS_MOVE = { boss: "Crimson Massacre", warlord: "Venom Rain", violet: "Shadow Veil" };
+function bossMove(u) {
+  if (!u.enraged && u.hp < u.maxHp / 2) { u.enraged = true; u.atk *= 1.35; castLabel(u, "ENRAGED!"); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff3a3a", r: 60 }); B.shake = 0.3; }
+  if (B.round % 3 === 2 && u.warned !== B.round) { u.warned = B.round; floatText(u.x, u.y - 100 * usc(u), "Charging a big attack...", "#ff8a8a", 13); }
+  if (B.round % 3 !== 0 || u.bigRound === B.round) return false;
+  u.bigRound = B.round; u.strikeT = null; u.anim = 0; u.facing = -1; B.shake = 0.45; B.wait = 1.2;
+  castLabel(u, BOSS_MOVE[u.kind] || "Big attack");
+  for (const f of pSide()) {
+    dmg(u, f, u.atk * 0.55, "#ff5a5a"); addFx({ k: "slash", x: f.x, y: f.y - 30, dir: -1, dur: 0.3, col: "#ff5a5a" });
+    if (u.kind === "warlord") { f.burn = 2; f.burnDps = u.atk * 0.12; }
+  }
+  if (u.kind === "violet") { B.st.e.shield = 2; for (const e of eSide()) addFx({ k: "ring", x: e.x, y: e.y, dur: 0.6, col: "#b46aff", r: 40 }); }
+  return true;
+}
+function act(u, t) {
+  B.cur = null; if (!t) return;
+  u.facing = t.x > u.x ? 1 : -1; u.strikeT = t; u.anim = 0;
+  if (!isRanged(u.kind)) u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0 };
+  B.wait = 0.85;
+}
+function updUnit(u, dt) {
+  u.t += dt;
+  if (u.hp <= 0) { u.deadT += dt; return; }
+  if (u.flash > 0) u.flash -= dt;
+  if (u.kb > 0) u.kb -= dt * 4;
+  if (u.anim >= 0) { const pr = u.anim; u.anim += dt / 0.45; if (pr < 0.5 && u.anim >= 0.5) strike(u); if (u.anim >= 1) u.anim = -1; }
+  if (u.lunge) {
+    const L = u.lunge; L.t += dt / 0.45; const p = Math.min(1, L.t), k = p < 0.3 ? 1 - Math.pow(1 - p / 0.3, 3) : p < 0.62 ? 1 : 1 - (p - 0.62) / 0.38;
+    u.x = u.hx + (L.tx - u.hx) * k; u.y = u.hy + (L.ty - u.hy) * k; u.walk = p < 0.3 || p > 0.62 && p < 1;
+    if (L.t >= 1) { u.x = u.hx; u.y = u.hy; u.lunge = null; }
+  } else if (u.anim < 0) u.facing = u.side === "p" ? 1 : -1;
+}
+function updateBattle(dt) {
+  if (!B) return;
+  dt *= B.speed;
+  if (!B.over) B.time += dt;
+  if (B.shake > 0) B.shake -= dt;
+  // run due timers after the list is rebuilt, so timers they add (an ult's delayed hit) are kept
+  const due = []; B.timers = B.timers.filter(tm => (tm.t -= dt) > 0 || (due.push(tm), false));
+  if (!B.over) for (const tm of due) tm.fn();
+  for (const u of B.units) updUnit(u, dt);
+  if (!B.over) { if (B.wait > 0) B.wait -= dt; else if (!B.projs.length && !B.timers.length) turnStep(); }
+  B.projs = B.projs.filter(p => {
+    const tg = p.tg; if (!tg || tg.hp <= 0) return false;
+    const tx = tg.x, ty = tg.y - 34 * usc(tg), dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+    if (d < 12 || d <= p.speed * dt) { if (p.fn) p.fn(); else if (p.src) { dmg(p.src, tg, p.amt); if (p.kind === "fire") burst(tx, ty, "#ff9a3a", 5, 50); } return false; }
+    const sp = p.speed * dt; p.x += dx / d * sp; p.y += dy / d * sp; p.t = (p.t || 0) + dt; return true;
+  });
+  B.fx = B.fx.filter(f => (f.t += dt) < f.dur);
+  B.parts = B.parts.filter(p => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; return p.t < p.life; });
+  B.texts = B.texts.filter(x => (x.t += dt) < 1);
+  if (!B.over) {
+    const win = !eSide().length, lose = !pSide().length || B.round > B.maxRounds;
+    if (win || lose) { B.over = true; B.win = win; B.endT = 0; SND.play(win ? "win" : "lose"); floatText(B.W / 2, B.H * 0.32, win ? "VICTORY" : (B.round > B.maxRounds ? "OUT OF ROUNDS" : "DEFEAT"), win ? "#ffd76a" : "#ff6b5b", 28); }
+  } else if ((B.endT += dt / B.speed) > 1.4 && $("bresult").hidden) endBattle(B.win);
+  for (const el of document.querySelectorAll("#bheroes .hb")) {
+    const u = B.units.find(x => x.isHero && x.side === "p" && x.kind === el.dataset.ult);
+    el.querySelector(".hp .fill").style.width = (u.hp / u.maxHp * 100) + "%";
+    el.querySelector(".ki .fill").style.width = u.energy + "%";
+    el.classList.toggle("ready", u.hp > 0 && u.energy >= 100 && !B.over);
+    el.classList.toggle("dead", u.hp <= 0);
+    el.classList.toggle("cur", !!B.cur && B.cur === u);
+  }
+  setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`);
+}
+
+function drawBattle() {
+  const c = bc.getContext("2d"), { W, H } = B; c.imageSmoothingQuality = "high";
+  c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
+  if (B.shake > 0) c.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 8);
+  const arena = B.mode === "arena";
+  const valley = B.stage > 12;
+  const bg = ART.BG[arena ? "arena" : valley ? "valley" : "waste"], painted = bg.complete && bg.naturalWidth > 0;
+  if (painted) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; c.drawImage(bg, (W - bw) / 2, (H - bh) / 2, bw, bh); } else {
+  const sky = c.createLinearGradient(0, 0, 0, B.gTop); sky.addColorStop(0, arena ? "#10141e" : valley ? "#0e1410" : "#1e1012"); sky.addColorStop(1, arena ? "#3a4a6a" : valley ? "#3a5a2a" : "#8a4a2a");
+  c.fillStyle = sky; c.fillRect(-10, -10, W + 20, B.gTop + 10);
+  c.fillStyle = arena ? "#9ab0ff22" : valley ? "#b0ff9044" : "#e0905044"; c.beginPath(); c.arc(W * 0.72, B.gTop * 0.55, 34, 0, ART.TAU); c.fill();
+  for (const b of B.sky) {
+    const x = b.x * W, w = b.w * W, h = b.h * H; c.fillStyle = arena ? "#1a1e2a" : "#2a1c18";
+    c.beginPath(); c.moveTo(x, B.gTop); c.lineTo(x, B.gTop - h); c.lineTo(x + w * b.cut, B.gTop - h + 12); c.lineTo(x + w, B.gTop - h * 0.8); c.lineTo(x + w, B.gTop); c.fill();
+    c.fillStyle = "#ffb05a33"; for (let yy = B.gTop - h + 18; yy < B.gTop - 6; yy += 12) c.fillRect(x + 4, yy, 3, 4);
+  }
+  const gr = c.createLinearGradient(0, B.gTop, 0, H); gr.addColorStop(0, arena ? "#4a4440" : valley ? "#34402a" : "#5a4532"); gr.addColorStop(1, "#2a2018");
+  c.fillStyle = gr; c.fillRect(-10, B.gTop, W + 20, H - B.gTop + 10);
+  if (arena) { c.strokeStyle = "#ffffff22"; c.lineWidth = 3; c.beginPath(); c.ellipse(W / 2, (B.gTop + B.gBot) / 2 + 20, W * 0.45, (B.gBot - B.gTop) * 0.45, 0, 0, ART.TAU); c.stroke(); }
+  }
+  if (valley) { for (let i = 0; i < 4; i++) { const mx = ((B.time * 12 + i * 260) % (W + 400)) - 200, my = B.gTop + 20 + i * (B.gBot - B.gTop) / 4;
+    const mg = c.createRadialGradient(mx, my, 10, mx, my, 160); mg.addColorStop(0, "#7dff6a22"); mg.addColorStop(1, "#7dff6a00"); c.fillStyle = mg; c.fillRect(mx - 160, my - 160, 320, 320); } }
+  if (!painted) c.fillStyle = valley ? "#26301e" : "#3a2c20"; if (!painted) for (const d of B.debris) { c.beginPath(); c.ellipse(d.x * W, B.gTop + d.y * (H - B.gTop - 120), d.r * 2, d.r, 0, 0, ART.TAU); c.fill(); }
+  for (const sd of ["p", "e"]) for (let i = 0; i < 9; i++) { const [x, y] = cellXY(sd, i); c.fillStyle = "#ffffff0a"; c.strokeStyle = "#ffffff1c"; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, 28, 10, 0, 0, ART.TAU); c.fill(); c.stroke(); }
+  if (B.cur) {
+    c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
+    c.strokeStyle = `rgba(226,58,78,${0.55 + 0.45 * Math.sin(B.time * 6)})`; for (const t of validTargets(B.cur)) { c.beginPath(); c.ellipse(t.hx, t.hy, 30, 11, 0, 0, ART.TAU); c.stroke(); }
+    c.font = "700 14px 'M PLUS Rounded 1c', sans-serif"; c.textAlign = "center"; c.lineWidth = 3; c.strokeStyle = "#000";
+    const msg = `${HEROES[B.cur.kind].name}'s turn · tap a red target`; c.strokeText(msg, B.W / 2, 70); c.fillStyle = "#ffc93c"; c.fillText(msg, B.W / 2, 70);
+  }
+  for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
+  for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
+  for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
+    if (u.hp <= 0 && u.deadT > 0.9) continue;
+    const sc = usc(u), st = B.st[u.side];
+    c.save(); c.translate(u.x + (u.kb > 0 ? u.kbDir * 10 * u.kb : 0), u.y);
+    c.globalAlpha = u.hp <= 0 ? Math.max(0, 1 - u.deadT / 0.9) : 1;
+    c.fillStyle = u.side === "e" && u.isHero ? "#e8483a55" : "#0006"; c.beginPath(); c.ellipse(0, 0, 14 * sc, 5 * sc, 0, 0, ART.TAU); c.fill();
+    if (u.kind === "iwao" && st.taunt > 0) { c.strokeStyle = "#ff5a3c"; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 26, 10, 0, 0, ART.TAU); c.stroke(); }
+    c.save();
+    if (u.hp <= 0) c.rotate(-u.facing * Math.min(1, u.deadT * 4) * Math.PI / 2 * 0.9);
+    c.scale(u.facing * sc, sc);
+    if (u.flash > 0) c.filter = "brightness(2.2)";
+    ART.unit(c, u.art || u.kind, { t: u.t, walk: u.walk, atk: u.anim, glow: u.kind === "miku" && st.seal > 0 });
+    c.filter = "none";
+    c.restore();
+    if (st.shield > 0 && u.hp > 0) { c.strokeStyle = "#6ab8ffaa"; c.fillStyle = "#6ab8ff1a"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, -32 * sc, 22 * sc, 38 * sc, 0, 0, ART.TAU); c.fill(); c.stroke(); }
+    if (u.hp > 0) {
+      const top = -72 * sc - 6, w = isTroop(u) ? 22 : 34;
+      c.fillStyle = "#000a"; c.fillRect(-w / 2, top, w, 4);
+      c.fillStyle = u.side === "p" ? "#5fd36e" : "#e8483a"; c.fillRect(-w / 2, top, w * u.hp / u.maxHp, 4);
+      if (u.isHero) { c.fillStyle = "#000a"; c.fillRect(-w / 2, top + 5, w, 3); c.fillStyle = u.energy >= 100 ? "#ffd76a" : "#3fe0d0"; c.fillRect(-w / 2, top + 5, w * u.energy / 100, 3); }
+      c.font = "11px sans-serif"; c.textAlign = "center";
+      if (u.burn > 0) ICON.draw(c, "fire", -w / 2 - 7, top + 2, 12);
+      if (u.stun > 0) ICON.draw(c, "stun", 0, top - 8, 14);
+    }
+    c.restore();
+  }
+  for (const p of B.projs) {
+    if (p.kind === "fire") { ART.glowDot(c, p.x, p.y, 5, "#ff8a2a"); c.fillStyle = "#ffe07a"; c.beginPath(); c.arc(p.x, p.y, 2.5, 0, ART.TAU); c.fill(); }
+    else if (p.kind === "ice") { ART.glowDot(c, p.x, p.y, 4, "#9adfff"); c.fillStyle = "#ffffff"; c.beginPath(); c.arc(p.x, p.y, 2, 0, ART.TAU); c.fill(); }
+    else if (p.kind === "light" || p.kind === "firefly") ART.glowDot(c, p.x, p.y, p.kind === "firefly" ? 2.5 : 4, "#d6ff6a");
+    else if (p.kind === "kunai") { c.save(); c.translate(p.x, p.y); c.rotate((p.t || 0) * 20); c.fillStyle = "#cfd6de"; c.fillRect(-5, -1, 10, 2); c.restore(); }
+    else if (p.kind === "bullet") { c.strokeStyle = "#ffe07a"; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + 10, p.y); c.stroke(); }
+  }
+  for (const f of B.fx) {
+    const k = f.t / f.dur;
+    c.save(); c.globalAlpha = 1 - k;
+    if (f.k === "slash") { c.strokeStyle = f.col; c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, 22, f.dir > 0 ? -1.2 : Math.PI + 1.2, f.dir > 0 ? 1.0 : Math.PI - 1.0, f.dir < 0); c.stroke(); }
+    else if (f.k === "after") { c.strokeStyle = "#ffd76a"; c.lineWidth = 6; c.beginPath(); c.moveTo(f.x1, f.y1 - 30); c.lineTo(f.x2, f.y2 - 30); c.stroke(); }
+    else if (f.k === "ring") { c.strokeStyle = f.col; c.lineWidth = 3; c.beginPath(); c.ellipse(f.x, f.y - 20, f.r * k + 8, (f.r * k + 8) * 0.5, 0, 0, ART.TAU); c.stroke(); }
+    else if (f.k === "wave") {
+      const r = 40 + k * 300; c.strokeStyle = "#ff7a2a"; c.lineWidth = 14 * (1 - k) + 2; c.shadowColor = "#ff6a00"; c.shadowBlur = 20;
+      c.beginPath(); c.arc(f.x, f.y, r, f.dir > 0 ? -0.7 : Math.PI - 0.7, f.dir > 0 ? 0.7 : Math.PI + 0.7); c.stroke();
+    } else if (f.k === "phoenix") {
+      // arcs from Kagari to her target over the first 55% of the effect, then fades
+      const p = Math.min(1, k / 0.55), q = 1 - p, cx = (f.x0 + f.x1) / 2, cy = Math.min(f.y0, f.y1) - 110;
+      const x = q * q * f.x0 + 2 * q * p * cx + p * p * f.x1, y = q * q * f.y0 + 2 * q * p * cy + p * p * f.y1, fl = Math.sin(f.t * 18) * 0.6;
+      const ang = Math.atan2(2 * q * (cy - f.y0) + 2 * p * (f.y1 - cy), 2 * q * (cx - f.x0) + 2 * p * (f.x1 - cx));
+      if (p >= 1) { c.restore(); continue; }
+      c.globalAlpha = 1; c.translate(x, y); c.rotate(ang); c.scale(0.8 + 0.4 * Math.sin(p * Math.PI), 0.8 + 0.4 * Math.sin(p * Math.PI)); c.shadowColor = "#ff6a00"; c.shadowBlur = 30;
+      c.fillStyle = "#ff9a2a"; c.beginPath(); c.ellipse(0, 0, 34, 12, 0, 0, ART.TAU); c.fill();
+      c.fillStyle = "#ffcf4a"; c.beginPath(); c.moveTo(-6, -4); c.quadraticCurveTo(-20, -50 - fl * 20, -60, -40 - fl * 30); c.quadraticCurveTo(-30, -12, -6, 4); c.fill();
+      c.beginPath(); c.moveTo(-6, 4); c.quadraticCurveTo(-20, 40 + fl * 20, -60, 30 + fl * 30); c.quadraticCurveTo(-30, 10, -6, 0); c.fill();
+      c.fillStyle = "#ff5a1a"; c.beginPath(); c.moveTo(-30, 0); c.lineTo(-90, -14); c.lineTo(-80, 0); c.lineTo(-90, 14); c.fill();
+      c.fillStyle = "#fff3b0"; c.beginPath(); c.arc(30, -4, 8, 0, ART.TAU); c.fill();
+      for (let i = 0; i < 3; i++) B.parts.push({ x: x - 50 * Math.cos(ang), y: y - 50 * Math.sin(ang) + Math.random() * 16 - 8, vx: -60 * Math.cos(ang), vy: Math.random() * 40 - 20, life: 0.5, t: 0, color: "#ffb13b", r: 3 });
+    } else if (f.k === "bolt") {
+      c.strokeStyle = "#e0c8ff"; c.lineWidth = 3; c.shadowColor = "#a66bff"; c.shadowBlur = 18; c.beginPath();
+      let y = -10, x = f.x; c.moveTo(x, y); while (y < f.y - 30) { y += 26; x = f.x + (Math.random() - 0.5) * 24; c.lineTo(x, Math.min(y, f.y - 30)); } c.stroke();
+    } else if (f.k === "slam") { c.strokeStyle = "#c8a070"; c.lineWidth = 5; c.beginPath(); c.ellipse(f.x, f.y, 30 + k * 160, (30 + k * 160) * 0.35, 0, 0, ART.TAU); c.stroke(); }
+    c.restore();
+  }
+  for (const p of B.parts) { c.globalAlpha = 1 - p.t / p.life; c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, p.r, 0, ART.TAU); c.fill(); }
+  c.globalAlpha = 1; c.textAlign = "center";
+  for (const x of B.texts) {
+    c.globalAlpha = 1 - x.t; c.font = `900 ${x.size}px -apple-system, sans-serif`; c.lineWidth = 3; c.strokeStyle = "#000";
+    const y = x.y - x.t * 30; c.strokeText(x.text, x.x, y); c.fillStyle = x.color; c.fillText(x.text, x.x, y);
+  }
+  c.globalAlpha = 1;
+}
+
+// Savaş sonu: kayıplar, ödüller, parçalar
+function troopLosses(win) {
+  const hs = B.units.filter(u => u.side === "p" && u.isHero), hurtFrac = hs.reduce((a, u) => a + (u.maxHp - u.hp) / u.maxHp, 0) / Math.max(1, hs.length);
+  const lf = win ? 0.08 * hurtFrac : 0.2; let total = 0; const parts = [];
+  for (const type in TROOPS) {
+    const lost = Math.round((S.troops[type] || 0) * lf), hurt = Math.floor(lost / 2); if (!lost) continue;
+    S.troops[type] -= lost; S.wounded[type] += hurt; total += lost;
+    parts.push(`${TROOPS[type].icon}${lost - hurt} dead, ${hurt} wounded`);
+  }
+  return total ? parts.join(" · ") : "none";
+}
+function giveShards(n) {
+  const owned = Object.keys(S.heroes), got = {};
+  for (let i = 0; i < n; i++) { const id = rnd(owned); S.heroes[id].shards = (S.heroes[id].shards || 0) + 1; got[id] = (got[id] || 0) + 1; }
+  return Object.keys(got).map(id => `⭐ ${HEROES[id].name} shard x${got[id]}`).join(" · ");
+}
+function endBattle(win) {
+  const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses(win);
+  let html;
+  if (B.mode === "boss") {
+    if (!S.story.colossus_after) B.post = "colossus_after";
+    const boss = B.units.find(u => u.kind === "colossus"), dealt = Math.round(B.bossMax - Math.max(0, boss.hp));
+    S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt); S.wboss.prog = (S.wboss.prog || 0) + dealt / B.bossMax;
+    html = `<h2 style="opacity:1;font-size:20px">${win ? "Colossus destroyed" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b> (${Math.round(dealt / B.bossMax * 100)}% of its HP)</div>
+      <div class="desc">This week: ${(S.wboss.prog || 0).toFixed(1)} Colossus destroyed · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
+  } else if (B.mode === "dungeon") {
+    const d = Math.floor(B.dng / 10), l = B.dng % 10, g = DUNGEONS[d];
+    if (win) {
+      dailyCheck(); S.daily.dng = (S.daily.dng || 0) + 1; qAdd("win");
+      const rw = g.rw(l); for (const r in rw) S.res[r] += rw[r];
+      html = `<h2 style="opacity:1;font-size:20px">🏆 ${g.name} cleared!</h2><div>Reward: ${costTxt(rw)}</div>${g.shards ? `<div class="desc">${giveShards(g.shards[l])}</div>` : ""}<div class="desc" style="margin-top:6px">${dngRuns()} runs left today</div>`;
+    } else { addEnergy(3); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">No run used. ⚡3 stamina refunded.</div>`; }
+  } else if (B.mode === "tower") {
+    const f = B.floor;
+    if (win) {
+      towerCheck(); S.tower.floor = Math.max(S.tower.floor, f); S.tower.best = Math.max(S.tower.best, f); qAdd("win");
+      const rw = towerReward(f); for (const r in rw) S.res[r] += rw[r];
+      const extra = f % 5 ? "" : `<div style="text-align:left;margin-top:10px">${itemRow(dropItem(towerCamp(f), 0.3, 1))}</div><div class="desc">${giveShards(3)}</div>`;
+      html = `<h2 style="opacity:1;font-size:20px">🏆 Floor ${f} cleared!</h2><div>Reward: ${costTxt(rw)}</div>${extra}<div class="desc" style="margin-top:6px">Floor ${f + 1} is waiting. Best ever: ${S.tower.best}</div>`;
+    } else { addEnergy(Math.floor(towerCost(f) / 2)); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">Floor ${f} holds. ⚡${Math.floor(towerCost(f) / 2)} stamina refunded. Level up and come back.</div>`; }
+  } else if (B.mode === "arena") {
+    const rv = S.arena.rivals[B.rival];
+    const delta = win ? 18 + Math.max(0, Math.round((rv.rating - S.arena.rating) / 10)) : -12;
+    S.arena.rating = Math.max(0, S.arena.rating + delta);
+    let rewards = "";
+    if (win) { S.arena.wins++; S.res.crystal += 20; rewards = `<div>Reward: 💠20</div><div class="desc" style="margin-top:4px">${giveShards(2)}</div>`; qAdd("win"); }
+    const lg = league(S.arena.rating);
+    html = `<h2 style="opacity:1;font-size:20px">${win ? "Arena victory" : "☠️ Arena Defeat"}</h2><div>Rating: ${S.arena.rating} (${delta > 0 ? "+" : ""}${delta}) · ${lg[1]} ${lg[0]}</div>${rewards}
+      <div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
+    genRivals();
+  } else {
+    const n = B.stage, replay = n < S.stage;
+    if (win) {
+      const rw = stageReward(n, replay); for (const r in rw) S.res[r] += rw[r];
+      const alive = B.units.filter(u => u.side === "p" && u.isHero && u.hp <= 0).length <= 1, stars = 1 + (alive ? 1 : 0) + (B.round <= STAR_ROUNDS ? 1 : 0), best = S.stars[n] || 0;
+      S.stars[n] = Math.max(best, stars);
+      let extra = `<div style="font-size:30px;color:var(--gold);letter-spacing:4px;text-shadow:0 2px 0 #000">${campStars(stars)}</div>
+        <div class="desc">${alive ? "✅" : "❌"} At most one hero fell · ${B.round <= STAR_ROUNDS ? "✅" : "❌"} Won within ${STAR_ROUNDS} rounds${stars > best && best ? " · new best!" : ""}</div>`;
+      qAdd("win");
+      const drops = [];
+      if (!replay) { drops.push(dropItem(n, 0)); if (n % 5 === 0) drops.push(dropItem(n, 0.25, 1)); }
+      else if (Math.random() < 0.5) drops.push(dropItem(n, 0));
+      if (drops.length) extra += `<div style="text-align:left;margin-top:10px">${drops.map(it => itemRow(it)).join("")}</div>`;
+      extra += `<div class="desc" style="margin-top:6px">${giveShards(replay ? 1 : n % 5 === 0 ? 5 : 2)}</div>`;
+      if (!replay) {
+        S.stage = n + 1;
+        if (STORY_POST[n]) B.post = STORY_POST[n];
+        const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
+        if (unlock) { S.heroes[unlock] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < 3) S.team.push(unlock);
+          extra += `<div class="row" style="justify-content:center;margin:12px 0">${avatar(unlock)}<div style="text-align:left"><div class="name">${HEROES[unlock].name} joined!</div><div class="desc">${HEROES[unlock].bio}</div></div></div>`; }
+        if (n === 12) S.region = 1;
+        if (n === 12) extra += `<div class="desc" style="color:#7dff8c">New region unlocked: The Poison Valley!</div>`;
+        if (n === STAGE_COUNT) extra += `<div class="desc">You cleared every camp! (More coming soon)</div>`;
+      }
+      html = `<h2 style="opacity:1;font-size:20px">🏆 Victory!</h2><div>Reward: ${costTxt(rw)}</div>${extra}<div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
+    } else { addEnergy(Math.floor(enCost(B.stage) / 2)); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">⚡${Math.floor(enCost(B.stage) / 2)} stamina refunded</div><div class="desc">Power up your heroes, train troops that counter the enemy, and use ults when Ki is full.</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`; }
+  }
+  setHTML($("bresult"), `<div class="card">${html}<button class="b full" style="margin-top:14px" data-act="bdone">Continue</button></div>`);
+  $("bresult").hidden = false; save();
+}
+
