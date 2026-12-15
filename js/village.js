@@ -78,7 +78,8 @@ function drawVillage(now) {
   c.textAlign = "center"; c.textBaseline = "middle";
   for (const k in VSPOT) {
     const [x, by] = VSPOT[k], y = by + 4;
-    c.fillStyle = "#0b0d15d0"; ART.rr(c, x - 20, y - 9, 40, 18, 9); c.fill(); c.font = "700 12px 'M PLUS Rounded 1c', sans-serif"; c.fillStyle = "#f4f1ea"; c.fillText("Lv " + S.b[k], x, y + 0.5);
+    c.font = "700 12.5px 'M PLUS Rounded 1c', sans-serif"; const nm = BUILDINGS[k].name + " ", lv = "Lv " + S.b[k], a = c.measureText(nm).width, w = a + c.measureText(lv).width;
+    c.fillStyle = "#0b0d15d9"; ART.rr(c, x - w / 2 - 8, y - 10, w + 16, 20, 10); c.fill(); c.textAlign = "left"; c.fillStyle = "#f4f1ea"; c.fillText(nm, x - w / 2, y + 0.5); c.fillStyle = "#f1d28a"; c.fillText(lv, x - w / 2 + a, y + 0.5); c.textAlign = "center";
     if (S.build && S.build.key === k) {
       const p = progress("build"); c.fillStyle = "#0b0d15d0"; ART.rr(c, x - 34, y + 12, 68, 9, 4.5); c.fill();
       c.fillStyle = "#f1d28a"; ART.rr(c, x - 33, y + 13, Math.max(7, 66 * (p ? p.frac : 0)), 7, 3.5); c.fill(); ICON.draw(c, "hammer", x + 32 + Math.sin(t * 10) * 2, y, 22);

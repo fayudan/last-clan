@@ -18,10 +18,10 @@ function render() {
 const toCamp = () => document.querySelector("#map .node.cur")?.scrollIntoView({ block: "center" });
 
 function buildingCard(k) {
-  const d = BUILDINGS[k], lv = S.b[k], cost = costAt(d.cost, lv), time = d.time * Math.pow(TIME_GROWTH, lv - 1);
+  const d = BUILDINGS[k], lv = S.b[k], cost = costAt(d.cost, lv), time = buildTime(k);
   const capped = k !== "hq" && lv >= S.b.hq;
-  const info = { hq: `Max level for other buildings: ${lv}`, scrap: `${prodRate.scrap().toFixed(1)} scrap/s`, food: `${prodRate.food().toFixed(1)} food/s · army eats ${upkeep().toFixed(2)}/s`,
-    reactor: `${prodRate.crystal().toFixed(2)} Ki crystal/s`, barracks: `Troop capacity ${troopCap()} · training speed x${trainSpeed().toFixed(2)}`,
+  const info = { hq: `Max level for other buildings: ${lv}`, scrap: `${rateTxt("scrap", prodRate.scrap())} scrap`, food: `${rateTxt("food", prodRate.food())} food · army eats ${upkeep().toFixed(1)}/s`,
+    reactor: `${rateTxt("crystal", prodRate.crystal())} Ki crystals`, barracks: `Troop capacity ${troopCap()} · training speed x${trainSpeed().toFixed(2)}`,
     dojo: `Max hero level: ${heroCap()}`, lab: `Max research level: ${techMax()}` }[k];
   const building = S.build && S.build.key === k;
   return `<div class="card"><div class="row"><img class="bpic" src="art/b-${k}.webp" alt=""><div class="grow"><div class="name">${d.name} <span class="lv">Lv ${lv}</span></div><div class="desc">${info}</div></div></div>
@@ -101,12 +101,12 @@ const VIEWS = {
     const tb = troopBonus(S.troops, true), now = { sword: [tb.atk, "hero attack"], gun: [tb.ki, "Ki gain"], shield: [tb.hp, "hero HP"] };
     let h = `<h2>Army <span class="lv">${tot}/${cap}</span></h2>
       <div class="card"><div class="bar" style="margin:0 0 8px"><div class="fill" style="width:${Math.min(100, tot / cap * 100)}%"></div></div><div class="desc">Troops make every hero stronger. They eat 🥫${(upkeep() * 60).toFixed(1)} per minute${hungry() ? `<br><b style="color:#ff8a8a">Hungry: support is 30% weaker</b>` : ""}</div>
-      ${healable() ? `<button class="b teal upb" data-act="heal" ${needAttr({ food: healable() * HEAL_FOOD })}><span>Heal ${healable()} wounded</span><span>🥫${healable() * HEAL_FOOD}</span></button>` : ""}</div>`;
+      ${healable() ? `<button class="b teal upb" data-act="heal" ${needAttr(healCost(healable()))}><span>Heal ${healable()} wounded</span><span>${costTxt(healCost(healable()))}</span></button>` : ""}</div>`;
     if (S.train) h += `<div class="card"><div class="desc">${TROOPS[S.train.type || "sword"].icon} ${S.train.n} ${TROOPS[S.train.type || "sword"].name} in training</div>${bar("train")}</div>`;
     for (const ty in TROOPS) {
       const T = TROOPS[ty], tl = S.tlv[ty], tc = tlvCost(ty);
       h += `<div class="card"><div class="row"><div class="ico">${T.icon}</div><div class="grow"><div class="name">${T.name} <span class="lv">Lv ${tl}</span></div><div class="desc">${pct(now[ty][0])} ${now[ty][1]}${S.wounded[ty] ? ` · ${S.wounded[ty]} wounded` : ""}</div></div><div class="trp"><b>${S.troops[ty]}</b><small>ready</small></div></div>
-        ${room > 0 ? `<div class="trb">` + [...new Set([5, 10, room])].filter(n => n <= room).map(n => { const c = {}; for (const r in T.cost) c[r] = T.cost[r] * n;
+        ${room > 0 ? `<div class="trb">` + [...new Set([5, 10, room])].filter(n => n <= room).map(n => { const c = troopCost(ty, n);
           return `<button class="b alt" data-act="train" data-arg="${ty}:${n}" ${needAttr(c, !!S.train)}><b>${n === room ? "Fill " : "+"}${n}</b><small>${costTxt(c)}</small></button>`; }).join("") + `</div>` : ""}
         ${tl < S.b.barracks ? `<button class="b teal upb" data-act="tlv" data-arg="${ty}" ${needAttr(tc)}><span>Level up to ${tl + 1}</span><span>${costTxt(tc)}</span></button>` : ""}</div>`;
     }
@@ -214,7 +214,7 @@ const ACT = {
   up(k) {
     const lv = S.b[k], cost = costAt(BUILDINGS[k].cost, lv);
     if (S.build || !canPay(cost) || (k !== "hq" && lv >= S.b.hq)) return;
-    SND.play("build"); qAdd("build"); pay(cost); S.build = { key: k, start: Date.now(), end: Date.now() + BUILDINGS[k].time * Math.pow(TIME_GROWTH, lv - 1) * 1000 };
+    SND.play("build"); qAdd("build"); pay(cost); S.build = { key: k, start: Date.now(), end: Date.now() + buildTime(k) * 1000 };
     toast(`🔨 ${BUILDINGS[k].name} upgrade started`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
   blist() { openSheet(() => `<div class="stitle2">Buildings</div>${Object.keys(BUILDINGS).map(buildingCard).join("")}`); },
@@ -287,7 +287,7 @@ const ACT = {
   hsheet(id) { openSheet(() => heroPage(id)); },
   hinfo(id) { openSheet(() => heroInfo(id), id); },
   train(arg) {
-    const [type, ns] = arg.split(":"), n = +ns, T = TROOPS[type], c = {}; for (const r in T.cost) c[r] = T.cost[r] * n;
+    const [type, ns] = arg.split(":"), n = +ns, T = TROOPS[type], c = troopCost(type, n);
     if (S.train || !canPay(c) || troopTotal() + n > troopCap()) return;
     qAdd("train", n); pay(c); S.train = { type, n, start: Date.now(), end: Date.now() + n * 1500 / trainSpeed() }; render(); save();
   },
@@ -341,9 +341,9 @@ const ACT = {
     cells[fsel] = i; Object.assign(S.form.cell, cells); fsel = null; refreshSheet(); save();
   },
   tlv(ty) { const c = tlvCost(ty); if (S.tlv[ty] >= S.b.barracks || !canPay(c)) return; pay(c); S.tlv[ty]++; toast(`${TROOPS[ty].name} reached level ${S.tlv[ty]}`); render(); save(); },
-  heal() { const n = healable(); if (!n || !canPay({ food: n * HEAL_FOOD })) return;
+  heal() { const n = healable(); if (!n || !canPay(healCost(n))) return;
     let left = n; for (const ty in TROOPS) { const h = Math.min(S.wounded[ty], left); S.wounded[ty] -= h; S.troops[ty] += h; left -= h; }
-    pay({ food: n * HEAL_FOOD }); toast(`${n} wounded troops are back in the ranks`); render(); save(); },
+    pay(healCost(n)); toast(`${n} wounded troops are back in the ranks`); render(); save(); },
   slot(arg) {
     const [hid, sl] = arg.split(":");
     openSheet(() => {

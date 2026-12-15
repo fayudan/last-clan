@@ -38,10 +38,10 @@ const SLOTS = {
 // ---- Günlük görevler ----
 const QUESTS = [
   { k: "win",    text: "Win 3 battles",                  n: 3,  rw: { crystal: 15 } },
-  { k: "build",  text: "Start 1 building upgrade",      n: 1,  rw: { scrap: 150 } },
-  { k: "train",  text: "Train 20 troops",                  n: 20, rw: { food: 150 } },
+  { k: "build",  text: "Start 1 building upgrade",      n: 1,  get rw() { return { scrap: worth("scrap", 0.5, 150) }; } },
+  { k: "train",  text: "Train 20 troops",                  n: 20, get rw() { return { food: worth("food", 0.5, 150) }; } },
   { k: "lvl",    text: "Level up a hero",     n: 1,  rw: { crystal: 10 } },
-  { k: "gather", text: "Gather resources twice on the map",    n: 2,  rw: { scrap: 100, food: 100 } },
+  { k: "gather", text: "Gather resources twice on the map",    n: 2,  get rw() { return { scrap: worth("scrap", 0.5, 100), food: worth("food", 0.5, 100) }; } },
   { k: "ult",    text: "Use 3 ults in battle",          n: 3,  rw: { crystal: 10 } },
 ];
 
@@ -204,10 +204,16 @@ const BUILDINGS = {
   dojo:     { name: "Dojo",            icon: "⛩️", cost: { scrap: 90, crystal: 10 }, time: 10 },
   lab:      { name: "Laboratory",      icon: "🔬", cost: { scrap: 80, crystal: 15 }, time: 10 },
 };
-const COST_GROWTH = 1.55, TIME_GROWTH = 1.45;
+// Economy, tuned with araclar/ekonomi-sim.js: costs grow faster than income, so the first day is quick and later levels take longer.
+// 24 camps take an active player about 10 days; Ki crystals come mostly from playing, not from waiting
+const COST_GROWTH = 1.55, TIME_GROWTH = 1.6, MAX_BUILD = 12 * 3600, HERO_GROWTH = 1.7;
+const buildTime = k => Math.min(MAX_BUILD, BUILDINGS[k].time * Math.pow(TIME_GROWTH, S.b[k] - 1));
+const idleRate = lv => lv * Math.pow(1.06, lv - 1) * (1 + 0.03 * (S.stage - 1));   // every camp won adds 3%
+// a reward worth this many hours of production (two significant digits), never below min: fixed amounts lose their value as the base grows
+const worth = (r, hours, min) => { if (!hours) return min; const v = prodRate[r]() * 3600 * hours, p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.max(min, Math.round(v / p) * p); };
 
-const prodRate = { scrap: () => 1.0 * S.b.scrap * (1 + 0.1 * techLv("recycle")), food: () => 0.8 * S.b.food * (1 + 0.1 * techLv("hydro")),
-  crystal: () => 0.08 * S.b.reactor * (1 + 0.1 * techLv("refine")) };
+const prodRate = { scrap: () => idleRate(S.b.scrap) * (1 + 0.1 * techLv("recycle")), food: () => 0.8 * idleRate(S.b.food) * (1 + 0.1 * techLv("hydro")),
+  crystal: () => (4 + S.b.reactor) / 3600 * (1 + 0.1 * techLv("refine")) };
 const upkeep = () => 0.01 * troopTotal();   // food per second the army eats
 const netRate = r => prodRate[r]() - (r === "food" ? upkeep() : 0);
 const hungry = () => S.res.food <= 0 && troopTotal() > 0;
@@ -223,7 +229,8 @@ const TROOPS = {
 };
 const tMul = ty => 1 + 0.15 * ((S.tlv[ty] || 1) - 1);   // troop level bonus to hp and damage
 const tlvCost = ty => costAt({ scrap: 150, food: 100 }, S.tlv[ty] || 1, 1.7);
-const HEAL_FOOD = 3;
+const troopCost = (ty, n) => { const c = {}; for (const r in TROOPS[ty].cost) c[r] = Math.ceil(TROOPS[ty].cost[r] * Math.pow(1.25, S.b.barracks - 1)) * n; return c; };
+const healCost = n => ({ food: Math.ceil(3 * Math.pow(1.25, S.b.barracks - 1)) * n });
 const healable = () => Math.max(0, Math.min(Object.values(S.wounded).reduce((a, b) => a + b, 0), troopCap() - troopTotal() - (S.train ? S.train.n : 0)));
 const troopTotal = (t = S.troops) => Object.values(t).reduce((a, b) => a + b, 0);
 const troopTxt = (t = S.troops) => Object.keys(TROOPS).filter(k => t[k]).map(k => `${TROOPS[k].icon}${t[k]}`).join(" ") || "no troops";
@@ -242,8 +249,8 @@ const TECH = {
 };
 const techLv = k => (S.research && S.research[k]) || 0;
 const techMax = () => Math.min(10, S.b.lab);
-const techCost = k => costAt({ crystal: 15, scrap: 100 }, techLv(k) + 1, 1.6);
-const techTime = k => 15 * Math.pow(1.5, techLv(k));
+const techCost = k => costAt({ crystal: 15, scrap: 100 }, techLv(k) + 1, 1.5);
+const techTime = k => 15 * Math.pow(1.8, techLv(k));
 
 // Yıldızlar
 const STAR_SHARDS = [10, 20, 40, 80];
@@ -257,7 +264,7 @@ const ARENA_UNLOCK = 3;
 
 // ---- Etkinlikler: giriş ödülü, başarımlar, haftalık boss ----
 // 28-day calendar: each week pays more, every 7th day is a big one (day 28 is the jackpot)
-const LOGIN = [0, 1, 2, 3].flatMap(w => [{ crystal: 30 + 10 * w }, { scrap: 500 * (w + 1) }, { shards: 5 + w }, { food: 500 * (w + 1) }, { crystal: 60 + 20 * w }, { item: 1 },
+const LOGIN = [0, 1, 2, 3].flatMap(w => [{ crystal: 30 + 10 * w }, { get scrap() { return worth("scrap", w + 1, 500 * (w + 1)); } }, { shards: 5 + w }, { get food() { return worth("food", w + 1, 500 * (w + 1)); } }, { crystal: 60 + 20 * w }, { item: 1 },
   [{ crystal: 150 }, { crystal: 150, shards: 15 }, { crystal: 200, item: 1 }, { crystal: 400, shards: 30, item: 1 }][w]]);
 const loginTxt = r => [costTxt(Object.fromEntries(Object.entries(r).filter(([k]) => RES[k]))), r.shards ? `⭐ ${r.shards} hero shards` : "", r.item ? "🎁 Rare+ gear" : ""].filter(Boolean).join(" + ");
 const loginReady = () => S.login.last !== new Date().toDateString();
@@ -305,7 +312,7 @@ function summonOnce() {
   }
   if (r < 0.30) { const id = rnd(Object.keys(S.heroes)); S.heroes[id].shards += 3; return { hero: id, n: 3 }; }
   if (r < 0.60) { const it = dropItem(Math.max(1, S.stage - 1), 0.15); return { item: it }; }
-  const k = rnd(["scrap", "food", "crystal"]), amt = Math.round((k === "crystal" ? 15 : 250) * (1 + 0.2 * (S.stage - 1)));
+  const k = rnd(["scrap", "food", "crystal"]), amt = k === "crystal" ? 15 : worth(k, 0.5, 250);
   S.res[k] += amt; return { res: k, n: amt };
 }
 function summonHtml(results) {
@@ -366,7 +373,7 @@ const TOWER_UNLOCK = 10;
 const towerCamp = f => { const c = Math.min(STAGE_COUNT, f + 4); return f % 5 ? c : Math.min(STAGE_COUNT, Math.ceil(c / 5) * 5); };
 const towerMul = f => Math.pow(1.05, Math.max(0, f + 4 - STAGE_COUNT));
 const towerCost = f => f % 5 ? 6 : 10;
-const towerReward = f => ({ crystal: 8 + 2 * f, scrap: Math.round(60 * Math.pow(1.12, Math.min(f, 40))) });
+const towerReward = f => ({ crystal: 8 + 2 * f, scrap: worth("scrap", 0.25, Math.round(60 * Math.pow(1.12, Math.min(f, 40)))) });
 function towerEnemies(f) { const m = towerMul(f); return stageEnemies(towerCamp(f)).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) })); }
 function towerCheck() { const t = S.tower, wk = weekKey(); if (t.week !== wk) Object.assign(t, { week: wk, floor: 0 }); }
 // weekend events (Fri-Sun), a different one each week
@@ -401,8 +408,8 @@ const expReward = f => evBoost({ crystal: 12 * f, scrap: Math.round(stageReward(
 function expCheck() { const e = S.exp, today = new Date().toDateString(); if (e.date !== today) Object.assign(e, { date: today, runs: 1 }); }
 // weekday dungeons: one resource per day (all three on Sunday), 3 runs a day, 3 difficulty levels
 const DUNGEONS = [
-  { k: "scrap", name: "Scrapyard Vault", icon: "🔩", days: [1, 4, 0], rw: l => ({ scrap: [600, 1600, 4000][l] }) },
-  { k: "food", name: "Ration Depot", icon: "🥫", days: [2, 5, 0], rw: l => ({ food: [600, 1600, 4000][l] }) },
+  { k: "scrap", name: "Scrapyard Vault", icon: "🔩", days: [1, 4, 0], rw: l => ({ scrap: worth("scrap", 0.5 + 0.25 * l, [600, 1600, 4000][l]) }) },
+  { k: "food", name: "Ration Depot", icon: "🥫", days: [2, 5, 0], rw: l => ({ food: worth("food", 0.5 + 0.25 * l, [600, 1600, 4000][l]) }) },
   { k: "ki", name: "Ki Spring", icon: "💠", days: [3, 6, 0], rw: l => ({ crystal: [30, 70, 140][l] }), shards: [1, 2, 4] },
 ];
 const DNG_CAMP = [5, 10, 20], DNG_RUNS = 3;
@@ -413,5 +420,5 @@ const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,3
 const STAGE_POS2 = [[78,92],[45,87],[18,77],[40,68],[76,62],[62,50],[28,47],[14,35],[42,29],[74,24],[56,13],[26,7]];
 const REGIONS = [{ name: "The Wastelands", from: 1, pos: STAGE_POS, note: "Attack the red camps, send heroes to gather from the green spots." },
                  { name: "The Poison Valley", from: 13, pos: STAGE_POS2, note: "Toxic mist, mutants and the Violet Shadow's ninjas. His fortress waits at the end." }];
-const GATHER_TIME = 120, MAX_OFFLINE = 4 * 3600, SAVE_KEY = "sonKlan.v1";
+const GATHER_TIME = 120, MAX_OFFLINE = 8 * 3600, SAVE_KEY = "sonKlan.v1";
 
