@@ -266,3 +266,21 @@
   .hstats small { display: block; font-size: 11px; color: var(--t2); } .hstats b { font-size: 17px; } .hstats i { font-style: normal; font-weight: 500; font-size: 12px; color: var(--t2); }
   .hstar { margin-top: 12px; }
   .hact { display: flex; gap: 8px; margin-top: 12px; } .hact .b { flex: 1; min-height: 48px; }
+
+  /* map: full-bleed, region/stars float on top, game modes docked at the bottom */
+  main.mapv { padding: 0; background: #141724; }
+  .mapv #map { height: 900px; min-height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .mtop, .mdock { position: sticky; z-index: 3; height: 0; } .mtop { top: 0; } .mdock { bottom: 0; }
+  .mtop > div { padding: 12px 12px 24px; background: linear-gradient(#0b0d15d9 40%, transparent); pointer-events: none; } .mtop button { pointer-events: auto; }
+  .seg { display: flex; padding: 4px; gap: 4px; border-radius: 12px; background: #0b0d15b8; border: 1px solid var(--edge); }
+  .seg button { flex: 1; min-height: 36px; border: 0; border-radius: 8px; background: none; color: var(--t2); font-size: 13px; font-weight: 700; } .seg button.on { background: #f1d28a26; color: var(--champ); }
+  .mstars { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; } .mstars > b { color: var(--gold); margin: 0 auto 0 4px; text-shadow: 0 1px 3px #000; }
+  .mstars button { min-height: 32px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 8px; background: #0b0d15b8; font-size: 12px; font-weight: 700; opacity: 1; color: var(--t2); } .mstars button.ok { background: var(--champ); color: #3b2808; }
+  .mev { margin-top: 8px; font-size: 12px; color: var(--t1); text-shadow: 0 1px 3px #000; }
+  .mdock > div { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 32px 12px 12px; background: linear-gradient(transparent, #0b0d15e6 60%); pointer-events: none; }
+  .mode { flex: 1; min-width: 0; pointer-events: auto; padding: 0 2px 8px; border: 1px solid var(--edge2); border-radius: 12px; background: #141826e6; text-align: center; transition: transform .12s; } .mode:active { transform: scale(.97); }
+  .mode > img { display: block; width: 56px; height: 56px; object-fit: contain; margin: -12px auto 0; filter: drop-shadow(0 4px 4px #0009); }
+  .mode b { display: block; font-size: 12px; line-height: 1.4; } .mode small { display: block; font-size: 11px; color: var(--t2); white-space: nowrap; } .mode.lock > img { filter: grayscale(1) brightness(.5); } .mode.lock b { color: var(--t2); }
+  #map polyline { fill: none; stroke: #fff; stroke-opacity: .55; stroke-width: 4px; stroke-linecap: round; stroke-dasharray: .1 10; vector-effect: non-scaling-stroke; } #map polyline.won { stroke: var(--champ); stroke-opacity: 1; }
+  .node.pic img.mi { margin: -20px; }
+  .node.pic.cur { background: none; animation: none; } .node.pic.cur img.mi { width: 76px; height: 76px; } .node.pic.cur .n { background: var(--crim); bottom: -20px; font-size: 12px; padding: 2px 8px; animation: pulse 1.6s ease-out infinite; }

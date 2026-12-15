@@ -138,7 +138,7 @@ function stageEnemies(n) {
 const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
 function stageReward(n, replay) { const m = replay ? 0.4 : 1; return { scrap: Math.round(70 * Math.pow(1.35, n - 1) * m), food: Math.round(50 * Math.pow(1.3, n - 1) * m), crystal: Math.round(5 * Math.pow(1.3, n - 1) * m) }; }
 
-const NODE_TYPES = { scrap: { name: "Scrap Heap", icon: "🔩", base: 100 }, food: { name: "Canned Food Cache", icon: "🥫", base: 70 }, crystal: { name: "Crystal Deposit", icon: "💠", base: 8 } };
+const NODE_TYPES = { scrap: { name: "Scrap Heap", icon: "🔩", base: 100 }, food: { name: "Food Cache", icon: "🥫", base: 70 }, crystal: { name: "Crystal Deposit", icon: "💠", base: 8 } };
 function newNode() {
   let x, y, tries = 0;
   do { x = 10 + Math.random() * 80; y = 8 + Math.random() * 86; tries++; }

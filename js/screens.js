@@ -8,11 +8,14 @@ const needAttr = (c, block) => `data-need='${JSON.stringify(c)}' data-block="${b
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.arg === S.tab));
   const v = $("view");
-  v.classList.toggle("full", S.tab === "base");
+  v.classList.toggle("full", S.tab === "base"); v.classList.toggle("mapv", S.tab === "map");
   setHTML(v, VIEWS[S.tab]());
   if (S.tab === "base") villageInit();
   live();
 }
+
+// the map opens on the camp you fight next
+const toCamp = () => document.querySelector("#map .node.cur")?.scrollIntoView({ block: "center" });
 
 function buildingCard(k) {
   const d = BUILDINGS[k], lv = S.b[k], cost = costAt(d.cost, lv), time = d.time * Math.pow(TIME_GROWTH, lv - 1);
@@ -158,28 +161,29 @@ const VIEWS = {
     return h;
   },
   map() {
-    const open = S.stage > ARENA_UNLOCK, lg = league(S.arena.rating);
-    let h = `${evCard()}<button class="b ${open ? "" : "alt"} full" style="margin-bottom:10px" data-act="arena">🏟️ Arena ${open ? `· ${lg[1]} ${S.arena.rating}` : `🔒 (clear Camp ${ARENA_UNLOCK})`}</button>
-      <button class="b ${S.stage > TOWER_UNLOCK ? "teal" : "alt"} full" style="margin-bottom:10px" data-act="tower">☠️ Endless Tower ${S.stage > TOWER_UNLOCK ? (towerCheck(), `· Floor ${S.tower.floor + 1} · best ${S.tower.best}`) : `🔒 (clear Camp ${TOWER_UNLOCK})`}</button>
-      <button class="b ${S.stage > EXP_UNLOCK ? "teal" : "alt"} full" style="margin-bottom:10px" data-act="exp">🧭 Expedition ${S.stage > EXP_UNLOCK ? (expCheck(), S.exp.run ? `· Floor ${S.exp.run.f + 1}/${EXP_FLOORS}` : `· ${S.exp.runs} run today · best ${S.exp.best}`) : `🔒 (clear Camp ${EXP_UNLOCK})`}</button>
-      <button class="b ${S.stage > 5 ? "teal" : "alt"} full" style="margin-bottom:10px" data-act="dungeon">🗝️ Daily Dungeon ${S.stage > 5 ? `· ${DUNGEONS.filter((_, d) => dngOpen(d)).map(g => g.icon).join("")} · ${dngRuns()}/${DNG_RUNS} runs` : "🔒 (clear Camp 5)"}</button>
-      <div class="btns" style="margin:0 0 8px">${REGIONS.map((g, i) => { const lockd = S.stage < g.from;
-        return `<button class="b ${S.region === i ? "" : "alt"}" style="flex:1" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""}>${lockd ? "🔒 " : ""}${g.name}</button>`; }).join("")}</div>`;
-    const G = REGIONS[S.region] || REGIONS[0];
-    const rs = regionStars(S.region);
-    h += `<p class="note">${G.note}</p><div class="card row" style="gap:8px;padding:10px"><div class="name" style="color:var(--gold);white-space:nowrap">★ ${rs}/36</div>${STAR_CHEST.map((c, i) => { const got = S.starChest[S.region + "-" + i], ok = rs >= c.need;
-        return `<button class="b ${got ? "alt" : ok ? "teal" : "alt"}" style="flex:1;padding:6px 4px;font-size:12px" data-act="starchest" data-arg="${S.region}-${i}" ${!got && ok ? "" : "disabled"}>${got ? "✅" : "🎁"} ${c.need}★</button>`; }).join("")}</div>
-      <div id="map" class="${S.region ? "valley" : ""}">`;
-    h += `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${G.pos.map(p => p.join(",")).join(" ")}" fill="none" stroke="#ffffffaa" stroke-width=".8" stroke-dasharray="2 2"/></svg>`;
+    const G = REGIONS[S.region] || REGIONS[0], rs = regionStars(S.region), ev = eventNow();
+    const mode = (act, name, ok, sub, lock) => `<button class="mode ${ok ? "" : "lock"}" data-act="${act}"><img src="art/mode-${act}.webp" alt=""><b>${name}</b><small>${ok ? sub() : "🔒 Camp " + lock}</small></button>`;
+    // camps keep clear of the bars floating over the top and bottom of the map
+    const my = y => (15 + (y - 7) * 0.8).toFixed(1), cur = S.stage - G.from, path = p => p.map(([x, y]) => x + "," + my(y)).join(" ");
+    let h = `<div class="mtop"><div><div class="seg">${REGIONS.map((g, i) => { const lockd = S.stage < g.from;
+        return `<button class="${S.region === i ? "on" : ""}" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""}>${lockd ? "🔒 " : ""}${g.name}</button>`; }).join("")}</div>
+      <div class="mstars"><b>★ ${rs}/36</b>${STAR_CHEST.map((c, i) => { const got = S.starChest[S.region + "-" + i], ok = rs >= c.need;
+        return `<button class="${got ? "got" : ok ? "ok" : ""}" data-act="starchest" data-arg="${S.region}-${i}" ${!got && ok ? "" : "disabled"}>${got ? "✅" : "🎁"} ${c.need}</button>`; }).join("")}</div>
+      ${ev ? `<div class="mev">${ev.icon} <b>${ev.name}</b> ${ev.text}</div>` : ""}</div></div>
+      <div id="map" class="${S.region ? "valley" : ""}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${path(G.pos)}"/><polyline class="won" points="${path(G.pos.slice(0, Math.max(0, cur + 1)))}"/></svg>`;
     G.pos.forEach(([x, y], i) => {
       const n = G.from + i, cls = n < S.stage ? "done" : n === S.stage ? "cur" : "lock";
-      h += `<button class="node pic ${cls}" style="left:${x}%;top:${y}%" data-act="stage" data-arg="${n}"><img class="mi" src="art/m-${n < S.stage ? "done" : n % 5 === 0 || n === 24 ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span>${S.stars[n] ? `<span class="st">${campStars(S.stars[n])}</span>` : ""}</button>`;
+      h += `<button class="node pic ${cls}" style="left:${x}%;top:${my(y)}%" data-act="stage" data-arg="${n}"><img class="mi" src="art/m-${n < S.stage ? "done" : n % 5 === 0 || n === 24 ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span>${S.stars[n] ? `<span class="st">${campStars(S.stars[n])}</span>` : ""}</button>`;
     });
     if (!S.region) for (const nd of S.nodes) {
       const who = Object.keys(S.gathers).find(id => S.gathers[id].nodeId === nd.id);
-      h += `<button class="node res ${who ? "busy" : "pic"}" style="left:${nd.x}%;top:${nd.y}%" data-act="node" data-arg="${nd.id}">${who ? `<img src="${ART.portrait(who)}">` : `<img class="mi" src="art/m-${nd.type}.webp" alt="${NODE_TYPES[nd.type].name}">`}</button>`;
+      h += `<button class="node res ${who ? "busy" : "pic"}" style="left:${nd.x}%;top:${my(nd.y)}%" data-act="node" data-arg="${nd.id}">${who ? `<img src="${ART.portrait(who)}">` : `<img class="mi" src="art/m-${nd.type}.webp" alt="${NODE_TYPES[nd.type].name}">`}</button>`;
     }
-    return h + `</div>`;
+    return h + `</div><div class="mdock"><div>
+      ${mode("arena", "Arena", S.stage > ARENA_UNLOCK, () => `${league(S.arena.rating)[0]} ${S.arena.rating}`, ARENA_UNLOCK)}
+      ${mode("tower", "Tower", S.stage > TOWER_UNLOCK, () => (towerCheck(), `Floor ${S.tower.floor + 1}`), TOWER_UNLOCK)}
+      ${mode("exp", "Expedition", S.stage > EXP_UNLOCK, () => (expCheck(), S.exp.run ? `Floor ${S.exp.run.f + 1}/${EXP_FLOORS}` : `${S.exp.runs} run left`), EXP_UNLOCK)}
+      ${mode("dungeon", "Dungeons", S.stage > 5, () => `${dngRuns()}/${DNG_RUNS} runs`, 5)}</div></div>`;
   },
 };
 
@@ -229,7 +233,7 @@ function nodeSheet(id) {
 
 // ---- dokunma eylemleri ----
 const ACT = {
-  tab(t) { S.tab = t; closeSheet(); render(); $("view").scrollTop = 0; },
+  tab(t) { S.tab = t; closeSheet(); render(); $("view").scrollTop = 0; toCamp(); },
   up(k) {
     const lv = S.b[k], cost = costAt(BUILDINGS[k].cost, lv);
     if (S.build || !canPay(cost) || (k !== "hq" && lv >= S.b.hq)) return;
@@ -322,7 +326,7 @@ const ACT = {
     refreshSheet(); if (S.tab !== "base") render(); save();
   },
   stage(n) { stageSheet(+n); },
-  region(i) { S.region = +i; render(); },
+  region(i) { S.region = +i; render(); $("view").scrollTop = 0; toCamp(); },
   node(id) { nodeSheet(id); },
   close() { closeSheet(); },
   gather(arg) {
