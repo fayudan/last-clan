@@ -121,7 +121,7 @@ function formSheet(kind, arg) {
     const ts = new Set(team), bonds = BONDS.filter(b => ts.has(b.a) && ts.has(b.b));
     return `<div class="stitle2">Formation</div>
       <div class="fgrid${kind === "arena" ? " arena" : kind === "stage" && arg > 12 ? " valley" : ""}"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div>
-        <div class="ffoes">${foes.map(e => `<img src="${ART.portrait(e.kind)}" alt="${e.name}">`).join("")}</div></div>
+        <div class="ffoes">${foes.map(e => `<img src="${ART.portrait(e.art || e.kind)}" alt="${e.name}">`).join("")}</div></div>
       <div class="desc" style="margin:8px 0 12px">${fsel ? `Tap a square to move ${HEROES[fsel].name}` : "Tap a hero, then a square. Melee heroes reach only the enemy front row"}</div>
       <div class="fsup"><div>${TROOPS.sword.icon}<b>${pct(tb.atk)}</b><small>Attack</small></div><div>${TROOPS.shield.icon}<b>${pct(tb.hp)}</b><small>HP</small></div><div>${TROOPS.gun.icon}<b>${pct(tb.ki)}</b><small>Ki gain</small></div></div>
       ${hungry() ? `<div class="desc" style="color:#ff8a8a;margin-top:8px">Your army is hungry: support is 30% weaker</div>` : ""}

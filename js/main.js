@@ -26,7 +26,7 @@ setHTML($("tabs"), $("tabs").innerHTML);
 load();
 SND.music("base");
 render();
-intro();
+$("splash").onclick = e => { const el = e.currentTarget; el.onclick = null; el.classList.add("out"); setTimeout(() => { el.remove(); intro(); }, 450); };
 setInterval(tick, 250);
 setInterval(save, 5000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });

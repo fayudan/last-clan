@@ -24,10 +24,9 @@ function buildingCard(k) {
     reactor: `${prodRate.crystal().toFixed(2)} Ki crystal/s`, barracks: `Troop capacity ${troopCap()} · training speed x${trainSpeed().toFixed(2)}`,
     dojo: `Max hero level: ${heroCap()}`, lab: `Max research level: ${techMax()}` }[k];
   const building = S.build && S.build.key === k;
-  return `<div class="card"><div class="row"><div class="ico">${d.icon}</div><div class="grow">
-    <div class="name">${d.name} <span class="lv">Lv ${lv}</span></div><div class="desc">${info}</div></div></div>
-    ${building ? bar("build", "Upgrading:") : `<div class="btns"><button class="b" data-act="up" data-arg="${k}" ${needAttr(cost, !!S.build || capped)}>⬆️ ${costTxt(cost)} · ⏱${dur(time)}</button>
-    ${capped ? `<span class="desc" style="align-self:center">Upgrade Command Center first</span>` : S.build ? `<span class="desc" style="align-self:center">Builder is busy</span>` : ""}</div>`}</div>`;
+  return `<div class="card"><div class="row"><img class="bpic" src="art/b-${k}.webp" alt=""><div class="grow"><div class="name">${d.name} <span class="lv">Lv ${lv}</span></div><div class="desc">${info}</div></div></div>
+    ${building ? bar("build", "Upgrading:") : capped ? `<div class="desc" style="margin-top:8px">Upgrade the Command Center first</div>`
+      : `<button class="b alt upb" data-act="up" data-arg="${k}" ${needAttr(cost, !!S.build)}><span>${S.build ? "Builder is busy" : "Upgrade"}</span><span>${costTxt(cost)} ⏱${dur(time)}</span></button>`}</div>`;
 }
 const unlockTxt = d => d.unlock > 0 ? `Clear Camp ${d.unlock}` : "From Summon";
 const elCol = id => ELEM[ELEM_OF[id]].col;
@@ -64,40 +63,36 @@ function heroInfo(id) {
     <div>⭐ <b>Each star</b>: +12% attack and HP, starts battle with +10 Ki</div></div>`;
 }
 function researchHtml() {
-  let h = `<h2>Research</h2><p class="note">Laboratory Lv ${S.b.lab}: each tech can reach at most Lv ${techMax()}. One research at a time.</p>`;
+  let h = `<h2>Research</h2>`;
   if (S.rq) h += `<div class="card"><div class="name">${TECH[S.rq.key].icon} ${TECH[S.rq.key].name} → Lv ${techLv(S.rq.key) + 1}</div>${bar("rq", "Researching:")}</div>`;
   for (const k in TECH) {
     const T = TECH[k], l = techLv(k), c = techCost(k), max = l >= techMax(), req = T.req && techLv(T.req[0]) < T.req[1];
     h += `<div class="card ${req ? "locked" : ""}"><div class="row"><div class="ico">${T.icon}</div><div class="grow"><div class="name">${T.name} <span class="lv">Lv ${l}</span></div>
       <div class="desc">${l ? `Now: ${T.eff(l)} · ` : ""}Next: ${T.eff(l + 1)}</div>
       ${req ? `<div class="desc">🔒 Requires ${TECH[T.req[0]].name} Lv ${T.req[1]}</div>` : ""}</div></div>
-      ${req ? "" : `<div class="btns"><button class="b" data-act="research" data-arg="${k}" ${needAttr(c, !!S.rq || max)}>${max ? "Upgrade Laboratory" : `🔬 ${costTxt(c)} · ⏱${dur(techTime(k))}`}</button></div>`}</div>`;
+      ${req ? "" : max ? `<div class="desc" style="margin-top:8px">Upgrade the Laboratory first</div>` : `<button class="b alt upb" data-act="research" data-arg="${k}" ${needAttr(c, !!S.rq)}><span>${S.rq ? "Lab is busy" : "Research"}</span><span>${costTxt(c)} ⏱${dur(techTime(k))}</span></button>`}</div>`;
   }
   return h;
 }
 function arenaHtml() {
   arenaCheck();
   const A = S.arena, lg = league(A.rating);
-  let h = `<div class="name" style="font-size:18px">🏟️ Arena</div>
-    <div class="card" style="margin-top:8px"><div class="row"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${lg[0]} League · ${A.rating} pts</div>
-    <div class="desc">Tickets: ${"🎫".repeat(A.tickets)}${A.tickets ? "" : "none"} (${A.tickets}/5, refills daily) · Wins: ${A.wins}</div>
-    <div class="desc">Your power 💪 ${teamPower()} · Reward: 💠20 + hero shards</div></div></div></div>
-    <p class="note">Rival clan heroes also build Ki and use their ults!</p>`;
+  let h = `<div class="stitle2">Arena</div><div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${lg[0]} League</div><div class="desc">${A.rating} points · ${A.wins} wins</div></div><div><b>${A.tickets}/5</b><small>tickets</small></div></div>
+    <p class="note">Each win pays 💠20 and hero shards. Tickets refill daily</p>`;
   A.rivals.forEach((r, i) => {
-    h += `<div class="card"><div class="row"><div class="grow"><div class="name">${r.name} <span class="lv">${r.rating}</span></div>
-      <div class="desc">💪 ${r.power} · Lv ${r.lv} ${starTxt(r.stars)} · ${troopTxt(r.troops)}</div>
-      <div class="row" style="gap:4px;margin-top:6px">${r.heroes.map(id => avatar(id, 38)).join("")}</div></div>
-      <button class="b" data-act="arenaFight" data-arg="${i}" ${A.tickets && battleTeam().length ? "" : "disabled"}>⚔️</button></div></div>`;
+    h += `<div class="card rival"><div class="grow"><div class="name">${r.name}</div><div class="desc">💪 ${fmt(r.power)} · Lv ${r.lv}</div><div class="row" style="gap:8px;margin-top:8px">${r.heroes.map(id => avatar(id, 48)).join("")}</div></div>
+      <button class="b" data-act="arenaFight" data-arg="${i}" ${A.tickets && battleTeam().length ? "" : "disabled"}>Fight</button></div>`;
   });
-  return h + `<button class="b alt full" data-act="arenaRefresh">🔄 New rivals</button>`;
+  return h + `<button class="b alt full" data-act="arenaRefresh">New rivals</button>`;
 }
 
+let qtab = "daily";   // open page of the Quests tab
 const VIEWS = {
   base() {
     return `<div id="villageWrap"><canvas id="vc"></canvas>
       <div class="vhud"><div style="display:flex;gap:6px;flex-direction:column;align-items:flex-start"><button class="b alt" data-act="blist">📋 Buildings</button><button class="b alt" data-act="lab">🔬 Research</button><button class="b alt" data-act="settings">⚙️</button></div>
       <div style="display:flex;gap:6px;flex-direction:column;align-items:flex-end">${S.build ? `<div class="chip" style="flex:none;padding:6px 10px">🔨 ${BUILDINGS[S.build.key].name}</div>` : ""}${S.rq ? `<div class="chip" style="flex:none;padding:6px 10px">🔬 ${TECH[S.rq.key].name}</div>` : ""}</div></div>
-      <div class="vhint">Tap a building or hero · drag to pan · pinch to zoom</div></div>`;
+      ${S.b.hq < 3 ? `<div class="vhint">Tap a building or hero · drag to pan · pinch to zoom</div>` : ""}</div>`;
   },
   heroes() {
     return `<div class="btns" style="margin:0 0 8px"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " · free" : ""}</button></div>
@@ -105,60 +100,42 @@ const VIEWS = {
   },
   army() {
     const cap = troopCap(), tot = troopTotal(), queued = S.train ? S.train.n : 0, room = cap - tot - queued;
+    const tb = troopBonus(S.troops, true), now = { sword: [tb.atk, "hero attack"], gun: [tb.ki, "Ki gain"], shield: [tb.hp, "hero HP"] };
     let h = `<h2>Army <span class="lv">${tot}/${cap}</span></h2>
-      <p class="note">Troops don't fight on the grid: they support your heroes. More and higher level troops make every hero stronger. After a hard battle some troops are lost or wounded</p>
-      <div class="card"><div class="desc">Upkeep: the army eats 🥫${(upkeep() * 60).toFixed(1)} per minute${hungry() ? ` · <b style="color:var(--red)">Hungry: troops deal 30% less damage</b>` : ""}</div>
-      ${healable() ? `<div class="btns"><button class="b teal" data-act="heal" ${needAttr({ food: healable() * HEAL_FOOD })}>Heal ${healable()} wounded · 🥫${healable() * HEAL_FOOD}</button></div>` : ""}</div>`;
+      <div class="card"><div class="bar" style="margin:0 0 8px"><div class="fill" style="width:${Math.min(100, tot / cap * 100)}%"></div></div><div class="desc">Troops make every hero stronger. They eat 🥫${(upkeep() * 60).toFixed(1)} per minute${hungry() ? `<br><b style="color:#ff8a8a">Hungry: support is 30% weaker</b>` : ""}</div>
+      ${healable() ? `<button class="b teal upb" data-act="heal" ${needAttr({ food: healable() * HEAL_FOOD })}><span>Heal ${healable()} wounded</span><span>🥫${healable() * HEAL_FOOD}</span></button>` : ""}</div>`;
     if (S.train) h += `<div class="card"><div class="desc">${TROOPS[S.train.type || "sword"].icon} ${S.train.n} ${TROOPS[S.train.type || "sword"].name} in training</div>${bar("train")}</div>`;
     for (const ty in TROOPS) {
-      const T = TROOPS[ty];
-      const tl = S.tlv[ty], tc = tlvCost(ty);
-      h += `<div class="card"><div class="row"><div class="ico">${T.icon}</div><div class="grow"><div class="name">${T.name} <span class="lv">Lv ${tl} · ${S.troops[ty]} ready${S.wounded[ty] ? ` · ${S.wounded[ty]} wounded` : ""}</span></div>
-        <div class="desc">${T.desc}</div><div class="desc">❤️ ${Math.round((T.hp + 6 * (S.b.barracks - 1)) * tMul(ty))} · ⚔️ ${(T.dmg * tMul(ty)).toFixed(2)} / troop</div></div></div><div class="btns">
-        <button class="b alt" data-act="tlv" data-arg="${ty}" ${needAttr(tc, tl >= S.b.barracks)}>${tl >= S.b.barracks ? "Max level · upgrade Barracks" : `Train Lv ${tl + 1} · ${costTxt(tc)}`}</button></div><div class="btns">`;
-      for (const n of [...new Set([5, 10, room])]) {
-        if (n <= 0) continue;
-        const c = {}; for (const r in T.cost) c[r] = T.cost[r] * n;
-        h += `<button class="b" data-act="train" data-arg="${ty}:${n}" ${needAttr(c, !!S.train || n > room)}>${n === room ? "Fill " : "+"}${n} · ${costTxt(c)}</button>`;
-      }
-      h += `</div></div>`;
+      const T = TROOPS[ty], tl = S.tlv[ty], tc = tlvCost(ty);
+      h += `<div class="card"><div class="row"><div class="ico">${T.icon}</div><div class="grow"><div class="name">${T.name} <span class="lv">Lv ${tl}</span></div><div class="desc">${pct(now[ty][0])} ${now[ty][1]}${S.wounded[ty] ? ` · ${S.wounded[ty]} wounded` : ""}</div></div><div class="trp"><b>${S.troops[ty]}</b><small>ready</small></div></div>
+        ${room > 0 ? `<div class="trb">` + [...new Set([5, 10, room])].filter(n => n <= room).map(n => { const c = {}; for (const r in T.cost) c[r] = T.cost[r] * n;
+          return `<button class="b alt" data-act="train" data-arg="${ty}:${n}" ${needAttr(c, !!S.train)}><b>${n === room ? "Fill " : "+"}${n}</b><small>${costTxt(c)}</small></button>`; }).join("") + `</div>` : ""}
+        ${tl < S.b.barracks ? `<button class="b teal upb" data-act="tlv" data-arg="${ty}" ${needAttr(tc)}><span>Level up to ${tl + 1}</span><span>${costTxt(tc)}</span></button>` : ""}</div>`;
     }
-    if (room <= 0 && !S.train) h += `<div class="desc" style="margin:-4px 0 10px">Barracks full. Upgrade the Barracks for more capacity.</div>`;
-    h += `<h2>Battle team</h2><div class="card">${battleTeam().length ? battleTeam().map(id => `<div class="row" style="margin:4px 0">${avatar(id, 44)}<div class="grow"><div class="name">${HEROES[id].name}</div><div class="desc">${HEROES[id].role}</div></div></div>`).join("") : `<div class="desc">No available heroes in the team.</div>`}
-      <div class="desc" style="margin-top:6px">Total power: 💪 ${teamPower()}</div></div>`;
-    return h;
+    return h + `<p class="note">${room <= 0 && !S.train ? "Barracks full. " : ""}Upgrade the Barracks for more room and higher troop levels</p>`;
   },
   quests() {
     dailyCheck();
     const mid = new Date(); mid.setHours(24, 0, 0, 0);
     wbossCheck();
-    const ld = S.login.day % 28, ready = loginReady(), W = S.wboss, cs = colossusStats();
-    let h = `${evCard()}<h2>Login Calendar · Day ${ld + 1}/28</h2><div class="card"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${LOGIN.map((r, i) => {
-        const got = i < ld || (i === ld && !ready && S.login.day > 0 && false), cur = i === ld && ready;
-        return `<div style="padding:6px 2px;border-radius:12px;background:${cur ? "rgba(210,64,90,.22)" : (i + 1) % 7 ? "rgba(255,255,255,.04)" : "rgba(241,210,138,.12)"};border:1px solid ${cur ? "rgba(228,90,112,.8)" : (i + 1) % 7 ? "rgba(255,255,255,.07)" : "rgba(241,210,138,.45)"};box-shadow:${cur ? "0 0 14px rgba(210,64,90,.45)" : "none"};opacity:${i < ld ? .45 : 1}">
-          <div class="desc">Day ${i + 1}</div><div style="font-size:11px;font-weight:700">${(i + 1) % 7 ? (r.shards ? "⭐" + r.shards : r.item ? "🎁" : costTxt(r)) : "🎁✨"}</div>${i < ld ? "✅" : ""}</div>`; }).join("")}</div>
-      <div class="desc" style="margin-top:6px">Every 7th day is a big chest. Day 28: 💠400 + ⭐30 shards + gear, then the calendar starts again.</div>
-      <button class="b teal full" style="margin-top:8px" data-act="login" ${ready ? "" : "disabled"}>${ready ? `Claim day ${ld + 1}: ${loginTxt(LOGIN[ld])}` : "Come back tomorrow"}</button></div>
-      <h2>Weekly Boss · Iron Colossus</h2><div class="card"><div class="row"><div class="ico">⚙️</div><div class="grow"><div class="name">Iron Colossus <span class="lv">❤️ ${fmt(cs.hp)} · ⚔️ ${cs.atk}</span></div>
-        <div class="desc">It grows with your strongest 3 heroes, so it is always beatable. Destroy it in 8 rounds; every bit of damage counts. No troops are lost. ${W.tries}/2 tries today.</div><div class="desc">This week: <b>${(W.prog || 0).toFixed(1)}</b> Colossus destroyed · best hit ${fmt(W.best)}</div></div></div>
-        ${WB_TIERS.map((t, i) => { const ok = (W.prog || 0) >= t.prog, got = W.claimed[i];
-          return `<div class="row" style="margin-top:6px"><div class="grow desc">${t.prog < 1 ? "Half a Colossus" : t.prog + " Colossus"} → ${costTxt(t.rw)}${t.shards ? ` + ⭐${t.shards}` : ""}</div>${got ? "✅" : `<button class="b ${ok ? "teal" : "alt"}" data-act="wbclaim" data-arg="${i}" ${ok ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}
-        <button class="b full" style="margin-top:8px" data-act="wboss" ${W.tries > 0 && battleTeam().length ? "" : "disabled"}>⚔️ Fight the Colossus</button></div>
-      <h2>Achievements</h2><div class="card">${ACH.map(a => { const v = Math.min(a.n, a.v()), done = v >= a.n, got = S.ach[a.k];
-        return `<div class="row" style="margin:6px 0"><div class="grow"><div class="name" style="font-size:13px">${got ? "✅ " : ""}${a.text} <span class="lv">${v}/${a.n}</span></div><div class="desc">Reward: 💠${a.rw}</div></div>
-          ${got ? "" : `<button class="b ${done ? "teal" : "alt"}" data-act="achclaim" data-arg="${a.k}" ${done ? "" : "disabled"}>Claim</button>`}</div>`; }).join("")}</div>
-      <h2>Daily Quests</h2><p class="note">Resets in ${dur((mid - Date.now()) / 1000)}.</p>`;
-    for (const q of QUESTS) {
-      const p = Math.min(q.n, S.daily.prog[q.k] || 0), done = p >= q.n, got = S.daily.claimed[q.k];
-      h += `<div class="card"><div class="row"><div class="grow"><div class="name">${got ? "✅ " : ""}${q.text}</div><div class="desc">Reward: ${costTxt(q.rw)}</div>
-        <div class="bar"><div class="fill" style="width:${p / q.n * 100}%;background:${done ? "#57c97a" : "#ffc93c"}"></div></div><div class="ptxt">${p}/${q.n}</div></div>
-        ${got ? "" : `<button class="b ${done ? "teal" : "alt"}" data-act="claim" data-arg="${q.k}" ${done ? "" : "disabled"}>Claim</button>`}</div></div>`;
-    }
-    const all = QUESTS.every(q => S.daily.claimed[q.k]);
-    h += `<div class="card" style="border-color:#ffb53a66"><div class="row"><div class="ico">🎁</div><div class="grow"><div class="name">Daily Chest</div>
-      <div class="desc">Claim all quest rewards: Rare+ gear, 💠30 and 3 hero shards</div></div>
-      ${S.daily.chest ? `<div class="desc">Claimed ✅</div>` : `<button class="b" data-act="chest" ${all ? "" : "disabled"}>Open</button>`}</div></div>`;
-    return h;
+    const ld = S.login.day % 28, ready = loginReady(), W = S.wboss, cs = colossusStats(), all = QUESTS.every(q => S.daily.claimed[q.k]);
+    const dqs = QUESTS.map(q => ({ q, p: Math.min(q.n, S.daily.prog[q.k] || 0), got: S.daily.claimed[q.k] })), achs = ACH.map(a => ({ a, p: Math.min(a.n, a.v()), got: S.ach[a.k] }));
+    const tiers = WB_TIERS.map((t, i) => ({ t, i, ok: (W.prog || 0) >= t.prog, got: W.claimed[i] }));
+    const dot = { daily: dqs.some(x => !x.got && x.p >= x.q.n) || (all && !S.daily.chest), login: ready, boss: tiers.some(x => x.ok && !x.got), goals: achs.some(x => !x.got && x.p >= x.a.n) };
+    const line = (text, rw, p, n, got, act, arg) => `<div class="qrow ${got ? "got" : ""}"><div class="grow"><div class="name">${text}</div>${got ? "" : `<div class="bar"><div class="fill" style="width:${Math.min(100, p / n * 100)}%"></div></div>`}<div class="desc">${rw}${got ? "" : `<span>${p}/${n}</span>`}</div></div>
+      ${got ? "✅" : p >= n ? `<button class="b teal" data-act="${act}" data-arg="${arg}">Claim</button>` : ""}</div>`;
+    const order = (x, n) => x.got ? 2 : x.p >= n ? 0 : 1;
+    const h = `<div class="seg" style="margin:4px 0 16px">${[["daily", "Daily"], ["login", "Login"], ["boss", "Boss"], ["goals", "Goals"]].map(([k, t]) => `<button class="${qtab === k ? "on" : ""}" data-act="qtab" data-arg="${k}">${t}${dot[k] ? `<i class="qdot"></i>` : ""}</button>`).join("")}</div>`;
+    if (qtab === "login") return h + `<h2>Login calendar</h2><div class="lcal">${LOGIN.map((r, i) => { const big = (i + 1) % 7 === 0, k = Object.keys(r).find(x => RES[x]);
+        return `<div class="${i < ld ? "got" : i === ld && ready ? "now" : ""} ${big ? "big" : ""}"><small>${i + 1}</small><span>${i < ld ? "✅" : big || r.item ? "🎁" : r.shards ? "⭐" : RES[k].icon}</span><b>${big ? "Chest" : r.item ? "Gear" : fmt(r.shards || r[k])}</b></div>`; }).join("")}</div>
+      <button class="b teal full" data-act="login" ${ready ? "" : "disabled"}>${ready ? `Claim day ${ld + 1}: ${loginTxt(LOGIN[ld])}` : "Come back tomorrow"}</button>`;
+    if (qtab === "boss") return h + `<div class="wbh"><img src="art/colossus.webp" alt=""><div><small>Weekly boss</small><b>Iron Colossus</b><span>❤️ ${fmt(cs.hp)}</span><span>⚔️ ${fmt(cs.atk)}</span></div></div>
+      <p class="note">Deal as much damage as you can in 8 rounds. It adds up all week, and no troops are lost</p>
+      <button class="b full" data-act="wboss" ${W.tries > 0 && battleTeam().length ? "" : "disabled"}>Fight · ${W.tries}/2 left today</button>
+      <h2>Weekly rewards</h2><div class="card">${tiers.map(({ t, i, got }) => line(t.prog < 1 ? "Destroy half of it" : t.prog === 1 ? "Destroy it once" : `Destroy it ${t.prog} times`, `<span>${costTxt(t.rw)}${t.shards ? ` ⭐${t.shards}` : ""}</span>`, Math.min(t.prog, Math.floor((W.prog || 0) * 10) / 10), t.prog, got, "wbclaim", i)).join("")}</div>`;
+    if (qtab === "goals") return h + `<div class="card">${achs.sort((x, y) => order(x, x.a.n) - order(y, y.a.n)).map(({ a, p, got }) => line(a.text, `<span>💠${a.rw}</span>`, p, a.n, got, "achclaim", a.k)).join("")}</div>`;
+    return h + evCard() + `<h2>Daily quests <span class="lv">${Math.floor((mid - Date.now()) / 36e5)}h left</span></h2><div class="card">${dqs.sort((x, y) => order(x, x.q.n) - order(y, y.q.n)).map(({ q, p, got }) => line(q.text, `<span>${costTxt(q.rw)}</span>`, p, q.n, got, "claim", q.k)).join("")}</div>
+      <div class="card"><div class="row"><div class="ico">🎁</div><div class="grow"><div class="name">Daily chest</div><div class="desc">Finish every quest: Rare gear, 💠30, ⭐3</div></div>${S.daily.chest ? "✅" : all ? `<button class="b teal" data-act="chest">Open</button>` : ""}</div></div>`;
   },
   map() {
     const G = REGIONS[S.region] || REGIONS[0], rs = regionStars(S.region), ev = eventNow();
@@ -200,8 +177,8 @@ function evCard() {
   const nx = evOfWeek(), left = (5 - new Date().getDay() + 7) % 7;
   return `<div class="card" style="opacity:.75"><div class="name">${nx.icon} Next weekend: ${nx.name}</div><div class="desc">${nx.text} · starts in ${left} day${left === 1 ? "" : "s"}</div></div>`;
 }
-const enemyRows = en => `<div class="foes">${en.map(e => `<div class="foe" style="--c:${elCol(e.kind)}"><img src="${ART.portrait(e.kind)}" alt=""><b>${e.name}</b><small>❤️ ${fmt(e.hp)}</small><small>⚔️ ${fmt(e.atk)}</small>${weakTo(e.kind) ? `<small class="wk">Weak: ${weakTo(e.kind)}</small>` : ""}</div>`).join("")}</div>
-  ${[...new Set(en.map(e => e.kind))].filter(k => ETRAIT[k]).map(k => `<div class="desc">${ENEMIES[k] ? ENEMIES[k].name : ""}: ${ETRAIT[k]}</div>`).join("")}`;
+const enemyRows = en => `<div class="foes">${en.map(e => `<div class="foe" style="--c:${elCol(e.kind)}"><img src="${ART.portrait(e.art || e.kind)}" alt=""><b>${e.name}</b><small>❤️ ${fmt(e.hp)}</small><small>⚔️ ${fmt(e.atk)}</small>${weakTo(e.kind) ? `<small class="wk">Weak: ${weakTo(e.kind)}</small>` : ""}</div>`).join("")}</div>
+  ${[...new Set(en.filter(e => ETRAIT[e.kind]).map(e => `<div class="desc">${e.name}: ${ETRAIT[e.kind]}</div>`))].join("")}`;
 function stageSheet(n) {
   if (n > S.stage) return toast("Clear the previous camp first");
   openSheet(() => {
@@ -224,7 +201,7 @@ function nodeSheet(id) {
   openSheet(() => {
     const nd = S.nodes.find(n => n.id === +id); if (!nd) return `<div class="desc">This resource is depleted.</div>`;
     const t = NODE_TYPES[nd.type], who = Object.keys(S.gathers).find(h => S.gathers[h].nodeId === nd.id);
-    let h = `<div class="name" style="font-size:18px">${t.icon} ${t.name}</div><div class="desc" style="margin:4px 0 10px">${RES[nd.type].icon} ${fmt(nd.amount)} ${RES[nd.type].name} · ⏱ ${dur(GATHER_TIME)}</div>`;
+    let h = `<div class="stitle2">${t.icon} ${t.name}</div><div class="desc" style="margin:4px 0 10px">${RES[nd.type].icon} ${fmt(nd.amount)} ${RES[nd.type].name} · ⏱ ${dur(GATHER_TIME)}</div>`;
     if (who) return h + `<div class="desc">${HEROES[who].name} topluyor…</div>${bar("g:" + who)}`;
     const free = Object.keys(S.heroes).filter(available);
     h += free.length ? `<div class="desc" style="margin-bottom:6px">Who should go? (Gathering heroes can't fight.)</div>` : `<div class="desc">All heroes are busy.</div>`;
@@ -242,8 +219,8 @@ const ACT = {
     SND.play("build"); qAdd("build"); pay(cost); S.build = { key: k, start: Date.now(), end: Date.now() + BUILDINGS[k].time * Math.pow(TIME_GROWTH, lv - 1) * 1000 };
     toast(`🔨 ${BUILDINGS[k].name} upgrade started`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
-  blist() { openSheet(() => `<h2>Buildings</h2><p class="note">One upgrade at a time. Buildings can't exceed the Command Center's level.</p>${Object.keys(BUILDINGS).map(buildingCard).join("")}
-    <button class="b alt" data-act="reset" style="margin:14px auto;display:block;opacity:.5">Reset progress</button>`); },
+  blist() { openSheet(() => `<div class="stitle2">Buildings</div>${Object.keys(BUILDINGS).map(buildingCard).join("")}`); },
+  qtab(k) { qtab = k; render(); $("view").scrollTop = 0; },
   bsheet(k) { openSheet(() => buildingCard(k) + (k === "lab" ? researchHtml() : "")); },
   lab() { openSheet(() => buildingCard("lab") + researchHtml()); },
   research(k) {
@@ -262,16 +239,16 @@ const ACT = {
     if (S.stage <= TOWER_UNLOCK) return toast(`The Endless Tower opens after Camp ${TOWER_UNLOCK}`);
     towerCheck();
     openSheet(() => { const f = S.tower.floor + 1, rw = evBoost(towerReward(f), false);
-      return `<div class="name" style="font-size:18px">☠️ Endless Tower · Floor ${f}${f % 5 ? "" : " · Boss"}</div>
-      <div class="desc" style="margin:4px 0 10px">This week: floor ${S.tower.floor} cleared · best ever: ${S.tower.best} · the tower resets every Monday and every floor pays again</div>
+      return `<div class="stitle2">Endless Tower · Floor ${f}${f % 5 ? "" : " · Boss"}</div>
+      <div class="desc" style="margin:4px 0 10px">This week: floor ${S.tower.floor} cleared · best: ${S.tower.best} · resets every Monday</div>
       ${enemyRows(towerEnemies(f))}
       <div class="desc" style="margin:10px 0">Reward: ${costTxt(rw)}${f % 5 ? "" : " + gear + ⭐3 hero shards"}</div>
-      <button class="b full" data-act="towerfight" ${battleTeam().length && energy() >= towerCost(f) ? "" : "disabled"}>⚔️ Climb · ⚡${towerCost(f)}</button>`; });
+      <button class="b full" data-act="towerfight" ${battleTeam().length && energy() >= towerCost(f) ? "" : "disabled"}>Climb · ⚡${towerCost(f)}</button>`; });
   },
   dungeon() {
     if (S.stage <= 5) return toast("Dungeons open after Camp 5");
-    openSheet(() => `<div class="name" style="font-size:18px">🗝️ Daily Dungeons</div>
-      <div class="desc" style="margin:4px 0 10px">${dngRuns()}/${DNG_RUNS} runs left today · a different dungeon opens each day, all of them on Sunday</div>
+    openSheet(() => `<div class="stitle2">Daily Dungeons</div>
+      <div class="desc" style="margin:4px 0 10px">${dngRuns()}/${DNG_RUNS} runs left today · all dungeons open on Sunday</div>
       ${DUNGEONS.map((g, d) => `<div class="card" style="padding:10px;margin:6px 0;opacity:${dngOpen(d) ? 1 : .5}"><div class="name">${g.icon} ${g.name} <span class="lv">${dngOpen(d) ? "Open today" : "Opens " + g.days.slice(0, 2).map(x => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join("/")}</span></div>
         ${dngOpen(d) ? `<div class="btns" style="margin-top:6px">${DNG_CAMP.map((c, l) => `<button class="b ${S.stage > c ? "teal" : "alt"}" style="flex:1;padding:6px 4px;font-size:12px" data-act="dngfight" data-arg="${d * 10 + l}" ${S.stage > c && dngRuns() > 0 ? "" : "disabled"}>${S.stage > c ? `Lv ${l + 1}<br>${costTxt(evBoost(g.rw(l), true))}${g.shards ? ` ⭐${g.shards[l]}` : ""}` : `🔒 Camp ${c}`}</button>`).join("")}</div>` : ""}</div>`).join("")}`);
   },
@@ -281,17 +258,17 @@ const ACT = {
     expCheck();
     openSheet(() => {
       const e = S.exp, run = e.run;
-      let h = `<div class="name" style="font-size:18px">🧭 Expedition</div>
-        <div class="desc" style="margin:4px 0 10px">${EXP_FLOORS} battles in a row. Hero HP carries over: after a win the living rest 20% and the fallen get up with 10%. Lose a battle and the run ends. After every win pick 1 of 3 boons. Every floor cleared pays at the end · best: ${e.best}</div>`;
+      let h = `<div class="stitle2">Expedition</div>
+        <div class="desc" style="margin:4px 0 10px">${EXP_FLOORS} battles in a row. Hero HP carries over. Pick a boon after every win. Rewards are paid when the run ends · best: ${e.best}</div>`;
       if (!run) return h + `<div class="desc">Full run reward: ${costTxt(expReward(EXP_FLOORS))} + ⭐5 shards + gear</div>
-        <button class="b full" style="margin-top:10px" data-act="expstart" ${e.runs > 0 ? "" : "disabled"}>🧭 Start · ${e.runs} run left today</button>`;
+        <button class="b full" style="margin-top:10px" data-act="expstart" ${e.runs > 0 ? "" : "disabled"}>Start · ${e.runs} run left today</button>`;
       const bo = Object.keys(run.boons);
       h += `<div class="card"><div class="name">Team</div><div class="desc">${battleTeam().map(id => `${HEROES[id].name} ${Math.round((run.hp[id] ?? 1) * 100)}%`).join(" · ")}</div>
         <div class="desc">Boons: ${bo.length ? bo.map(k => BOONS[k].name + (run.boons[k] > 1 ? " x" + run.boons[k] : "")).join(" · ") : "none yet"}</div></div>`;
       if (run.pick) return h + `<div class="desc">Pick a boon:</div>` + run.pick.map(k => `<button class="b teal full" style="margin-top:8px" data-act="exppick" data-arg="${k}"><b>${BOONS[k].name}</b><br><small>${BOONS[k].text}</small></button>`).join("");
       const f = run.f + 1;
       return h + `<div class="name" style="margin-top:8px">Floor ${f}/${EXP_FLOORS}${f % 5 ? "" : " · Boss"}</div>${enemyRows(expEnemies(f))}
-        <button class="b full" style="margin-top:10px" data-act="expfight">⚔️ Fight</button>
+        <button class="b full" style="margin-top:10px" data-act="expfight">Fight</button>
         <button class="b alt full" style="margin-top:8px" data-act="expquit">Leave and take the rewards (${costTxt(expReward(run.f))})</button>`;
     });
   },
@@ -374,7 +351,7 @@ const ACT = {
     openSheet(() => {
       const cur = itemById(S.heroes[hid].eq[sl]);
       const list = S.inv.filter(i => i.slot === sl && i.id !== (cur && cur.id)).sort((a, b) => itemPower(b) - itemPower(a));
-      let h = `<div class="name" style="font-size:18px">${HEROES[hid].name} · ${SLOTS[sl].icon} ${SLOTS[sl].name}</div>`;
+      let h = `<div class="stitle2">${HEROES[hid].name} · ${SLOTS[sl].icon} ${SLOTS[sl].name}</div>`;
       h += cur ? `<h2 style="margin-top:12px">Equipped</h2>` + itemRow(cur, `<button class="b alt" data-act="unequip" data-arg="${hid}:${sl}">Remove</button>`) : `<p class="note" style="margin-top:8px">This slot is empty.</p>`;
       h += `<h2 style="margin-top:12px">${SLOTS[sl].name}s in bag</h2>`;
       h += list.length ? list.map(it => itemRow(it, `<button class="b teal" data-act="equip" data-arg="${hid}:${sl}:${it.id}">Equip</button>`)).join("")
@@ -392,7 +369,7 @@ const ACT = {
   bag() {
     openSheet(() => {
       const list = [...S.inv].sort((a, b) => b.rarity - a.rarity || itemPower(b) - itemPower(a));
-      return `<div class="name" style="font-size:18px">🎒 Bag</div><p class="note" style="margin-top:6px">Salvage unused items for scrap and Ki crystals.</p>` +
+      return `<div class="stitle2">Bag</div><p class="note" style="margin-top:6px">Salvage unused items for scrap and Ki crystals.</p>` +
         (list.length ? list.map(it => itemRow(it, ownerOf(it.id) ? "" : `<button class="b alt" data-act="salvage" data-arg="${it.id}">Salvage<br><small>${costTxt(salvageValue(it))}</small></button>`)).join("") : `<p class="note">Bag is empty.</p>`);
     });
   },
@@ -414,7 +391,7 @@ const ACT = {
     render(); save();
   },
   storylist() {
-    openSheet(() => `<div class="name" style="font-size:18px">📖 Story</div><p class="note" style="margin-top:6px">Replay the scenes you have seen.</p>` +
+    openSheet(() => `<div class="stitle2">Story</div><p class="note" style="margin-top:6px">Replay the scenes you have seen.</p>` +
       Object.keys(STORY).filter(k => S.story[k]).map(k => `<button class="b alt full" style="margin:4px 0;text-align:left" data-act="replay" data-arg="${k}">▶ ${STORY[k].title}</button>`).join(""));
   },
   replay(k) { closeSheet(); playStory(k); },
@@ -448,7 +425,7 @@ const ACT = {
     openSheet(() => summonHtml(res)); if (S.tab === "heroes") render(); save();
   },
   settings() {
-    openSheet(() => `<div class="name" style="font-size:18px">⚙️ Settings</div>
+    openSheet(() => `<div class="stitle2">Settings</div>
       ${[["sfx", "🔊 Sound effects"], ["music", "🎵 Music"]].map(([k, t]) => `<div class="card" style="margin-top:10px"><div class="row"><div class="grow name">${t}</div>
         <button class="b ${S.opts[k] ? "teal" : "alt"}" data-act="opt" data-arg="${k}">${S.opts[k] ? "On" : "Off"}</button></div></div>`).join("")}
       <button class="b alt" data-act="reset" style="margin:14px auto;display:block;opacity:.5">Reset progress</button>`);

@@ -341,3 +341,23 @@
   #btop .b { min-width: 44px; min-height: 36px; }
   #sheetBox .fgrid ~ .b.full { position: sticky; bottom: 0; z-index: 2; }
   @media (max-height: 700px) { .fcells button { height: 60px; } .fcells img { height: 54px; } }
+
+  /* lists: buildings, research, army, quests, arena */
+  h2 { font-size: 18px; letter-spacing: 0; text-transform: none; margin: 16px 0 8px; } h2::before, h2::after { display: none; } h2 .lv { letter-spacing: 0; font-size: 13px; }
+  .bpic { width: 72px; height: 72px; object-fit: contain; margin: -4px 0; }
+  .upb { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 12px; padding: 8px 16px; }
+  .trp { text-align: right; } .trp b { display: block; font-size: 22px; line-height: 1.1; } .trp small, .arh small { font-size: 11px; color: var(--t2); }
+  .trb { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 12px; } .trb .b { padding: 8px 4px; } .trb b, .trb small { display: block; } .trb small { margin-top: 4px; font-size: 11px; font-weight: 500; color: var(--t2); }
+  .qrow { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--edge); } .qrow:last-child { border: 0; } .qrow .name { font-size: 14px; } .qrow .bar { height: 6px; margin: 8px 0 4px; } .qrow .desc { display: flex; justify-content: space-between; } .qrow.got { min-height: 48px; opacity: .5; } .qrow > .ic, .row > .ic { width: 24px; height: 24px; }
+  .seg button { position: relative; } .qdot { position: absolute; top: 6px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--crim); }
+  .lcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 16px; } .lcal > div { position: relative; padding: 20px 0 8px; border: 1px solid var(--edge); border-radius: 12px; background: #141826d9; text-align: center; } .lcal small { position: absolute; top: 4px; left: 8px; font-size: 11px; color: var(--t2); } .lcal .ic { width: 28px; height: 28px; } .lcal b { display: block; margin-top: 4px; font-size: 11px; }
+  .lcal .big { border-color: #f1d28a66; background: #3a301cd9; } .lcal .now { border: 2px solid var(--champ); } .lcal .got { opacity: .45; }
+  .wbh { position: relative; height: 220px; overflow: hidden; border: 1px solid var(--edge); border-radius: 20px; margin-bottom: 12px; background: linear-gradient(90deg, #0b0d15d9 30%, #0b0d1526), url(../art/bg-waste.jpg) center 70% / cover; } .wbh > img { position: absolute; right: -8px; bottom: -12px; height: 224px; } .wbh > div { position: absolute; left: 16px; bottom: 16px; } .wbh b { display: block; font-size: 22px; line-height: 1.2; width: 120px; margin-bottom: 8px; } .wbh small { color: var(--champ); font-size: 12px; } .wbh span { display: block; font-size: 14px; line-height: 1.6; }
+  .arh { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; } .arh > :last-child { text-align: right; } .arh b { display: block; font-size: 20px; line-height: 1.1; }
+  .rival { display: flex; align-items: center; gap: 12px; } .rival .b { min-width: 80px; min-height: 44px; }
+
+  /* title screen */
+  #splash { position: fixed; inset: 0; z-index: 50; width: 100%; padding: 0; border: 0; overflow: hidden; color: #fff; background: linear-gradient(#0b0d1500 40%, #0b0d15 82%), url(../art/bg-shrine.jpg) center / cover; transition: opacity .4s; } #splash.out { opacity: 0; pointer-events: none; }
+  .strio img { position: absolute; bottom: 25%; left: 50%; height: 56%; transform: translateX(-50%); filter: drop-shadow(0 8px 16px #000a); } .strio img:nth-child(1) { left: 16%; height: 50%; } .strio img:nth-child(2) { left: 84%; height: 54%; }
+  #splash::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, #0b0d15 42%); }
+  .slogo, .stap { position: absolute; z-index: 1; left: 0; right: 0; text-align: center; } .slogo { bottom: 17%; font-size: clamp(48px, 16vw, 88px); line-height: 1; font-weight: 700; color: var(--champ); text-shadow: 0 2px 0 #3b2808, 0 4px 20px #000; } .stap { bottom: 9%; font-size: 16px; font-weight: 500; }
