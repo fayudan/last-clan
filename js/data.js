@@ -174,6 +174,10 @@ const STORY = {
     [null, "To be continued..."],
   ] },
 };
+// scenes in the order they happen: [key, background, when it plays, who is on the card]
+const SCENES = [["intro", "village", "Prologue", "miku"], ["iwao", "waste", "Camp 2", "iwao"], ["hotaru", "waste", "Camp 4", "hotaru"], ["boss5", "waste", "Camp 5", "boss"], ["boss5_after", "waste", "Camp 5", "miku"], ["shiden", "waste", "Camp 6", "shiden"],
+  ["boss10", "waste", "Camp 10", "fang"], ["boss10_after", "waste", "Camp 10", "miku"], ["end12", "waste", "Camp 12", "kagari"], ["valley13", "valley", "Camp 13", "shiden"], ["boss15", "valley", "Camp 15", "warlord"], ["boss15_after", "valley", "Camp 15", "iwao"],
+  ["boss20", "valley", "Camp 20", "warlord"], ["boss20_after", "valley", "Camp 20", "hotaru"], ["boss24", "arena", "Camp 24", "violet"], ["end24", "arena", "Camp 24", "miku"], ["colossus", "waste", "Weekly boss", "colossus"], ["colossus_after", "waste", "Weekly boss", "hotaru"]];
 const STORY_PRE = { 5: "boss5", 10: "boss10", 13: "valley13", 15: "boss15", 20: "boss20", 24: "boss24" };                                        // savaştan önce
 const STORY_POST = { 2: "iwao", 4: "hotaru", 5: "boss5_after", 6: "shiden", 10: "boss10_after", 12: "end12", 15: "boss15_after", 20: "boss20_after", 24: "end24" }; // ilk zaferden sonra
 
@@ -196,29 +200,34 @@ function bondFx(id, ids) {
 }
 
 const BUILDINGS = {
-  hq:       { name: "Command Center",  icon: "🏚️", cost: { scrap: 120, food: 60 },   time: 20 },
-  scrap:    { name: "Scrap Workshop",  icon: "🔧", cost: { scrap: 40, food: 20 },    time: 6 },
-  food:     { name: "Hydroponic Farm", icon: "🌱", cost: { scrap: 45 },              time: 6 },
-  reactor:  { name: "Ki Reactor",      icon: "⚡", cost: { scrap: 90, food: 40 },    time: 10 },
-  barracks: { name: "Barracks",        icon: "⛺", cost: { scrap: 70, food: 70 },    time: 8 },
-  dojo:     { name: "Dojo",            icon: "⛩️", cost: { scrap: 90, crystal: 10 }, time: 10 },
-  lab:      { name: "Laboratory",      icon: "🔬", cost: { scrap: 80, crystal: 15 }, time: 10 },
+  hq:       { name: "Command Center",  icon: "🏚️", cost: { scrap: 180, food: 100 },  time: 20 },
+  scrap:    { name: "Scrap Workshop",  icon: "🔧", cost: { scrap: 60, food: 30 },    time: 6 },
+  food:     { name: "Hydroponic Farm", icon: "🌱", cost: { scrap: 70 },              time: 6 },
+  reactor:  { name: "Ki Reactor",      icon: "⚡", cost: { scrap: 130, food: 80 },   time: 10 },
+  barracks: { name: "Barracks",        icon: "⛺", cost: { scrap: 100, food: 100 },  time: 8 },
+  dojo:     { name: "Dojo",            icon: "⛩️", cost: { scrap: 130, food: 90 },   time: 10 },
+  lab:      { name: "Laboratory",      icon: "🔬", cost: { scrap: 120, food: 100 },  time: 10 },
 };
-// Economy, tuned with araclar/ekonomi-sim.js: costs grow faster than income, so the first day is quick and later levels take longer.
-// 24 camps take an active player about 10 days; Ki crystals come mostly from playing, not from waiting
-const COST_GROWTH = 1.55, TIME_GROWTH = 1.6, MAX_BUILD = 12 * 3600, HERO_GROWTH = 1.7;
-const buildTime = k => Math.min(MAX_BUILD, BUILDINGS[k].time * Math.pow(TIME_GROWTH, S.b[k] - 1));
+// Economy, tuned with araclar/ekonomi-bot.js (it plays the real game and its real battles day by day).
+// Every price is base x level^power: cheap at first, then a little longer each level, and never out of reach.
+// Income grows about level^1.6, so each level takes more hours of production than the last
+const POW = { build: 3.2, hero: 4, troop: 2, tlv: 3, tech: 3.2, time: 2.4, techTime: 2.9 }, MAX_BUILD = 12 * 3600;
+const nice = (v, d = 2) => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - d + 1)); return Math.round(v / p) * p; };   // keeps d significant digits
+const costAt = (base, lv, pow) => { const c = {}; for (const r in base) c[r] = nice(base[r] * Math.pow(lv, pow), 3); return c; };
+const buildCost = k => costAt(BUILDINGS[k].cost, S.b[k], POW.build);
+const buildTime = k => Math.min(MAX_BUILD, BUILDINGS[k].time * Math.pow(S.b[k], POW.time));
 const idleRate = lv => lv * Math.pow(1.06, lv - 1) * (1 + 0.03 * (S.stage - 1));   // every camp won adds 3%
-// a reward worth this many hours of production (two significant digits), never below min: fixed amounts lose their value as the base grows
-const worth = (r, hours, min) => { if (!hours) return min; const v = prodRate[r]() * 3600 * hours, p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.max(min, Math.round(v / p) * p); };
+// a reward worth this many hours of production, never below min: fixed amounts lose their value as the base grows
+const worth = (r, hours, min) => Math.max(min, nice(prodRate[r]() * 3600 * hours));
 
 const prodRate = { scrap: () => idleRate(S.b.scrap) * (1 + 0.1 * techLv("recycle")), food: () => 0.8 * idleRate(S.b.food) * (1 + 0.1 * techLv("hydro")),
-  crystal: () => (4 + S.b.reactor) / 3600 * (1 + 0.1 * techLv("refine")) };
-const upkeep = () => 0.01 * troopTotal();   // food per second the army eats
+  crystal: () => (4 + 0.5 * S.b.reactor) / 3600 * (1 + 0.1 * techLv("refine")) };
+const upkeep = () => 0.15 * prodRate.food() * troopTotal() / troopCap();   // a full army eats 15% of the farm
 const netRate = r => prodRate[r]() - (r === "food" ? upkeep() : 0);
 const hungry = () => S.res.food <= 0 && troopTotal() > 0;
 const troopCap = () => 20 + 15 * (S.b.barracks - 1);
 const trainSpeed = () => (1 + 0.25 * (S.b.barracks - 1)) * (1 + 0.15 * techLv("drill"));
+const TRAIN_TIME = 6;   // seconds per troop
 const heroCap = () => 5 * S.b.dojo;
 
 // Asker türleri (karşı sınıf üçgeni: Kılıççı > Nişancı > Muhafız > Kılıççı)
@@ -228,9 +237,9 @@ const TROOPS = {
   shield: { name: "Guardian", icon: "🛡️", kind: "troopShield", hp: 65, dmg: 0.55, cost: { food: 10, scrap: 10 }, desc: "Backs your heroes: +0.8% hero HP each." },
 };
 const tMul = ty => 1 + 0.15 * ((S.tlv[ty] || 1) - 1);   // troop level bonus to hp and damage
-const tlvCost = ty => costAt({ scrap: 150, food: 100 }, S.tlv[ty] || 1, 1.7);
-const troopCost = (ty, n) => { const c = {}; for (const r in TROOPS[ty].cost) c[r] = Math.ceil(TROOPS[ty].cost[r] * Math.pow(1.25, S.b.barracks - 1)) * n; return c; };
-const healCost = n => ({ food: Math.ceil(3 * Math.pow(1.25, S.b.barracks - 1)) * n });
+const tlvCost = ty => costAt({ scrap: 120, food: 90 }, S.tlv[ty] || 1, POW.tlv);
+const troopCost = (ty, n) => { const c = {}; for (const r in TROOPS[ty].cost) c[r] = nice(TROOPS[ty].cost[r] * Math.pow(S.b.barracks, POW.troop)) * n; return c; };
+const healCost = n => ({ food: nice(3 * Math.pow(S.b.barracks, POW.troop)) * n });
 const healable = () => Math.max(0, Math.min(Object.values(S.wounded).reduce((a, b) => a + b, 0), troopCap() - troopTotal() - (S.train ? S.train.n : 0)));
 const troopTotal = (t = S.troops) => Object.values(t).reduce((a, b) => a + b, 0);
 const troopTxt = (t = S.troops) => Object.keys(TROOPS).filter(k => t[k]).map(k => `${TROOPS[k].icon}${t[k]}`).join(" ") || "no troops";
@@ -249,18 +258,18 @@ const TECH = {
 };
 const techLv = k => (S.research && S.research[k]) || 0;
 const techMax = () => Math.min(10, S.b.lab);
-const techCost = k => costAt({ crystal: 15, scrap: 100 }, techLv(k) + 1, 1.5);
-const techTime = k => 15 * Math.pow(1.8, techLv(k));
+const techCost = k => ({ ...costAt({ scrap: 300, food: 240 }, techLv(k) + 1, POW.tech), crystal: 8 * (techLv(k) + 1) });
+const techTime = k => 20 * Math.pow(techLv(k) + 1, POW.techTime);
 
 // Yıldızlar
 const STAR_SHARDS = [10, 20, 40, 80];
-const starCost = st => ({ crystal: 30 * st });
+const starCost = st => ({ crystal: [60, 120, 240, 480][st - 1] });
 const starTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
 
 // Arena
 const RIVAL_CLANS = ["Black Fox Clan", "Rust Gears", "Night Ravens", "Ash Knights", "Neon Serpents", "Iron Lotus", "Silent Avalanche", "Crimson Mist"];
 const league = r => r < 1100 ? ["Bronze", "🥉"] : r < 1300 ? ["Silver", "🥈"] : r < 1600 ? ["Gold", "🥇"] : ["Diamond", "💎"];
-const ARENA_UNLOCK = 3;
+const ARENA_UNLOCK = 3, ARENA_CRYSTAL = 15;
 
 // ---- Etkinlikler: giriş ödülü, başarımlar, haftalık boss ----
 // 28-day calendar: each week pays more, every 7th day is a big one (day 28 is the jackpot)
@@ -373,7 +382,7 @@ const TOWER_UNLOCK = 10;
 const towerCamp = f => { const c = Math.min(STAGE_COUNT, f + 4); return f % 5 ? c : Math.min(STAGE_COUNT, Math.ceil(c / 5) * 5); };
 const towerMul = f => Math.pow(1.05, Math.max(0, f + 4 - STAGE_COUNT));
 const towerCost = f => f % 5 ? 6 : 10;
-const towerReward = f => ({ crystal: 8 + 2 * f, scrap: worth("scrap", 0.25, Math.round(60 * Math.pow(1.12, Math.min(f, 40)))) });
+const towerReward = f => ({ crystal: f % 5 ? 8 : 40, ...(f % 2 ? { scrap: worth("scrap", f % 5 ? 0.15 : 0.5, 200) } : { food: worth("food", f % 5 ? 0.15 : 0.5, 160) }) });
 function towerEnemies(f) { const m = towerMul(f); return stageEnemies(towerCamp(f)).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) })); }
 function towerCheck() { const t = S.tower, wk = weekKey(); if (t.week !== wk) Object.assign(t, { week: wk, floor: 0 }); }
 // weekend events (Fri-Sun), a different one each week
@@ -404,13 +413,13 @@ function expEnemies(f) {
   const raw = expRaw(f), n = f % 5 ? Math.min(STAGE_COUNT, raw) : raw >= STAGE_COUNT ? STAGE_COUNT : Math.max(5, Math.floor(raw / 5) * 5), m = Math.pow(1.12, Math.max(0, raw - STAGE_COUNT)) * (1 + 0.06 * f);
   return stageEnemies(n).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) }));
 }
-const expReward = f => evBoost({ crystal: 12 * f, scrap: Math.round(stageReward(Math.max(1, S.stage - 1), false).scrap * 0.12 * f) }, false);
+const expReward = f => evBoost({ crystal: 10 * f, scrap: worth("scrap", 0.15 * f, 100 * f), food: worth("food", 0.15 * f, 80 * f) }, false);
 function expCheck() { const e = S.exp, today = new Date().toDateString(); if (e.date !== today) Object.assign(e, { date: today, runs: 1 }); }
 // weekday dungeons: one resource per day (all three on Sunday), 3 runs a day, 3 difficulty levels
 const DUNGEONS = [
-  { k: "scrap", name: "Scrapyard Vault", icon: "🔩", days: [1, 4, 0], rw: l => ({ scrap: worth("scrap", 0.5 + 0.25 * l, [600, 1600, 4000][l]) }) },
-  { k: "food", name: "Ration Depot", icon: "🥫", days: [2, 5, 0], rw: l => ({ food: worth("food", 0.5 + 0.25 * l, [600, 1600, 4000][l]) }) },
-  { k: "ki", name: "Ki Spring", icon: "💠", days: [3, 6, 0], rw: l => ({ crystal: [30, 70, 140][l] }), shards: [1, 2, 4] },
+  { k: "scrap", name: "Scrapyard Vault", bg: "waste", days: [1, 4, 0], rw: l => ({ scrap: worth("scrap", 0.5 + 0.25 * l, [600, 1600, 4000][l]) }) },
+  { k: "food", name: "Ration Depot", bg: "village", days: [2, 5, 0], rw: l => ({ food: worth("food", 0.5 + 0.25 * l, [600, 1600, 4000][l]) }) },
+  { k: "ki", name: "Ki Spring", bg: "shrine", days: [3, 6, 0], rw: l => ({ crystal: [20, 40, 70][l] }), shards: [1, 2, 4] },
 ];
 const DNG_CAMP = [5, 10, 20], DNG_RUNS = 3;
 const dngOpen = d => DUNGEONS[d].days.includes(new Date().getDay());

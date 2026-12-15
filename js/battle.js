@@ -45,16 +45,18 @@ const allyHeroes = u => allies(u).filter(x => x.isHero);
 const findHero = (id, side) => B.units.find(x => x.kind === id && x.isHero && x.hp > 0 && (!side || x.side === side));
 
 // ---- 3x3 grid per side. cell = col * 3 + row, col 0 = back, col 2 = front ----
-const FRONT_FIRST = [7, 6, 8, 4, 3, 5, 1, 0, 2], BACK_FIRST = [1, 0, 2, 4, 3, 5, 7, 6, 8];
+const FRONT_FIRST = [7, 6, 8, 3, 5, 4, 1, 0, 2], BACK_FIRST = [1, 0, 2, 4, 3, 5, 7, 6, 8];
+const WIDE = ["boss", "warlord", "violet"];
 const isRanged = k => COMBAT[k].range > 60;
 const colOf = cell => Math.floor(cell / 3);
 function cellXY(side, cell) {
-  const half = B.W / 2, x = half * (0.2 + colOf(cell) * 0.3), y = B.gTop + 40 + (cell % 3) * (B.gBot - B.gTop - 40) / 2.4;
+  const half = B.W / 2, x = half * (0.18 + colOf(cell) * 0.275), y = B.gTop + 40 + (cell % 3) * (B.gBot - B.gTop - 40) / 2.4;
   return [side === "p" ? x : B.W - x, y];
 }
 // melee kinds fill the front first, ranged the back; cells already in `used` are skipped
 function autoCells(kinds, used = new Set()) {
-  return kinds.map(k => { const c = (isRanged(k) ? BACK_FIRST : FRONT_FIRST).find(i => !used.has(i)); used.add(c); return c; });
+  const back = kinds.some(k => WIDE.includes(k)) ? [0, 2, 1, 3, 5, 4, 6, 8, 7] : BACK_FIRST;   // nobody stands behind a big boss
+  return kinds.map(k => { const c = (isRanged(k) ? back : FRONT_FIRST).find(i => !used.has(i)); used.add(c); return c; });
 }
 function teamCells(team) {
   const used = new Set(), out = {};
@@ -70,7 +72,8 @@ function troopBonus(t, own) {
 }
 const pct = v => `+${Math.round(v * 100)}%`;
 function unitAt(kind, side, hp, atk, cell, extra = {}) {
-  const [x, y] = cellXY(side, cell);
+  let [x, y] = cellXY(side, cell);
+  if (side === "e" && WIDE.includes(kind)) x = Math.min(B.W - 64, Math.max(x, B.W / 2 - 16 + ART.ahead(extra.art || kind) * (ART.SCALE[kind] || 1) * BS));   // wide bosses keep to their own half
   return makeUnit(kind, side, hp, atk, x, y, Object.assign({ cell, hx: x, hy: y }, extra));
 }
 function addHeroes(side, list, statsOf, cells, bonus = { atk: 0, hp: 0, ki: 0 }) {
@@ -136,7 +139,7 @@ function startBattle(n) {
   S.en.v -= enCost(n); B.stage = n; save();
   addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
   const en = stageEnemies(n), cells = autoCells(en.map(e => e.kind));
-  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: WIDE.includes(e.kind) })));
   openBattleUI();
 }
 function startDungeon(a) {
@@ -147,7 +150,7 @@ function startDungeon(a) {
   S.en.v -= 6; B.dng = a; save();
   addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
   const en = stageEnemies(DNG_CAMP[l]), cells = autoCells(en.map(e => e.kind));
-  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: WIDE.includes(e.kind) })));
   openBattleUI();
 }
 function startTower() {
@@ -157,7 +160,7 @@ function startTower() {
   S.en.v -= towerCost(f); B.floor = f; save();
   addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
   const en = towerEnemies(f), cells = autoCells(en.map(e => e.kind));
-  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: WIDE.includes(e.kind) })));
   openBattleUI();
 }
 function startExpedition() {
@@ -170,7 +173,7 @@ function startExpedition() {
   addHeroes("p", team, heroStats, teamCells(team), { atk: tb.atk + 0.15 * n("atk"), hp: tb.hp + 0.2 * n("hp"), ki: tb.ki });
   for (const u of pSide()) { u.hp = Math.max(1, Math.round(u.maxHp * (run.hp[u.kind] ?? 1))); u.energy = Math.min(100, u.energy + 35 * n("ki")); u.spd += 12 * n("spd"); }
   const en = expEnemies(f), cells = autoCells(en.map(e => e.kind));
-  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: ["boss", "warlord", "violet"].includes(e.kind) })));
+  en.forEach((e, i) => B.units.push(unitAt(e.kind, "e", e.hp, e.atk, cells[i], { name: e.name, art: e.art, boss: WIDE.includes(e.kind) })));
   openBattleUI();
   if (n("ambush")) for (const u of eSide()) { u.broken = 1; u.tough = 0; }
 }
@@ -790,7 +793,7 @@ function endBattle(win) {
     const delta = win ? 18 + Math.max(0, Math.round((rv.rating - S.arena.rating) / 10)) : -12;
     S.arena.rating = Math.max(0, S.arena.rating + delta);
     let rewards = "";
-    if (win) { S.arena.wins++; S.res.crystal += 20; rewards = `${rwChips({ crystal: 20 })}<div class="desc" style="margin-top:4px">${giveShards(2)}</div>`; qAdd("win"); }
+    if (win) { S.arena.wins++; S.res.crystal += ARENA_CRYSTAL; rewards = `${rwChips({ crystal: ARENA_CRYSTAL })}<div class="desc" style="margin-top:4px">${giveShards(2)}</div>`; qAdd("win"); }
     const lg = league(S.arena.rating);
     html = `<h2 class="rt">${win ? "Arena victory" : "Arena defeat"}</h2><div>Rating: ${S.arena.rating} (${delta > 0 ? "+" : ""}${delta}) · ${lg[1]} ${lg[0]}</div>${rewards}
       <div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;

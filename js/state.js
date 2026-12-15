@@ -14,7 +14,6 @@ let S = newState();
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => n >= 1e6 ? +(n / 1e6).toFixed(1) + "M" : n >= 1e5 ? Math.floor(n / 1e3) + "K" : n >= 1e4 ? +(n / 1e3).toFixed(1) + "K" : Math.floor(n).toLocaleString("en-US");
-const costAt = (base, lv, g = COST_GROWTH) => { const c = {}; for (const r in base) c[r] = Math.ceil(base[r] * Math.pow(g, lv - 1)); return c; };
 const canPay = c => Object.keys(c).every(r => S.res[r] >= c[r]);
 const pay = c => { for (const r in c) S.res[r] -= c[r]; };
 const costTxt = c => Object.keys(c).map(r => `${RES[r].icon}${fmt(c[r])}`).join(" ");
@@ -56,7 +55,7 @@ function itemRow(it, buttons = "") {
   return `<div class="item" style="--rc:${RARITY[it.rarity].color}"><div style="font-size:22px">${SLOTS[it.slot].icon}</div><div class="grow">
     <div class="nm">${it.name} <span class="lv">Lv ${it.lvl} · ${RARITY[it.rarity].name}</span></div><div class="st">${itemStats(it)}${o ? ` · on ${HEROES[o].name}` : ""}</div></div>${buttons}</div>`;
 }
-const salvageValue = it => ({ scrap: Math.round(30 * RARITY[it.rarity].mul * it.lvl), ...(it.rarity ? { crystal: [0, 1, 3, 8][it.rarity] } : {}) });
+const salvageValue = it => ({ scrap: worth("scrap", 0.03 * RARITY[it.rarity].mul, 30), ...(it.rarity ? { crystal: [0, 1, 3, 8][it.rarity] } : {}) });
 
 // ---- günlük görevler ----
 function dailyCheck() {
@@ -79,12 +78,14 @@ function playStory(key, then) {
   const sc = STORY[key]; if (!sc) { if (then) then(); return; }
   S.story[key] = true; save();
   ST = { sc, i: 0, then, typing: null, full: "" };
-  $("stTitle").textContent = sc.title; $("story").hidden = false; showLine();
+  $("stTitle").textContent = sc.title; $("story").style.setProperty("--bg", `url(../art/bg-${(SCENES.find(s => s[0] === key) || SCENES[0])[1]}.jpg)`); $("stPic").hidden = true; $("story").hidden = false; showLine();
 }
 function showLine() {
   const [who, text] = ST.sc.lines[ST.i];
-  let pic = null; if (who) try { pic = ART.portrait(who); } catch (e) {} // non-humanoid speakers (colossus) have no portrait
-  $("stPic").hidden = !pic; if (pic) $("stPic").src = pic;
+  // the speaker stands over the scene; while the narrator talks, the last one steps back into the dark
+  const pic = who && `art/${who}${HEROES[who] ? "-big" : ""}.webp`;
+  if (pic && $("stPic").getAttribute("src") !== pic) { $("stPic").src = pic; $("stPic").style.animation = "none"; $("stPic").offsetWidth; $("stPic").style.animation = ""; }
+  if (pic) $("stPic").hidden = false; $("story").classList.toggle("villain", !!who && !HEROES[who]);
   $("stName").textContent = who ? (SPEAKERS[who] || HEROES[who].name) : "";
   $("stBox").classList.toggle("narr", !who);
   clearInterval(ST.typing); ST.full = text; let n = 0; $("stText").textContent = "";
@@ -97,7 +98,7 @@ function storyNext() {
 }
 function endStory() { if (!ST) return; clearInterval(ST.typing); const t = ST.then; ST = null; $("story").hidden = true; if (t) t(); }
 $("story").addEventListener("click", e => { if (e.target.id === "stSkip") endStory(); else storyNext(); });
-const heroLvCost = id => costAt({ scrap: 40, food: 30 }, S.heroes[id].lv, HERO_GROWTH);
+const heroLvCost = id => costAt({ scrap: 40, food: 25 }, S.heroes[id].lv, POW.hero);
 const available = id => S.heroes[id] && !S.gathers[id];
 const battleTeam = () => S.team.filter(available);
 const unitPower = (hp, atk) => hp * 0.2 + atk * 2;
@@ -124,6 +125,8 @@ function genRivals() {
   });
 }
 
+// camp strength, fitted with real auto battles: a geared team with troops wins ~80% at hero level = camp (the first three are easier)
+const CAMP_MUL = [1.5, 1.5, 2.2, 2.9, 2.3, 2.9, 4.6, 2, 2.8, 5, 3, 3.5, 4.4, 4.1, 6.2, 9, 7, 9, 9, 12, 12.5, 14, 12.5, 12];
 function stageEnemies(n) {
   const r = mulberry(n * 977);
   const pool = n < 3 ? ["raider", "dog"] : n < 6 ? ["raider", "dog", "robot"] : n <= 12 ? ["raider", "dog", "robot", "sniper"] : ["toxic", "shade", "dog", "sniper", "toxic", "shade"];
@@ -133,11 +136,15 @@ function stageEnemies(n) {
   const hs = Math.pow(1.3, Math.min(n, 12) - 1) * Math.pow(1.09, Math.max(0, n - 12)), as = Math.pow(1.2, Math.min(n, 12) - 1) * Math.pow(1.06, Math.max(0, n - 12));
   // turn-based heroes fight without troops: scale later camps down (fitted by simulating ~75% wins at hero level ≈ camp number)
   const tb = (n <= 8 ? 1 : n <= 12 ? 0.72 : 0.34 * Math.pow(0.94, n - 15)) * (n > 8 && (n % 5 === 0 || n === 24) ? 0.9 : 1);
-  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k, hp: Math.round(ENEMIES[k].hp * hs * tb * (isBossCamp(n) ? (n === 10 ? 1 : 1.15) : 1)), atk: Math.round(ENEMIES[k].atk * as * tb * (isBossCamp(n) ? (n === 10 ? 0.88 : 1) : 1.3)) }));
+  const m = CAMP_MUL[n - 1] || 1, hm = Math.pow(m, n < 10 ? 0.7 : 1.1), am = Math.pow(m, n < 10 ? 1.3 : 0.9);
+  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k, hp: Math.round(ENEMIES[k].hp * hs * tb * hm * (isBossCamp(n) ? (n === 10 ? 1 : 1.15) : 1)), atk: Math.round(ENEMIES[k].atk * as * tb * am * (isBossCamp(n) ? (n === 10 ? 0.88 : 1) : 1.3)) }));
 }
 const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
-// a first win is worth half an hour of production on later camps, a replay three minutes
-function stageReward(n, replay) { const h = n < 4 ? 0 : replay ? 0.05 : 0.5, m = Math.pow(1.3, n - 1) * (replay ? 0.4 : 1); return { scrap: worth("scrap", h, Math.round(70 * m)), food: worth("food", h, Math.round(50 * m)), crystal: replay ? 1 + Math.floor(n / 8) : (15 + 5 * n) * (isBossCamp(n) ? 2 : 1) }; }
+// a first win is worth an hour of production (two for a boss), a replay five minutes
+function stageReward(n, replay) {
+  const h = replay ? 0.08 : isBossCamp(n) ? 2 : 1, m = replay ? 0.4 : 1;
+  return { scrap: worth("scrap", n < 4 ? 0 : h, Math.round(70 * n * m)), food: worth("food", n < 4 ? 0 : h, Math.round(50 * n * m)), crystal: replay ? 1 + Math.floor(n / 8) : (15 + 5 * n) * (isBossCamp(n) ? 2 : 1) };
+}
 
 const NODE_TYPES = { scrap: { name: "Scrap Heap", icon: "🔩", base: 100 }, food: { name: "Food Cache", icon: "🥫", base: 70 }, crystal: { name: "Crystal Deposit", icon: "💠", base: 3 } };
 function newNode() {

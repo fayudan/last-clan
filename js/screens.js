@@ -18,7 +18,7 @@ function render() {
 const toCamp = () => document.querySelector("#map .node.cur")?.scrollIntoView({ block: "center" });
 
 function buildingCard(k) {
-  const d = BUILDINGS[k], lv = S.b[k], cost = costAt(d.cost, lv), time = buildTime(k);
+  const d = BUILDINGS[k], lv = S.b[k], cost = buildCost(k), time = buildTime(k);
   const capped = k !== "hq" && lv >= S.b.hq;
   const info = { hq: `Max level for other buildings: ${lv}`, scrap: `${rateTxt("scrap", prodRate.scrap())} scrap`, food: `${rateTxt("food", prodRate.food())} food · army eats ${upkeep().toFixed(1)}/s`,
     reactor: `${rateTxt("crystal", prodRate.crystal())} Ki crystals`, barracks: `Troop capacity ${troopCap()} · training speed x${trainSpeed().toFixed(2)}`,
@@ -78,7 +78,7 @@ function arenaHtml() {
   arenaCheck();
   const A = S.arena, lg = league(A.rating);
   let h = `<div class="stitle2">Arena</div><div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${lg[0]} League</div><div class="desc">${A.rating} points · ${A.wins} wins</div></div><div><b>${A.tickets}/5</b><small>tickets</small></div></div>
-    <p class="note">Each win pays 💠20 and hero shards. Tickets refill daily</p>`;
+    <p class="note">Each win pays 💠${ARENA_CRYSTAL} and hero shards. Tickets refill daily</p>`;
   A.rivals.forEach((r, i) => {
     h += `<div class="card rival"><div class="grow"><div class="name">${r.name}</div><div class="desc">💪 ${fmt(r.power)} · Lv ${r.lv}</div><div class="row" style="gap:8px;margin-top:8px">${r.heroes.map(id => avatar(id, 48)).join("")}</div></div>
       <button class="b" data-act="arenaFight" data-arg="${i}" ${A.tickets && battleTeam().length ? "" : "disabled"}>Fight</button></div>`;
@@ -86,6 +86,7 @@ function arenaHtml() {
   return h + `<button class="b alt full" data-act="arenaRefresh">New rivals</button>`;
 }
 
+let bagTab = "all", bagSel = 0;   // open page and picked item of the bag
 let qtab = "daily";   // open page of the Quests tab
 const VIEWS = {
   base() {
@@ -200,7 +201,7 @@ function nodeSheet(id) {
     const nd = S.nodes.find(n => n.id === +id); if (!nd) return `<div class="desc">This resource is depleted.</div>`;
     const t = NODE_TYPES[nd.type], who = Object.keys(S.gathers).find(h => S.gathers[h].nodeId === nd.id);
     let h = `<div class="stitle2">${t.icon} ${t.name}</div><div class="desc" style="margin:4px 0 10px">${RES[nd.type].icon} ${fmt(nd.amount)} ${RES[nd.type].name} · ⏱ ${dur(GATHER_TIME)}</div>`;
-    if (who) return h + `<div class="desc">${HEROES[who].name} topluyor…</div>${bar("g:" + who)}`;
+    if (who) return h + `<div class="desc">${HEROES[who].name} is gathering</div>${bar("g:" + who)}`;
     const free = Object.keys(S.heroes).filter(available);
     h += free.length ? `<div class="desc" style="margin-bottom:6px">Who should go? (Gathering heroes can't fight.)</div>` : `<div class="desc">All heroes are busy.</div>`;
     for (const hid of free) h += `<button class="b alt full" style="margin:4px 0;text-align:left;display:flex;align-items:center;gap:8px" data-act="gather" data-arg="${hid}:${nd.id}">${avatar(hid, 32)} Send ${HEROES[hid].name} ${hid === "shiden" ? `· ⏱${dur(GATHER_TIME * 0.6)} · ${RES[nd.type].icon}${fmt(nd.amount * 1.5)}` : ""}</button>`;
@@ -212,7 +213,7 @@ function nodeSheet(id) {
 const ACT = {
   tab(t) { S.tab = t; closeSheet(); render(); $("view").scrollTop = 0; toCamp(); },
   up(k) {
-    const lv = S.b[k], cost = costAt(BUILDINGS[k].cost, lv);
+    const lv = S.b[k], cost = buildCost(k);
     if (S.build || !canPay(cost) || (k !== "hq" && lv >= S.b.hq)) return;
     SND.play("build"); qAdd("build"); pay(cost); S.build = { key: k, start: Date.now(), end: Date.now() + buildTime(k) * 1000 };
     toast(`🔨 ${BUILDINGS[k].name} upgrade started`); refreshSheet(); if (S.tab !== "base") render(); save();
@@ -245,10 +246,12 @@ const ACT = {
   },
   dungeon() {
     if (S.stage <= 5) return toast("Dungeons open after Camp 5");
-    openSheet(() => `<div class="stitle2">Daily Dungeons</div>
-      <div class="desc" style="margin:4px 0 10px">${dngRuns()}/${DNG_RUNS} runs left today · all dungeons open on Sunday</div>
-      ${DUNGEONS.map((g, d) => `<div class="card" style="padding:10px;margin:6px 0;opacity:${dngOpen(d) ? 1 : .5}"><div class="name">${g.icon} ${g.name} <span class="lv">${dngOpen(d) ? "Open today" : "Opens " + g.days.slice(0, 2).map(x => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join("/")}</span></div>
-        ${dngOpen(d) ? `<div class="btns" style="margin-top:6px">${DNG_CAMP.map((c, l) => `<button class="b ${S.stage > c ? "teal" : "alt"}" style="flex:1;padding:6px 4px;font-size:12px" data-act="dngfight" data-arg="${d * 10 + l}" ${S.stage > c && dngRuns() > 0 ? "" : "disabled"}>${S.stage > c ? `Lv ${l + 1}<br>${costTxt(evBoost(g.rw(l), true))}${g.shards ? ` ⭐${g.shards[l]}` : ""}` : `🔒 Camp ${c}`}</button>`).join("")}</div>` : ""}</div>`).join("")}`);
+    openSheet(() => `<div class="stitle2">Daily dungeons <span class="lv">${dngRuns()}/${DNG_RUNS} runs left</span></div>
+      ${DUNGEONS.map((g, d) => [g, d, dngOpen(d)]).sort((a, b) => b[2] - a[2]).map(([g, d, open]) => `<div class="dngc ${open ? "" : "shut"}" style="--bg:url(../art/bg-${g.bg}.jpg)"><div class="dngh"><img src="art/m-${g.k === "ki" ? "crystal" : g.k}.webp" alt=""><div><b>${g.name}</b>
+          <small>${open ? "Open today" : `Opens ${g.days.slice(0, 2).map(x => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(" and ")}`}</small></div></div>
+        ${open ? `<div class="dngl">${DNG_CAMP.map((c, l) => { const ok = S.stage > c, rw = evBoost(g.rw(l), true);
+          return `<button data-act="dngfight" data-arg="${d * 10 + l}" ${ok && dngRuns() > 0 ? "" : "disabled"}><small>Level ${l + 1}</small>${ok ? `<b>${costTxt(rw)}</b>${g.shards ? `<small>⭐ ${g.shards[l]}</small>` : ""}` : `<b>🔒</b><small>Camp ${c}</small>`}</button>`; }).join("")}</div>` : ""}</div>`).join("")}
+      <p class="note" style="margin:12px 0 0">All three are open on Sunday. A lost fight does not use a run</p>`);
   },
   dngfight(a) { formSheet("dungeon", +a); },
   exp() {
@@ -289,7 +292,7 @@ const ACT = {
   train(arg) {
     const [type, ns] = arg.split(":"), n = +ns, T = TROOPS[type], c = troopCost(type, n);
     if (S.train || !canPay(c) || troopTotal() + n > troopCap()) return;
-    qAdd("train", n); pay(c); S.train = { type, n, start: Date.now(), end: Date.now() + n * 1500 / trainSpeed() }; render(); save();
+    qAdd("train", n); pay(c); S.train = { type, n, start: Date.now(), end: Date.now() + n * TRAIN_TIME * 1000 / trainSpeed() }; render(); save();
   },
   lvl(id) {
     const c = heroLvCost(id); if (S.heroes[id].lv >= heroCap() || !canPay(c)) return;
@@ -364,17 +367,28 @@ const ACT = {
     render(); ACT.hsheet(hid); save();
   },
   unequip(arg) { const [hid, sl] = arg.split(":"); delete S.heroes[hid].eq[sl]; refreshSheet(); render(); save(); },
-  bag() {
+  bag(tab) {
+    if (tab) { bagTab = tab; bagSel = 0; }
     openSheet(() => {
-      const list = [...S.inv].sort((a, b) => b.rarity - a.rarity || itemPower(b) - itemPower(a));
-      return `<div class="stitle2">Bag</div><p class="note" style="margin-top:6px">Salvage unused items for scrap and Ki crystals.</p>` +
-        (list.length ? list.map(it => itemRow(it, ownerOf(it.id) ? "" : `<button class="b alt" data-act="salvage" data-arg="${it.id}">Salvage<br><small>${costTxt(salvageValue(it))}</small></button>`)).join("") : `<p class="note">Bag is empty.</p>`);
+      const list = S.inv.filter(i => bagTab === "all" || i.slot === bagTab).sort((a, b) => b.rarity - a.rarity || itemPower(b) - itemPower(a)), it = itemById(bagSel), o = it && ownerOf(it.id);
+      const junk = S.inv.filter(i => !i.rarity && !ownerOf(i.id)), v = it && salvageValue(it);
+      return `<div class="stitle2">Bag <span class="lv">${S.inv.length} items</span></div>
+        <div class="seg">${[["all", "All"], ...Object.keys(SLOTS).map(k => [k, SLOTS[k].name])].map(([k, t]) => `<button class="${bagTab === k ? "on" : ""}" data-act="bag" data-arg="${k}">${t}</button>`).join("")}</div>
+        <div class="bgrid">${list.map(i => { const w = ownerOf(i.id); return `<button class="${i.id === bagSel ? "on" : ""}" style="--rc:${RARITY[i.rarity].color}" data-act="bagsel" data-arg="${i.id}" aria-label="${i.name}">${SLOTS[i.slot].icon}<small>Lv ${i.lvl}</small>${w ? `<img src="${ART.portrait(w)}" alt="">` : ""}</button>`; }).join("") || `<p class="note">Nothing here yet. Win battles to get gear</p>`}</div>
+        <div class="bfoot">${it ? `<div class="bdet" style="--rc:${RARITY[it.rarity].color}"><div class="grow"><b>${it.name}</b><small>${RARITY[it.rarity].name} · Lv ${it.lvl}</small><div>${itemStats(it)}</div></div>
+          ${o ? `<small>Worn by ${HEROES[o].name}</small>` : `<button class="b alt" data-act="salvage" data-arg="${it.id}">Salvage<br><small>${costTxt(v)}</small></button>`}</div>`
+        : junk.length ? `<button class="b alt upb" data-act="salvall"><span>Salvage all Common (${junk.length})</span><span>${costTxt({ scrap: junk.reduce((s, i) => s + salvageValue(i).scrap, 0) })}</span></button>` : `<p class="note" style="margin:0">Tap an item to see it or salvage it</p>`}</div>`;
     });
+  },
+  bagsel(id) { bagSel = bagSel === +id ? 0 : +id; const y = $("sheetBox").scrollTop; refreshSheet(); $("sheetBox").scrollTop = y; },
+  salvall() {
+    const junk = S.inv.filter(i => !i.rarity && !ownerOf(i.id)), sum = junk.reduce((s, i) => s + salvageValue(i).scrap, 0); if (!junk.length) return;
+    S.res.scrap += sum; S.inv = S.inv.filter(i => !junk.includes(i)); toast(`${junk.length} items salvaged: ${costTxt({ scrap: sum })}`); refreshSheet(); render(); save();
   },
   salvage(id) {
     const it = itemById(+id); if (!it || ownerOf(it.id)) return;
     const v = salvageValue(it); for (const r in v) S.res[r] += v[r];
-    S.inv = S.inv.filter(i => i !== it); toast(`${it.name} salvaged: ${costTxt(v)}`); refreshSheet(); render(); save();
+    bagSel = 0; S.inv = S.inv.filter(i => i !== it); toast(`${it.name} salvaged: ${costTxt(v)}`); refreshSheet(); render(); save();
   },
   claim(k) {
     const q = QUESTS.find(x => x.k === k); dailyCheck();
@@ -389,8 +403,9 @@ const ACT = {
     render(); save();
   },
   storylist() {
-    openSheet(() => `<div class="stitle2">Story</div><p class="note" style="margin-top:6px">Replay the scenes you have seen.</p>` +
-      Object.keys(STORY).filter(k => S.story[k]).map(k => `<button class="b alt full" style="margin:4px 0;text-align:left" data-act="replay" data-arg="${k}">▶ ${STORY[k].title}</button>`).join(""));
+    const seen = SCENES.filter(([k]) => S.story[k]).length;
+    openSheet(() => `<div class="stitle2">Story <span class="lv">${seen}/${SCENES.length} scenes</span></div><div class="scn">${SCENES.map(([k, bg, at, who]) => { const ok = S.story[k];
+      return `<button style="--bg:url(../art/bg-${bg}.jpg)" ${ok ? `data-act="replay" data-arg="${k}"` : "disabled"}>${ok ? `<img src="art/${who}${HEROES[who] ? "-big" : ""}.webp" alt="" loading="lazy">` : ""}<small>${at}</small><b>${ok ? STORY[k].title : "Not seen yet"}</b></button>`; }).join("")}</div>`);
   },
   replay(k) { closeSheet(); playStory(k); },
   login() {
@@ -423,13 +438,15 @@ const ACT = {
     openSheet(() => summonHtml(res)); if (S.tab === "heroes") render(); save();
   },
   settings() {
-    openSheet(() => `<div class="stitle2">Settings</div>
-      ${[["sfx", "🔊 Sound effects"], ["music", "🎵 Music"]].map(([k, t]) => `<div class="card" style="margin-top:10px"><div class="row"><div class="grow name">${t}</div>
-        <button class="b ${S.opts[k] ? "teal" : "alt"}" data-act="opt" data-arg="${k}">${S.opts[k] ? "On" : "Off"}</button></div></div>`).join("")}
-      <button class="b alt" data-act="reset" style="margin:14px auto;display:block;opacity:.5">Reset progress</button>`);
+    openSheet(() => `<div class="stitle2">Settings</div><div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}</span><i></i></button>`).join("")}</div>
+      <button class="rst" data-act="resetask">Delete all progress</button>`);
+  },
+  resetask() {
+    openSheet(() => `<div class="stitle2">Delete all progress?</div><p class="note">Your heroes, buildings and gear are gone for good. This cannot be undone</p>
+      <div class="hact"><button class="b alt" data-act="settings">Keep playing</button><button class="b" data-act="reset">Delete</button></div>`);
   },
   opt(k) { S.opts[k] = !S.opts[k]; SND.init(); SND.applyOpts(); refreshSheet(); save(); },
-  reset() { if (confirm("Delete all progress?")) { if (store) store.removeItem(SAVE_KEY); S = newState(); fillNodes(); closeSheet(); render(); intro(); } },
+  reset() { if (store) store.removeItem(SAVE_KEY); S = newState(); fillNodes(); closeSheet(); render(); intro(); },
   bdone() { SND.music("base"); const post = B && B.post, arena = B && B.mode === "arena", exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playStory(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled) return; SND.play("click"); ACT[b.dataset.act](b.dataset.arg); });

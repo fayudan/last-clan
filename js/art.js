@@ -59,7 +59,7 @@ const ART = (() => {
                cape: "#6a2aaa", weapon: "katana", sparks: true, w: 18 },
   };
   PAL.kagari.ranged = true; PAL.hotaru.ranged = true; PAL.shiden.ranged = true;
-  const SCALE = { miku: 1.12, colossus: 2.2, goro: 1.2, toxic: 1.15, warlord: 1.45, violet: 1.4, iwao: 1.2, boss: 1.45, troop: 0.75, troopGun: 0.75, troopShield: 0.8, robot: 1.15 };
+  const SCALE = { miku: 1.12, colossus: 2.2, goro: 1.2, toxic: 1.15, warlord: 1.3, violet: 1.25, iwao: 1.2, boss: 1.45, troop: 0.75, troopGun: 0.75, troopShield: 0.8, robot: 1.15 };
 
   function weapon(c, P, L, s) {
     const k = P.weapon;
@@ -461,6 +461,7 @@ const ART = (() => {
 
   function glowDot(c, x, y, r, col) { c.fillStyle = col; c.shadowColor = col; c.shadowBlur = r * 3; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.shadowBlur = 0; }
 
-  return { BG, BIMG, chibi, unit, portrait, SCALE, PAL, rr, TAU, shade, glowDot };
+  const ahead = kind => { const im = IMG[kind], s = SPRITE[kind]; return im && s && im.naturalHeight ? s[1] * im.naturalWidth / im.naturalHeight * (1 - s[0]) : 0; };   // how far a sprite reaches in front of its feet
+  return { ahead, BG, BIMG, chibi, unit, portrait, SCALE, PAL, rr, TAU, shade, glowDot };
 })();
 
