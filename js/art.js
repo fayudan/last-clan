@@ -237,7 +237,7 @@ const ART = (() => {
   const BG = {}; for (const k of ["waste", "valley", "arena"]) { BG[k] = new Image(); BG[k].src = `art/bg-${k}.jpg`; }
   const BIMG = {}; for (const k of ["hq", "scrap", "food", "reactor", "barracks", "dojo", "lab"]) { BIMG[k] = new Image(); BIMG[k].src = `art/b-${k}.webp`; }
   // painted props: drawn width in px, bottom-center on the tile point
-  const DSIZE = { tree: 74, lantern: 58, rock: 44, fire: 42 }, DIMG = {}, GROUND = new Image(); GROUND.src = "art/ground.jpg";
+  const DSIZE = { tree: 84, pine: 78, bamboo: 56, bush: 34, lantern: 58, rock: 44, fire: 42 }, DIMG = {}, GROUND = new Image(); GROUND.src = "art/ground.jpg";
   for (const k in DSIZE) { DIMG[k] = new Image(); DIMG[k].src = `art/d-${k}.webp`; }
   // chibi heroes for the village (art/c-<id>): waddle walk, gentle idle breathing
   const CHIBI = {}; for (const k of ["miku", "kagari", "iwao", "hotaru", "shiden", "renji", "yuki", "goro"]) { CHIBI[k] = new Image(); CHIBI[k].src = `art/c-${k}.webp`; }

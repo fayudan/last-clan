@@ -81,7 +81,7 @@
   .node img.mi { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 3px 2px #000c); pointer-events: none; }
   .node.pic, .node.pic.done, .node.pic.lock { background: none; border: none; box-shadow: none; opacity: 1; } .node.pic.cur { background: #e23a4e55; }
   .node.pic .n { background: #000b; color: #fff; padding: 1px 6px; border-radius: 8px; bottom: -14px; } .node.pic.lock .n { color: #bbb; } .node.pic.lock img.mi { filter: grayscale(.6) brightness(.85) drop-shadow(0 3px 2px #000c); }
-  .node.res img.mi { width: 44px; height: 44px; }
+  .node.res img.mi { width: 34px; height: 34px; }
   .el { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 8px; color: #10121a; background: var(--c); border: 1px solid #07080c; margin-left: 4px; vertical-align: middle; }
   .node .st { position: absolute; top: -8px; font-size: 12px; color: var(--gold); letter-spacing: 1px; text-shadow: 0 1px 0 #000, 0 0 3px #000; white-space: nowrap; } .node.res.pic { background: #1d3b3d88; }
   #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
