@@ -200,22 +200,24 @@ function evCard() {
   const nx = evOfWeek(), left = (5 - new Date().getDay() + 7) % 7;
   return `<div class="card" style="opacity:.75"><div class="name">${nx.icon} Next weekend: ${nx.name}</div><div class="desc">${nx.text} · starts in ${left} day${left === 1 ? "" : "s"}</div></div>`;
 }
-const enemyRows = en => en.map(e => `<div class="row" style="margin:4px 0"><div class="grow"><div class="name">${TROOPS[CLASS[e.kind]].icon} ${e.name}${elTag(e.kind)}</div><div class="desc">❤️ ${e.hp} · ⚔️ ${e.atk}${weakTo(e.kind) ? ` · weak to <b>${weakTo(e.kind)}</b>` : ""}${ETRAIT[e.kind] ? ` · ${ETRAIT[e.kind]}` : ""}</div></div></div>`).join("");
+const enemyRows = en => `<div class="foes">${en.map(e => `<div class="foe" style="--c:${elCol(e.kind)}"><img src="${ART.portrait(e.kind)}" alt=""><b>${e.name}</b><small>❤️ ${fmt(e.hp)}</small><small>⚔️ ${fmt(e.atk)}</small>${weakTo(e.kind) ? `<small class="wk">Weak: ${weakTo(e.kind)}</small>` : ""}</div>`).join("")}</div>
+  ${[...new Set(en.map(e => e.kind))].filter(k => ETRAIT[k]).map(k => `<div class="desc">${ENEMIES[k] ? ENEMIES[k].name : ""}: ${ETRAIT[k]}</div>`).join("")}`;
 function stageSheet(n) {
   if (n > S.stage) return toast("Clear the previous camp first");
   openSheet(() => {
     const en = stageEnemies(n), replay = n < S.stage, rw = evBoost(stageReward(n, replay), true), team = battleTeam();
     const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
     const busy = S.team.filter(id => S.gathers[id]).map(id => HEROES[id].name);
-    return `<div class="name" style="font-size:18px">⛺ Camp ${n}${replay ? " · replay" : ""}</div>
-      <div class="desc" style="margin:4px 0 10px">Enemy power 💪 ${stagePower(n)} · Your power 💪 ${teamPower()}</div>
-      ${enemyRows(en)}
-      <div class="desc" style="margin:10px 0">Reward: ${costTxt(rw)}${unlock && !replay ? ` · <b style="color:#ffc93c">${HEROES[unlock].name} joins</b>` : ""}</div>
-      <div class="desc" style="margin-bottom:10px">Team: ${team.map(id => HEROES[id].name).join(", ") || "none"} + ${troopTxt()}${busy.length ? ` (${busy.join(", ")} gathering)` : ""}</div>
-      <div class="desc" style="margin-bottom:10px">Turn based: on each hero turn tap a red target. Tap a hero card when its Ki is full to use the ult</div>
-      <div class="desc" style="margin-bottom:10px">Stars: <b style="color:var(--gold)">${campStars(S.stars[n] || 0)}</b> · ★2 at most one hero falls · ★3 win within ${STAR_ROUNDS} rounds${isBossCamp(n) ? " · <b style='color:#ff8a8a'>Boss: enrages at half HP and unleashes a big attack every 3rd round</b>" : ""}</div>
+    const ep = stagePower(n), tp = teamPower(), got = S.stars[n] || 0;
+    return `<div class="stitle2">Camp ${n}${isBossCamp(n) ? `<span class="tag team">Boss</span>` : ""}${replay ? `<span class="tag">Replay</span>` : ""}</div>
+      <div class="vsbar"><div><small>Your power</small><b style="color:${tp >= ep ? "#7be08a" : "#ff8a8a"}">${fmt(tp)}</b></div><div class="vsl"><i style="width:${Math.max(6, Math.min(94, tp / (tp + ep) * 100))}%"></i></div><div><small>Enemy power</small><b>${fmt(ep)}</b></div></div>
+      ${enemyRows(en)}${isBossCamp(n) ? `<div class="desc">Unleashes a big attack every 3rd round</div>` : ""}
+      <div class="goals">${["Win the battle", "At most one hero falls", `Win within ${STAR_ROUNDS} rounds`].map((t, i) => `<div><span class="${got > i ? "on" : ""}">★</span>${t}</div>`).join("")}</div>
+      ${rwChips(rw)}${unlock && !replay ? `<div class="fbond">${avatar(unlock, 40)}<div class="grow"><b>${HEROES[unlock].name} joins your clan</b><div class="desc">${HEROES[unlock].role}</div></div></div>` : ""}
+      ${busy.length ? `<div class="desc" style="margin-bottom:8px">${busy.join(", ")} cannot fight: out gathering</div>` : ""}
+      ${n === 1 ? `<div class="desc" style="margin-bottom:8px">On each hero's turn tap an enemy. Tap a glowing hero card to use the ult</div>` : ""}
       ${energy() < enCost(n) ? `<button class="b teal full" style="margin-bottom:8px" data-act="enbuy" ${(S.daily.enbuy || 0) < EN_BUY.perDay && S.res.crystal >= EN_BUY.cost ? "" : "disabled"}>Refill ⚡${EN_BUY.gain} for 💠${EN_BUY.cost} (${EN_BUY.perDay - (S.daily.enbuy || 0)} left today)</button>` : ""}
-      <button class="b full" data-act="attack" data-arg="${n}" ${team.length && energy() >= enCost(n) ? "" : "disabled"}>⚔️ Attack · ⚡${enCost(n)}</button>`;
+      <button class="b full" data-act="attack" data-arg="${n}" ${team.length && energy() >= enCost(n) ? "" : "disabled"}>Attack · ⚡${enCost(n)}</button>`;
   });
 }
 function nodeSheet(id) {

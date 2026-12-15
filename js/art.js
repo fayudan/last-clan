@@ -233,7 +233,7 @@ const ART = (() => {
   const SPRITE = { miku: [0.52, 70], kagari: [0.38, 70], iwao: [0.35, 70], hotaru: [0.44, 70], shiden: [0.38, 70], renji: [0.65, 70], yuki: [0.56, 70], goro: [0.43, 70],
     raider: [0.53, 70], dog: [0.53, 46], robot: [0.49, 58], sniper: [0.31, 70], boss: [0.47, 70], toxic: [0.4, 66],
     shade: [0.43, 70], warlord: [0.42, 64], violet: [0.32, 60], colossus: [0.5, 70], fang: [0.26, 70] }, IMG = {};
-  const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, renji: 1, yuki: 1, goro: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: 1 };
+  const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, renji: 1, yuki: 1, goro: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: 1, raider: 1, dog: 1, robot: 1, sniper: 1, toxic: 1, shade: 1 };
   const BG = {}; for (const k of ["waste", "valley", "arena"]) { BG[k] = new Image(); BG[k].src = `art/bg-${k}.jpg`; }
   const BIMG = {}; for (const k of ["hq", "scrap", "food", "reactor", "barracks", "dojo", "lab"]) { BIMG[k] = new Image(); BIMG[k].src = `art/b-${k}.webp`; }
   // painted props: drawn width in px, bottom-center on the tile point

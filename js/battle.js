@@ -94,8 +94,8 @@ function initBattle(title, mode) {
   return true;
 }
 function openBattleUI() {
-  $("bspeed").textContent = "Speed x1"; $("bauto").classList.remove("on");
-  $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}"><div class="nm">${HEROES[u.kind].name}</div>
+  $("bspeed").textContent = "x1"; $("bauto").classList.remove("on");
+  $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" style="--c:${ELEM[ELEM_OF[u.kind]].col}" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}" alt=""><div class="nm">${HEROES[u.kind].name}<span></span></div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA" : "FIGHT", "#ffd76a", 22);
@@ -109,31 +109,24 @@ let fsel = null;   // hero picked in the formation grid
 function formSheet(kind, arg) {
   fsel = null;
   openSheet(() => {
-    let foesHtml;
-    if (kind === "stage") foesHtml = stageEnemies(arg).map(e => e.name).join(" · ");
-    else if (kind === "arena") { const rv = S.arena.rivals[arg]; foesHtml = rv.heroes.map(id => HEROES[id].name).join(" · "); }
-    else if (kind === "dungeon") foesHtml = stageEnemies(DNG_CAMP[arg % 10]).map(e => e.name).join(" · ");
-    else if (kind === "tower") foesHtml = towerEnemies(arg).map(e => e.name).join(" · ");
-    else if (kind === "exp") foesHtml = expEnemies(arg).map(e => e.name).join(" · ");
-    else foesHtml = "Iron Colossus";
+    const foes = kind === "stage" ? stageEnemies(arg) : kind === "arena" ? S.arena.rivals[arg].heroes.map(id => ({ kind: id, name: HEROES[id].name })) : kind === "dungeon" ? stageEnemies(DNG_CAMP[arg % 10])
+      : kind === "tower" ? towerEnemies(arg) : kind === "exp" ? expEnemies(arg) : [{ kind: "colossus", name: "Iron Colossus" }];
     const team = battleTeam(), cells = teamCells(team), at = {}, tb = troopBonus(S.troops, true), fcost = kind === "stage" ? enCost(arg) : kind === "tower" ? towerCost(arg) : kind === "dungeon" ? 6 : 0;
     for (const id in cells) at[cells[id]] = id;
     let grid = "";
     for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
       const i = col * 3 + row, id = at[i];
-      grid += `<button class="slot" style="height:64px;display:grid;place-items:center;border-color:${id && id === fsel ? "var(--gold)" : "var(--line)"}" data-act="fcell" data-arg="${i}">${id ? avatar(id, 44) : ""}</button>`;
+      grid += `<button class="${id && id === fsel ? "on" : fsel ? "free" : ""}" data-act="fcell" data-arg="${i}" aria-label="${id ? HEROES[id].name : "Empty square"}">${id ? `<img src="art/c-${id}.webp" alt="">` : ""}</button>`;
     }
-    return `<h2>Formation</h2>
-      <div class="desc" style="margin-bottom:12px">Enemy: ${foesHtml}</div>
-      <div class="card"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center" class="desc"><div>Back</div><div>Middle</div><div>Front</div></div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px">${grid}</div>
-        <div class="desc" style="margin-top:8px">${fsel ? `Tap a square to move ${HEROES[fsel].name}` : "Tap a hero, then a square to move them"}. Melee heroes can only hit the enemy's front column. Ranged heroes hit anyone</div></div>
-      <div class="card"><div class="name">Army support</div>
-        <div class="desc">${TROOPS.sword.icon} ${pct(tb.atk)} attack · ${TROOPS.shield.icon} ${pct(tb.hp)} HP · ${TROOPS.gun.icon} ${pct(tb.ki)} Ki gain</div>
-        ${hungry() ? `<div class="desc" style="color:var(--red)">Your army is hungry: support is 30% weaker</div>` : ""}</div>
-      <div class="card"><div class="name">🤝 Bonds</div><div class="desc">${(() => { const ts = new Set(team), on = BONDS.filter(b => ts.has(b.a) && ts.has(b.b));
-        return on.length ? on.map(b => `<b>${HEROES[b.a].name} + ${HEROES[b.b].name}</b>: ${b.text} · Link Ult <i>${b.link}</i>`).join("<br>") : "No bonds in this team. Pair bonded heroes (see Heroes) for bonuses and Link Ults"; })()}</div></div>
-      <button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length && energy() >= fcost ? "" : "disabled"}>⚔️ Fight${fcost ? ` · ⚡${fcost}` : ""}</button>`;
+    const ts = new Set(team), bonds = BONDS.filter(b => ts.has(b.a) && ts.has(b.b));
+    return `<div class="stitle2">Formation</div>
+      <div class="fgrid${kind === "arena" ? " arena" : kind === "stage" && arg > 12 ? " valley" : ""}"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div>
+        <div class="ffoes">${foes.map(e => `<img src="${ART.portrait(e.kind)}" alt="${e.name}">`).join("")}</div></div>
+      <div class="desc" style="margin:8px 0 12px">${fsel ? `Tap a square to move ${HEROES[fsel].name}` : "Tap a hero, then a square. Melee heroes reach only the enemy front row"}</div>
+      <div class="fsup"><div>${TROOPS.sword.icon}<b>${pct(tb.atk)}</b><small>Attack</small></div><div>${TROOPS.shield.icon}<b>${pct(tb.hp)}</b><small>HP</small></div><div>${TROOPS.gun.icon}<b>${pct(tb.ki)}</b><small>Ki gain</small></div></div>
+      ${hungry() ? `<div class="desc" style="color:#ff8a8a;margin-top:8px">Your army is hungry: support is 30% weaker</div>` : ""}
+      ${bonds.map(b => `<div class="fbond">${avatar(b.a, 32)}${avatar(b.b, 32)}<div class="grow"><b>${b.link}</b><div class="desc">${b.text}</div></div></div>`).join("")}
+      <button class="b full" style="margin-top:12px" data-act="fight" data-arg="${kind}:${arg}" ${team.length && energy() >= fcost ? "" : "disabled"}>Fight${fcost ? ` · ⚡${fcost}` : ""}</button>`;
   });
 }
 function startBattle(n) {
@@ -230,7 +223,7 @@ bc.addEventListener("pointerdown", e => {
   if (!validTargets(B.cur).includes(near)) return toast(B.st[near.side].taunt > 0 ? "Iwao is taunting: hit him first" : "Melee heroes must hit the front column first");
   act(B.cur, near);
 });
-$("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `Speed x${B.speed}`; };
+$("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `x${B.speed}`; };
 $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; $("bauto").classList.toggle("on", B.auto); };
 
 function floatText(x, y, text, color, size = 14) { B.texts.push({ x: Math.min(B.W - 46, Math.max(46, x)), y, text, color, size, t: 0 }); }   // kept on screen
@@ -441,12 +434,8 @@ function nextActor() {
   return u;
 }
 // face art when there is one (heroes and bosses), otherwise the top of the full-body sprite
-const HAS_FACE = new Set([...Object.keys(HEROES), "boss", "warlord", "violet", "colossus", "fang"]);
-const FACES = {}, faceImg = k => FACES[k] || (FACES[k] = Object.assign(new Image(), { crop: !HAS_FACE.has(k), src: `art/${k}${HAS_FACE.has(k) ? "-face" : ""}.webp` }));
-function drawFace(c, u, x, y, s) {
-  const im = faceImg(u.art || u.kind), w = im.naturalWidth; if (!im.complete || !w) return;
-  if (im.crop) c.drawImage(im, w * 0.2, 0, w * 0.6, w * 0.6, x, y, s, s); else c.drawImage(im, x, y, s, s);
-}
+const FACES = {}, faceImg = k => FACES[k] || (FACES[k] = Object.assign(new Image(), { src: `art/${k}-face.webp` }));
+function drawFace(c, u, x, y, s) { const im = faceImg(u.art || u.kind); if (im.complete && im.naturalWidth) c.drawImage(im, x, y, s, s); }
 function turnQueue(n) {   // who acts next, without touching the real timeline
   const alive = B.units.filter(u => u.hp > 0), av = new Map(alive.map(u => [u, u.av])), out = [B.cur, B.extra].filter(Boolean);
   while (out.length < n && alive.length) { const u = alive.reduce((a, b) => av.get(b) < av.get(a) ? b : a), d = av.get(u); for (const x of alive) av.set(x, av.get(x) - d); av.set(u, 10000 / u.spd); out.push(u); }
@@ -563,6 +552,7 @@ function updateBattle(dt) {
     const u = B.units.find(x => x.isHero && x.side === "p" && x.kind === el.dataset.ult);
     el.querySelector(".hp .fill").style.width = (u.hp / u.maxHp * 100) + "%";
     el.querySelector(".ki .fill").style.width = u.energy + "%";
+    const hp = Math.max(0, Math.ceil(u.hp)), hpEl = el.querySelector(".nm span"); if (hpEl.textContent !== String(hp)) hpEl.textContent = hp;
     el.classList.toggle("ready", u.hp > 0 && u.energy >= 100 && !B.over);
     el.classList.toggle("dead", u.hp <= 0);
     el.classList.toggle("cur", !!B.cur && B.cur === u);
@@ -604,8 +594,8 @@ function drawBattle() {
   if (B.cur) {
     c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
     c.strokeStyle = `rgba(226,58,78,${0.55 + 0.45 * Math.sin(B.time * 6)})`; for (const t of validTargets(B.cur)) { c.beginPath(); c.ellipse(t.hx, t.hy, 30, 11, 0, 0, ART.TAU); c.stroke(); }
-    c.font = "700 14px 'M PLUS Rounded 1c', sans-serif"; c.textAlign = "center"; c.lineWidth = 3; c.strokeStyle = "#000";
-    const msg = `${HEROES[B.cur.kind].name}'s turn · tap a red target`; c.strokeText(msg, B.W / 2, 70); c.fillStyle = "#ffc93c"; c.fillText(msg, B.W / 2, 70);
+    c.font = "700 14px 'M PLUS Rounded 1c', sans-serif"; c.textAlign = "center"; 
+    const msg = `${HEROES[B.cur.kind].name}: tap a target`, mw = c.measureText(msg).width + 28; c.fillStyle = "#0b0d15cc"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 14); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
   }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
@@ -633,15 +623,15 @@ function drawBattle() {
     c.restore();
     if (st.shield > 0 && u.hp > 0) { c.strokeStyle = "#6ab8ffaa"; c.fillStyle = "#6ab8ff1a"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, -32 * sc, 22 * sc, 38 * sc, 0, 0, ART.TAU); c.fill(); c.stroke(); }
     if (u.hp > 0) {
-      const top = -72 * sc - 6, w = isTroop(u) ? 22 : u.isHero || u.boss ? 40 : 34;
-      c.fillStyle = "#000b"; c.fillRect(-w / 2 - 1, top - 1, w + 2, 6);
-      c.fillStyle = "#fff4d8"; c.fillRect(-w / 2, top, w * u.lag / u.maxHp, 4);
-      c.fillStyle = u.side === "p" ? "#5fd36e" : "#e8483a"; c.fillRect(-w / 2, top, w * u.hp / u.maxHp, 4);
-      if (u.isHero) { c.fillStyle = "#000a"; c.fillRect(-w / 2, top + 5, w, 3); c.fillStyle = u.energy >= 100 ? "#ffd76a" : "#3fe0d0"; c.fillRect(-w / 2, top + 5, w * u.energy / 100, 3); }
+      const top = -72 * sc - 6, w = isTroop(u) ? 22 : u.boss ? 64 : 44;
+      const pill = (y, h, v, col) => { if (v <= 0) return; c.fillStyle = col; c.beginPath(); c.roundRect(-w / 2, y, Math.max(h, w * Math.min(1, v)), h, h / 2); c.fill(); };
+      c.fillStyle = "#0b0d15d9"; c.beginPath(); c.roundRect(-w / 2 - 1.5, top - 1.5, w + 3, u.isHero ? 12 : 8, 4); c.fill();
+      pill(top, 5, u.lag / u.maxHp, "#fff4d8"); pill(top, 5, u.hp / u.maxHp, u.side === "p" ? "#5fd36e" : "#e8483a");
+      if (u.isHero) pill(top + 6, 3, u.energy / 100, u.energy >= 100 ? "#ffd76a" : "#3fe0d0");
       c.font = "11px sans-serif"; c.textAlign = "center";
       if (u.burn > 0) ICON.draw(c, "fire", -w / 2 - 7, top + 2, 12);
       if (u.stun > 0) ICON.draw(c, "stun", 0, top - 8, 14);
-      if (u.tMax) { const pw = w / u.tMax; for (let i = 0; i < u.tMax; i++) { c.fillStyle = i < u.tough ? "#e8f4ff" : "#ffffff26"; c.fillRect(-w / 2 + i * pw + 0.5, top + (u.isHero ? 9 : 5), pw - 1, 2.5); } }
+      if (u.tMax) { const pw = w / u.tMax; for (let i = 0; i < u.tMax; i++) { c.fillStyle = i < u.tough ? "#e8f4ff" : "#ffffff26"; c.fillRect(-w / 2 + i * pw + 0.5, top + (u.isHero ? 12 : 8), pw - 1, 2.5); } }
       if (u.poison > 0) { c.fillStyle = "#7dff4a"; c.beginPath(); c.arc(w / 2 + 6, top + 2, 4, 0, ART.TAU); c.fill(); if (u.pStack > 1) { c.font = "800 9px sans-serif"; c.fillText(u.pStack, w / 2 + 14, top + 5); } }
       if (u.silence > 0) { c.font = "900 10px sans-serif"; c.fillStyle = "#c09aff"; c.fillText("✕Ki", -w / 2 - 12, top + 12); }
       if (u.frozen) { c.fillStyle = "#bdefff40"; c.strokeStyle = "#bdefffaa"; c.beginPath(); c.ellipse(0, -32 * usc(u), 20 * usc(u), 36 * usc(u), 0, 0, ART.TAU); c.fill(); c.stroke(); }
@@ -728,7 +718,7 @@ function drawBattle() {
     c.font = "italic 900 20px -apple-system, sans-serif"; c.textAlign = e ? "right" : "left"; c.lineWidth = 3; c.strokeStyle = "#000";
     const tx = e ? fx - 10 : fx + h + 6; c.strokeText(text, tx, y + 32); c.fillStyle = col; c.fillText(text, tx, y + 32); c.restore(); }
   // turn order strip: the gold ring acts now, green = ours, red = enemy
-  if (!B.over) { const q = turnQueue(7), r = 15, gap = 36, x0 = W / 2 - (q.length - 1) * gap / 2, y0 = 104;
+  if (!B.over) { const q = turnQueue(7), r = 18, gap = 43, x0 = W / 2 - (q.length - 1) * gap / 2, y0 = 88;
     q.forEach((u, i) => { const x = x0 + i * gap, rr = i ? r : r + 3; c.save(); c.beginPath(); c.arc(x, y0, rr, 0, ART.TAU); c.fillStyle = "#0b0d14d0"; c.fill();
       c.lineWidth = 2; c.strokeStyle = !i ? "#ffc93c" : u.side === "p" ? "#5fd36e" : "#e8483a"; c.stroke(); c.clip();
       drawFace(c, u, x - rr, y0 - rr, rr * 2); c.restore(); }); }
