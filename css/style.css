@@ -247,15 +247,15 @@
   .htile.in { border-color: var(--champ); }
   .htile > img { position: absolute; top: 6%; left: 50%; height: 165%; max-width: none; transform: translateX(-50%); }
   .htile::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, #0b0d15 88%); }
-  .htile.lock > img, .hp.lock .hstage > img { filter: brightness(.22) saturate(.4); }
+  .htile.lock > img, .hpage.lock .hstage > img { filter: brightness(.22) saturate(.4); }
   .htile > span { position: absolute; z-index: 1; }
   .htile .hlv { top: 8px; left: 8px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: #0b0d15b8; }
   .htile .tag { top: 8px; right: 8px; margin: 0; padding: 3px 8px; background: #0b0d15b8; } .htile .tag.team { background: var(--crim); }
   .htile .hcap { left: 12px; right: 12px; bottom: 12px; } .hcap b { display: block; font-size: 17px; line-height: 1.3; } .hcap small { font-size: 12px; color: var(--t2); }
 
-  #sheetBox:has(.hp) { height: 100%; max-height: none; padding: 0; border: 0; border-radius: 0; }
-  #sheetBox:has(.hp) > .x { position: absolute; z-index: 3; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #0b0d15a8; color: var(--t1); }
-  #sheetBox .hp { min-height: 100%; display: flex; flex-direction: column; }
+  #sheetBox:has(.hpage, .sm) { height: 100%; max-height: none; padding: 0; border: 0; border-radius: 0; }
+  #sheetBox:has(.hpage, .sm) > .x { position: absolute; z-index: 3; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #0b0d15a8; color: var(--t1); }
+  .hpage { min-height: 100%; display: flex; flex-direction: column; }
   .hstage { position: relative; flex: 1; min-height: 300px; overflow: hidden; background: linear-gradient(color-mix(in srgb, var(--c) 22%, #0b0d1566), #0b0d1599 60%, #12151f), url(../art/bg-arena.jpg) center 60% / cover; }
   .hstage > img { position: absolute; left: 50%; top: calc(24px + env(safe-area-inset-top)); height: calc(100% - 40px - env(safe-area-inset-top)); max-width: none; transform: translateX(-50%); filter: drop-shadow(0 12px 16px #000a); }
   .hstage::after { content: ""; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, #12151f); }
@@ -284,3 +284,32 @@
   #map polyline { fill: none; stroke: #fff; stroke-opacity: .55; stroke-width: 4px; stroke-linecap: round; stroke-dasharray: .1 10; vector-effect: non-scaling-stroke; } #map polyline.won { stroke: var(--champ); stroke-opacity: 1; }
   .node.pic img.mi { margin: -20px; }
   .node.pic.cur { background: none; animation: none; } .node.pic.cur img.mi { width: 76px; height: 76px; } .node.pic.cur .n { background: var(--crim); bottom: -20px; font-size: 12px; padding: 2px 8px; animation: pulse 1.6s ease-out infinite; }
+
+  /* battle result: the team over the dimmed battlefield */
+  #bresult { padding: 0; align-items: stretch; background: none; overflow-y: auto; }
+  .bres { width: 100%; min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; background: linear-gradient(#0b0d1566, #0b0d15b0 35%, #0f121c 62%); animation: fadein .25s ease-out; }
+  .bres.lose { background: linear-gradient(#0b0d15b8, #0b0d15e0 35%, #0f121c 62%); }
+  .rteam { flex: 1; display: flex; justify-content: center; align-items: flex-end; min-height: 220px; max-height: 420px; padding-top: calc(16px + env(safe-area-inset-top)); overflow: hidden; }
+  .rteam img { height: 300px; margin: 0 -44px; filter: drop-shadow(0 8px 12px #000a); animation: rise .35s ease-out backwards; } .rteam img:first-child { order: 2; z-index: 1; height: 350px; } .rteam img:nth-child(2) { order: 1; animation-delay: .1s; } .rteam img:nth-child(3) { order: 3; animation-delay: .2s; }
+  .bres.lose .rteam img { margin: 0 -60px; filter: grayscale(.8) brightness(.55); }
+  #battle:has(#bresult:not([hidden])) #btop { display: none; }
+  .rbody { position: relative; z-index: 2; width: 100%; max-width: 440px; margin: -72px auto 0; padding: 64px 16px calc(20px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #0f121c 88px); }
+  h2.rt { display: block; margin: 0 0 4px; font-size: 40px; line-height: 1.1; letter-spacing: 0; text-transform: none; color: var(--champ); text-shadow: 0 2px 0 #3b2808, 0 4px 16px #000; } h2.rt::before, h2.rt::after { display: none; } .bres.lose h2.rt { color: #b4bccd; text-shadow: 0 4px 16px #000; }
+  .rstars { font-size: 44px; line-height: 1.1; } .rstars span { display: inline-block; color: #ffffff26; margin: 0 4px; } .rstars .on { color: var(--gold); text-shadow: 0 2px 0 #7a5200; animation: pop .3s ease-out backwards .35s; } .rstars .on:nth-child(2) { animation-delay: .55s; font-size: 54px; } .rstars .on:nth-child(3) { animation-delay: .75s; }
+  .rrw { display: flex; justify-content: center; gap: 8px; margin: 12px 0; } .rrw span { flex: 1; max-width: 120px; padding: 8px 4px; border: 1px solid var(--edge); border-radius: 12px; background: #ffffff0a; } .rrw .ic { width: 28px; height: 28px; vertical-align: middle; }
+  @keyframes fadein { from { opacity: 0; } } @keyframes rise { from { opacity: 0; transform: translateY(16px); } } @keyframes pop { from { opacity: 0; transform: scale(1.8); } }
+
+  /* summon shrine: painted scene, results as cards */
+  .sm { min-height: 100%; display: flex; flex-direction: column; background: linear-gradient(#0b0d1580, transparent 18% 40%, #10131d 74%), url(../art/bg-shrine.jpg) center top / auto 78% no-repeat #10131d; }
+  .stitle { padding: calc(16px + env(safe-area-inset-top)) 64px 0 16px; text-shadow: 0 1px 6px #000; } .stitle b { display: block; font-size: 28px; line-height: 1.2; } .sm small { font-size: 12px; color: #d5d9e6; }
+  .sfoot { margin-top: auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .spool { display: flex; justify-content: center; gap: 24px; margin-bottom: 12px; text-align: center; } .spool .un img { filter: brightness(.35) saturate(.5); } .spool small { display: block; margin-top: 4px; }
+  .sm.open { background: linear-gradient(#0b0d1599, #10131d 74%), url(../art/bg-shrine.jpg) center top / auto 78% no-repeat #10131d; } .sm.open::before { content: ""; position: fixed; inset: 0; z-index: 2; background: #c9fbff; pointer-events: none; opacity: 0; animation: flash .6s ease-out; }
+  .snew { position: relative; height: 38vh; height: 38dvh; flex-shrink: 0; overflow: hidden; } .snew img { position: absolute; left: 50%; top: calc(16px + env(safe-area-inset-top)); height: 150%; transform: translateX(-50%); -webkit-mask-image: linear-gradient(#000 40%, transparent 64%); mask-image: linear-gradient(#000 40%, transparent 64%); animation: fadein .5s ease-out .2s backwards; }
+  .snew div { position: absolute; z-index: 1; left: 0; right: 0; bottom: 4px; text-align: center; text-shadow: 0 2px 8px #000; } .snew b { display: block; font-size: 36px; line-height: 1.1; color: var(--champ); }
+  .sgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 12px 12px 0; margin: auto 0 0; } .sgrid.one { grid-template-columns: 160px; justify-content: center; }
+  .scard { min-width: 0; padding: 8px 2px; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); border-radius: 12px; background: linear-gradient(color-mix(in srgb, var(--c) 28%, #12151f), #12151f); text-align: center; animation: rise .3s ease-out backwards; }
+  .scard > div { height: 52px; display: grid; place-items: center; } .scard .ic { width: 40px; height: 40px; } .scard img:not(.ic) { width: 48px; height: 48px; border-radius: 8px; } .scard b { display: block; font-size: 11px; line-height: 1.3; min-height: 2.6em; } .scard small { color: var(--c); font-size: 11px; font-weight: 700; }
+  .sgrid.one .scard { padding: 16px 8px; } .sgrid.one .scard > div { height: 112px; } .sgrid.one .ic { width: 88px; height: 88px; } .sgrid.one .scard img:not(.ic) { width: 104px; height: 104px; } .sgrid.one b { font-size: 16px; min-height: 0; } .sgrid.one small { font-size: 13px; }
+  @keyframes flash { from { opacity: .9; } }
+  @media (prefers-reduced-motion: reduce) { .bres, .bres *, .sm, .sm *, .sm::before { animation: none !important; } }

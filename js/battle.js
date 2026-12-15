@@ -750,6 +750,13 @@ function giveShards(n) {
   for (let i = 0; i < n; i++) { const id = rnd(owned); S.heroes[id].shards = (S.heroes[id].shards || 0) + 1; got[id] = (got[id] || 0) + 1; }
   return Object.keys(got).map(id => `⭐ ${HEROES[id].name} shard x${got[id]}`).join(" · ");
 }
+const rwChips = rw => `<div class="rrw">${Object.keys(rw).map(k => `<span>${RES[k].icon} <b>+${fmt(rw[k])}</b></span>`).join("")}</div>`;
+// the team stands over the result: cheering after a win, beaten after a loss
+function showResult(win, html) {
+  const team = B.units.filter(u => u.side === "p" && u.isHero).sort((x, y) => (y.kind === "miku") - (x.kind === "miku"));
+  setHTML($("bresult"), `<div class="bres ${win ? "win" : "lose"}"><div class="rteam">${team.map(u => `<img src="art/${u.kind}-${win ? "win" : "hurt"}-big.webp" alt="">`).join("")}</div><div class="rbody">${html}</div></div>`);
+  $("bresult").hidden = false; save();
+}
 function endBattle(win) {
   const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses(win);
   let html;
@@ -757,45 +764,45 @@ function endBattle(win) {
     if (!S.story.colossus_after) B.post = "colossus_after";
     const boss = B.units.find(u => u.kind === "colossus"), dealt = Math.round(B.bossMax - Math.max(0, boss.hp));
     S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt); S.wboss.prog = (S.wboss.prog || 0) + dealt / B.bossMax;
-    html = `<h2 style="opacity:1;font-size:20px">${win ? "Colossus destroyed" : "⚙️ Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b> (${Math.round(dealt / B.bossMax * 100)}% of its HP)</div>
+    html = `<h2 class="rt">${win ? "Colossus destroyed" : "Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b> (${Math.round(dealt / B.bossMax * 100)}% of its HP)</div>
       <div class="desc">This week: ${(S.wboss.prog || 0).toFixed(1)} Colossus destroyed · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
   } else if (B.mode === "exp") {
     const run = S.exp.run;
     for (const u of B.units) if (u.side === "p" && u.isHero) run.hp[u.kind] = u.hp > 0 ? Math.min(1, u.hp / u.maxHp + 0.2) : 0.1;   // the living rest 20%, the fallen get up with 10%
     if (win) {
       run.f++; qAdd("win");
-      if (run.f >= EXP_FLOORS) html = `<h2 style="opacity:1;font-size:20px">🧭 Expedition complete!</h2>${expEnd()}`;
+      if (run.f >= EXP_FLOORS) html = `<h2 class="rt">Expedition complete!</h2>${expEnd()}`;
       else {
         const hurt = Object.values(run.hp).some(v => v < 0.7), pool = Object.keys(BOONS).filter(k => k !== "rest" || hurt);
         run.pick = pool.sort(() => Math.random() - 0.5).slice(0, 3);
-        html = `<h2 style="opacity:1;font-size:20px">🧭 Floor ${run.f} cleared!</h2><div class="desc">Pick a boon for the rest of the run</div>
+        html = `<h2 class="rt">Floor ${run.f} cleared!</h2><div class="desc">Pick a boon for the rest of the run</div>
           ${run.pick.map(k => `<button class="b teal full" style="margin-top:8px" data-act="exppick" data-arg="${k}"><b>${BOONS[k].name}</b><br><small>${BOONS[k].text}</small></button>`).join("")}`;
-        setHTML($("bresult"), `<div class="card">${html}</div>`); $("bresult").hidden = false; save(); return;
+        showResult(win, html); return;
       }
-    } else html = `<h2 style="opacity:1;font-size:20px">☠️ The expedition ends</h2>${expEnd()}`;
+    } else html = `<h2 class="rt">The expedition ends</h2>${expEnd()}`;
   } else if (B.mode === "dungeon") {
     const d = Math.floor(B.dng / 10), l = B.dng % 10, g = DUNGEONS[d];
     if (win) {
       dailyCheck(); S.daily.dng = (S.daily.dng || 0) + 1; qAdd("win");
       const rw = evBoost(g.rw(l), true); for (const r in rw) S.res[r] += rw[r];
-      html = `<h2 style="opacity:1;font-size:20px">🏆 ${g.name} cleared!</h2><div>Reward: ${costTxt(rw)}</div>${g.shards ? `<div class="desc">${giveShards(g.shards[l])}</div>` : ""}<div class="desc" style="margin-top:6px">${dngRuns()} runs left today</div>`;
-    } else { addEnergy(3); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">No run used. ⚡3 stamina refunded.</div>`; }
+      html = `<h2 class="rt">${g.name} cleared!</h2>${rwChips(rw)}${g.shards ? `<div class="desc">${giveShards(g.shards[l])}</div>` : ""}<div class="desc" style="margin-top:6px">${dngRuns()} runs left today</div>`;
+    } else { addEnergy(3); html = `<h2 class="rt">Defeat</h2><div class="desc">No run used. ⚡3 stamina refunded.</div>`; }
   } else if (B.mode === "tower") {
     const f = B.floor;
     if (win) {
       towerCheck(); S.tower.floor = Math.max(S.tower.floor, f); S.tower.best = Math.max(S.tower.best, f); qAdd("win");
       const rw = evBoost(towerReward(f), false); for (const r in rw) S.res[r] += rw[r];
       const extra = f % 5 ? "" : `<div style="text-align:left;margin-top:10px">${itemRow(dropItem(towerCamp(f), 0.3, 1))}</div><div class="desc">${giveShards(3)}</div>`;
-      html = `<h2 style="opacity:1;font-size:20px">🏆 Floor ${f} cleared!</h2><div>Reward: ${costTxt(rw)}</div>${extra}<div class="desc" style="margin-top:6px">Floor ${f + 1} is waiting. Best ever: ${S.tower.best}</div>`;
-    } else { addEnergy(Math.floor(towerCost(f) / 2)); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">Floor ${f} holds. ⚡${Math.floor(towerCost(f) / 2)} stamina refunded. Level up and come back.</div>`; }
+      html = `<h2 class="rt">Floor ${f} cleared!</h2>${rwChips(rw)}${extra}<div class="desc" style="margin-top:6px">Floor ${f + 1} is waiting. Best ever: ${S.tower.best}</div>`;
+    } else { addEnergy(Math.floor(towerCost(f) / 2)); html = `<h2 class="rt">Defeat</h2><div class="desc">Floor ${f} holds. ⚡${Math.floor(towerCost(f) / 2)} stamina refunded. Level up and come back.</div>`; }
   } else if (B.mode === "arena") {
     const rv = S.arena.rivals[B.rival];
     const delta = win ? 18 + Math.max(0, Math.round((rv.rating - S.arena.rating) / 10)) : -12;
     S.arena.rating = Math.max(0, S.arena.rating + delta);
     let rewards = "";
-    if (win) { S.arena.wins++; S.res.crystal += 20; rewards = `<div>Reward: 💠20</div><div class="desc" style="margin-top:4px">${giveShards(2)}</div>`; qAdd("win"); }
+    if (win) { S.arena.wins++; S.res.crystal += 20; rewards = `${rwChips({ crystal: 20 })}<div class="desc" style="margin-top:4px">${giveShards(2)}</div>`; qAdd("win"); }
     const lg = league(S.arena.rating);
-    html = `<h2 style="opacity:1;font-size:20px">${win ? "Arena victory" : "☠️ Arena Defeat"}</h2><div>Rating: ${S.arena.rating} (${delta > 0 ? "+" : ""}${delta}) · ${lg[1]} ${lg[0]}</div>${rewards}
+    html = `<h2 class="rt">${win ? "Arena victory" : "Arena defeat"}</h2><div>Rating: ${S.arena.rating} (${delta > 0 ? "+" : ""}${delta}) · ${lg[1]} ${lg[0]}</div>${rewards}
       <div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
     genRivals();
   } else {
@@ -804,8 +811,8 @@ function endBattle(win) {
       const rw = evBoost(stageReward(n, replay), true); for (const r in rw) S.res[r] += rw[r];
       const alive = B.units.filter(u => u.side === "p" && u.isHero && u.hp <= 0).length <= 1, stars = 1 + (alive ? 1 : 0) + (B.round <= STAR_ROUNDS ? 1 : 0), best = S.stars[n] || 0;
       S.stars[n] = Math.max(best, stars);
-      let extra = `<div style="font-size:30px;color:var(--gold);letter-spacing:4px;text-shadow:0 2px 0 #000">${campStars(stars)}</div>
-        <div class="desc">${alive ? "✅" : "❌"} At most one hero fell · ${B.round <= STAR_ROUNDS ? "✅" : "❌"} Won within ${STAR_ROUNDS} rounds${stars > best && best ? " · new best!" : ""}</div>`;
+      let extra = `<div class="rstars">${[1, 2, 3].map(i => `<span class="${i <= stars ? "on" : ""}">★</span>`).join("")}</div>
+        <div class="desc">${alive ? "✅" : "❌"} At most one hero fell · ${B.round <= STAR_ROUNDS ? "✅" : "❌"} Won within ${STAR_ROUNDS} rounds${stars > best && best ? " · new best" : ""}</div>${rwChips(rw)}`;
       qAdd("win");
       const drops = [];
       if (!replay) { drops.push(dropItem(n, 0)); if (n % 5 === 0) drops.push(dropItem(n, 0.25, 1)); }
@@ -822,10 +829,9 @@ function endBattle(win) {
         if (n === 12) extra += `<div class="desc" style="color:#7dff8c">New region unlocked: The Poison Valley!</div>`;
         if (n === STAGE_COUNT) extra += `<div class="desc">You cleared every camp! (More coming soon)</div>`;
       }
-      html = `<h2 style="opacity:1;font-size:20px">🏆 Victory!</h2><div>Reward: ${costTxt(rw)}</div>${extra}<div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
-    } else { addEnergy(Math.floor(enCost(B.stage) / 2)); html = `<h2 style="opacity:1;font-size:20px">☠️ Defeat</h2><div class="desc">⚡${Math.floor(enCost(B.stage) / 2)} stamina refunded</div><div class="desc">Power up your heroes, train troops that counter the enemy, and use ults when Ki is full.</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`; }
+      html = `<h2 class="rt">Victory</h2>${extra}<div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
+    } else { addEnergy(Math.floor(enCost(B.stage) / 2)); html = `<h2 class="rt">Defeat</h2><div class="desc">⚡${Math.floor(enCost(B.stage) / 2)} stamina refunded</div><div class="desc">Power up your heroes, train troops that counter the enemy, and use ults when Ki is full.</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`; }
   }
-  setHTML($("bresult"), `<div class="card">${html}<button class="b full" style="margin-top:14px" data-act="bdone">Continue</button></div>`);
-  $("bresult").hidden = false; save();
+  showResult(win, html + `<button class="b full" style="margin-top:16px" data-act="bdone">Continue</button>`);
 }
 

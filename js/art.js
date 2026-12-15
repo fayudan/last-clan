@@ -269,7 +269,7 @@ const ART = (() => {
     hotaru: { atk: [0.48, 0.99], hurt: [0.55, 0.96], ult: [0.51, 1],    win: [0.47, 1] },
     shiden: { atk: [0.48, 0.83], hurt: [0.46, 0.85], ult: [0.54, 1.34], win: [0.45, 1] },
     renji:  { atk: [0.48, 0.84], hurt: [0.5, 0.88],  ult: [0.5, 1.02],  win: [0.5, 1] },
-    yuki:   { atk: [0.45, 0.95], hurt: [0.55, 0.92], ult: [0.51, 1.19], win: [0.52, 1] },
+    yuki:   { atk: [0.44, 0.95], hurt: [0.54, 0.92], ult: [0.51, 1.17], win: [0.5, 1] },
     goro:   { atk: [0.46, 0.88], hurt: [0.5, 0.91],  ult: [0.47, 0.92], win: [0.51, 1] },
   }, PIMG = {};
   for (const k in POSE) { PIMG[k] = {}; for (const p in POSE[k]) { PIMG[k][p] = new Image(); PIMG[k][p].src = `art/${k}-${p}.webp`; } }

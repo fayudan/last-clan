@@ -41,10 +41,10 @@ function heroPage(id) {
   const d = HEROES[id], own = S.heroes[id];
   const stage = `<div class="hstage"><img src="art/${id}-big.webp" alt=""><div class="hname"><div class="name">${d.name}</div><div class="desc">${elTag(id)} ${d.role}</div>${own ? `<div class="stars">${starTxt(own.stars)}</div>` : ""}</div>
     <button class="info" data-act="hinfo" data-arg="${id}" aria-label="About ${d.name}">i</button></div>`;
-  if (!own) return `<div class="hp lock" style="--c:${elCol(id)}">${stage}<div class="hpanel"><div class="name">🔒 Not in your clan yet</div><div class="desc">${unlockTxt(d)}</div></div></div>`;
+  if (!own) return `<div class="hpage lock" style="--c:${elCol(id)}">${stage}<div class="hpanel"><div class="name">🔒 Not in your clan yet</div><div class="desc">${unlockTxt(d)}</div></div></div>`;
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), capped = own.lv >= heroCap();
   const need = STAR_SHARDS[own.stars - 1], sc = own.stars < 5 && starCost(own.stars);
-  return `<div class="hp" style="--c:${elCol(id)}">${stage}<div class="hpanel">
+  return `<div class="hpage" style="--c:${elCol(id)}">${stage}<div class="hpanel">
     <div class="hstats"><div><small>Level</small><b>${own.lv}<i>/${heroCap()}</i></b></div><div><small>HP</small><b>${st.hp}</b></div><div><small>Attack</small><b>${st.atk}</b></div><div><small>Speed</small><b>${SPD[id]}</b></div>${st.ki ? `<div><small>Ki gain</small><b>+${st.ki}%</b></div>` : ""}</div>
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
       return `<button class="slot" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}</div>
@@ -443,7 +443,6 @@ const ACT = {
     else if (S.res.crystal < cost) return;
     S.res.crystal -= cost; SND.play("summon");
     const res = Array.from({ length: n }, summonOnce);
-    if (res.some(x => x.isNew)) toast("A new hero joined your clan");
     openSheet(() => summonHtml(res)); if (S.tab === "heroes") render(); save();
   },
   settings() {

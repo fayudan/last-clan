@@ -306,26 +306,29 @@ function summonOnce() {
   if (r < 0.04 || S.summon.pity >= PITY) {
     S.summon.pity = 0;
     const id = rnd(SUMMON_HEROES);
-    if (!S.heroes[id]) { S.heroes[id] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < 3) S.team.push(id); return { hero: id, isNew: true, text: `${HEROES[id].name} joined your clan!` }; }
-    S.heroes[id].shards += 25; return { hero: id, text: `${HEROES[id].name} ⭐ shard x25` };
+    if (!S.heroes[id]) { S.heroes[id] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < 3) S.team.push(id); return { hero: id, isNew: true }; }
+    S.heroes[id].shards += 25; return { hero: id, n: 25 };
   }
-  if (r < 0.30) { const id = rnd(Object.keys(S.heroes)); S.heroes[id].shards += 3; return { hero: id, text: `⭐ ${HEROES[id].name} shard x3` }; }
+  if (r < 0.30) { const id = rnd(Object.keys(S.heroes)); S.heroes[id].shards += 3; return { hero: id, n: 3 }; }
   if (r < 0.60) { const it = dropItem(Math.max(1, S.stage - 1), 0.15); return { item: it }; }
   const k = rnd(["scrap", "food", "crystal"]), amt = Math.round((k === "crystal" ? 15 : 250) * (1 + 0.2 * (S.stage - 1)));
-  S.res[k] += amt; return { text: `${RES[k].icon} +${fmt(amt)} ${RES[k].name}` };
+  S.res[k] += amt; return { res: k, n: amt };
 }
 function summonHtml(results) {
-  const owned = SUMMON_HEROES.filter(id => S.heroes[id]).length;
-  let h = `<div class="name" style="font-size:18px">✨ Ki Shrine</div>
-    <p class="note" style="margin-top:6px">Call on wandering ninjas with Ki crystals. 4% chance for a hero (${owned}/${SUMMON_HEROES.length} found) — guaranteed every ${PITY} summons.</p>
-    <div class="row" style="justify-content:center;gap:8px;margin:8px 0">${SUMMON_HEROES.map(id => `<div style="text-align:center;opacity:${S.heroes[id] ? 1 : .55}">${avatar(id, 52)}<div class="desc">${S.heroes[id] ? HEROES[id].name : "???"}</div></div>`).join("")}</div>
-    <div class="bar"><div class="fill" style="width:${S.summon.pity / PITY * 100}%;background:#b06bff"></div></div><div class="ptxt">Guarantee: ${S.summon.pity}/${PITY}</div>
-    <div class="btns">${freeSummon() ? `<button class="b teal" data-act="summon" data-arg="free">Free daily summon</button>` : ""}
-      <button class="b" data-act="summon" data-arg="1" ${needAttr({ crystal: SUMMON_COST })}>x1 · 💠${SUMMON_COST}</button>
-      <button class="b" data-act="summon" data-arg="10" ${needAttr({ crystal: SUMMON10_COST })}>x10 · 💠${SUMMON10_COST}</button></div>`;
-  if (results) h += `<h2 style="margin-top:12px">Results</h2>` + results.map(x => x.item ? itemRow(x.item) :
-    `<div class="item" style="--rc:${x.isNew ? "#ffb53a" : "#b06bff"}">${x.hero ? avatar(x.hero, 36) : ""}<div class="grow nm">${x.isNew ? "New hero: " : ""}${x.text}</div></div>`).join("");
-  return h;
+  const buy = `<div class="hact"><button class="b alt" data-act="summon" data-arg="1" ${needAttr({ crystal: SUMMON_COST })}>Summon x1<br>💠${SUMMON_COST}</button>
+    <button class="b" data-act="summon" data-arg="10" ${needAttr({ crystal: SUMMON10_COST })}>Summon x10<br>💠${SUMMON10_COST}</button></div>`;
+  if (results) {
+    const star = results.find(x => x.isNew);
+    const card = (x, i) => { const [pic, name, sub, col] = x.item ? [SLOTS[x.item.slot].icon, x.item.name, RARITY[x.item.rarity].name, RARITY[x.item.rarity].color]
+      : x.hero ? [`<img src="${ART.portrait(x.hero)}" alt="">`, HEROES[x.hero].name, x.isNew ? "New hero" : `Shards x${x.n}`, x.isNew || x.n > 3 ? "#f1d28a" : "#b08cff"] : [RES[x.res].icon, RES[x.res].name, "+" + fmt(x.n), "#8b93a7"];
+      return `<div class="scard" style="--c:${col};animation-delay:${(star ? 0.7 : 0.25) + i * 0.09}s"><div>${pic}</div><b>${name}</b><small>${sub}</small></div>`; };
+    return `<div class="sm open">${star ? `<div class="snew"><img src="art/${star.hero}-big.webp" alt=""><div><small>New hero</small><b>${HEROES[star.hero].name}</b></div></div>` : ""}
+      <div class="sgrid ${results.length > 1 ? "" : "one"}">${results.map(card).join("")}</div><div class="sfoot">${buy}<button class="b alt full" style="margin-top:8px" data-act="shrine">Done</button></div></div>`;
+  }
+  return `<div class="sm"><div class="stitle"><b>Ki Shrine</b><small>Call wandering ninjas to your clan</small></div>
+    <div class="sfoot"><div class="spool">${SUMMON_HEROES.map(id => `<div class="${S.heroes[id] ? "" : "un"}">${avatar(id, 56)}<small>${S.heroes[id] ? HEROES[id].name : "???"}</small></div>`).join("")}</div>
+    <div class="row"><small>Hero chance 4%</small><small style="margin-left:auto">Guaranteed in ${PITY - S.summon.pity}</small></div><div class="bar"><div class="fill" style="width:${S.summon.pity / PITY * 100}%"></div></div>
+    ${freeSummon() ? `<button class="b teal full" style="margin-top:12px" data-act="summon" data-arg="free">Free daily summon</button>` : ""}${buy}</div></div>`;
 }
 
 const ENEMIES = {
