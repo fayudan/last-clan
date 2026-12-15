@@ -90,9 +90,7 @@ let qtab = "daily";   // open page of the Quests tab
 const VIEWS = {
   base() {
     return `<div id="villageWrap"><canvas id="vc"></canvas>
-      <div class="vhud"><div style="display:flex;gap:6px;flex-direction:column;align-items:flex-start"><button class="b alt" data-act="blist">📋 Buildings</button><button class="b alt" data-act="lab">🔬 Research</button><button class="b alt" data-act="settings">⚙️</button></div>
-      <div style="display:flex;gap:6px;flex-direction:column;align-items:flex-end">${S.build ? `<div class="chip" style="flex:none;padding:6px 10px">🔨 ${BUILDINGS[S.build.key].name}</div>` : ""}${S.rq ? `<div class="chip" style="flex:none;padding:6px 10px">🔬 ${TECH[S.rq.key].name}</div>` : ""}</div></div>
-      ${S.b.hq < 3 ? `<div class="vhint">Tap a building or hero · drag to pan · pinch to zoom</div>` : ""}</div>`;
+      <div class="vhud"><button class="b alt" data-act="blist">Buildings</button><button class="b alt" data-act="lab">Research</button><span class="grow">${S.rq ? `🔬 ${TECH[S.rq.key].name}` : ""}</span><button class="b alt" data-act="settings" aria-label="Settings">⚙️</button></div></div>`;
   },
   heroes() {
     return `<div class="btns" style="margin:0 0 8px"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " · free" : ""}</button></div>

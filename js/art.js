@@ -236,9 +236,6 @@ const ART = (() => {
   const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, renji: 1, yuki: 1, goro: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: 1, raider: 1, dog: 1, robot: 1, sniper: 1, toxic: 1, shade: 1 };
   const BG = {}; for (const k of ["waste", "valley", "arena"]) { BG[k] = new Image(); BG[k].src = `art/bg-${k}.jpg`; }
   const BIMG = {}; for (const k of ["hq", "scrap", "food", "reactor", "barracks", "dojo", "lab"]) { BIMG[k] = new Image(); BIMG[k].src = `art/b-${k}.webp`; }
-  // painted props: drawn width in px, bottom-center on the tile point
-  const DSIZE = { tree: 84, pine: 78, bamboo: 56, bush: 34, lantern: 58, rock: 44, fire: 42 }, DIMG = {}, GROUND = new Image(); GROUND.src = "art/ground.jpg";
-  for (const k in DSIZE) { DIMG[k] = new Image(); DIMG[k].src = `art/d-${k}.webp`; }
   // chibi heroes for the village (art/c-<id>): waddle walk, gentle idle breathing
   const CHIBI = {}; for (const k of ["miku", "kagari", "iwao", "hotaru", "shiden", "renji", "yuki", "goro"]) { CHIBI[k] = new Image(); CHIBI[k].src = `art/c-${k}.webp`; }
   function chibi(c, k, s) {
@@ -247,18 +244,6 @@ const ART = (() => {
     c.save(); c.translate(0, s.walk ? -Math.abs(w) * 3 : 0); c.rotate(w * 0.12);
     c.scale(1 + (s.walk ? 0 : Math.sin(t * 3) * 0.015), 1 + (s.walk ? Math.abs(w) * 0.04 : Math.sin(t * 3) * 0.025));
     c.drawImage(im, -W / 2, -H, W, H); c.restore(); return true;
-  }
-  function dimg(c, k, x, y, t) {
-    const im = DIMG[k]; if (!im || !im.complete || !im.naturalWidth) return false;
-    const w = DSIZE[k], h = w * im.naturalHeight / im.naturalWidth, [px, py] = iso(x, y), fl = k === "fire" ? 1 + Math.sin(t * 9) * 0.04 : 1;
-    if (k === "fire") { const g = c.createRadialGradient(px, py - 6, 2, px, py - 6, 50); g.addColorStop(0, "rgba(255,150,50,.35)"); g.addColorStop(1, "rgba(255,150,50,0)"); c.fillStyle = g; c.beginPath(); c.ellipse(px, py, 50, 28, 0, 0, TAU); c.fill(); }
-    c.drawImage(im, px - w / 2, py + 4 - h * fl, w, h * fl); return true;
-  }
-  // painted building: image width spans the footprint diamond, bottom tip on its front corner; returns drawn height above the top corner (or 0 = not loaded)
-  function bimg(c, k, x, y, s) {
-    const im = BIMG[k]; if (!im || !im.complete || !im.naturalWidth) return 0;
-    const w = s * 2 * TW * 1.08, h = w * im.naturalHeight / im.naturalWidth, [cx] = iso(x + s / 2, y + s / 2), by = iso(x + s, y + s)[1] + 2;
-    c.drawImage(im, cx - w / 2, by - h, w, h); return h - (by - iso(x, y)[1]);
   }
   for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.webp`; }
   // battle poses (art/<id>-<pose>): [foot anchor x, height vs the standing sprite]
@@ -474,176 +459,8 @@ const ART = (() => {
     return cache[key] = cv.toDataURL();
   }
 
-  // ---- İzometrik köy çizimleri ----
-  const TW = 32, TH = 16;
-  const iso = (x, y) => [(x - y) * TW, (x + y) * TH];
-  const up = (p, k) => [p[0], p[1] - k];
-  const lerp = (p, q, u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
-  function poly(c, pts, fill) { c.fillStyle = fill; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); c.fill(); }
-  function corners(x, y, sx, sy) { return { a: iso(x, y), b: iso(x + sx, y), c: iso(x + sx, y + sy), d: iso(x, y + sy) }; }
-  function prism(c, x, y, sx, sy, h, col, z = 0) {
-    const k = corners(x, y, sx, sy);
-    poly(c, [up(k.d, z), up(k.c, z), up(k.c, z + h), up(k.d, z + h)], shade(col, 0.68));
-    poly(c, [up(k.c, z), up(k.b, z), up(k.b, z + h), up(k.c, z + h)], shade(col, 0.85));
-    poly(c, [up(k.a, z + h), up(k.b, z + h), up(k.c, z + h), up(k.d, z + h)], col);
-    return k;
-  }
-  function roof(c, x, y, sx, sy, z, rh, col) {
-    const k = corners(x, y, sx, sy), m = iso(x + sx / 2, y + sy / 2), ap = [m[0], m[1] - z - rh];
-    poly(c, [up(k.a, z), up(k.b, z), ap], shade(col, 1.15));
-    poly(c, [up(k.a, z), up(k.d, z), ap], shade(col, 1.05));
-    poly(c, [up(k.d, z), up(k.c, z), ap], shade(col, 0.72));
-    poly(c, [up(k.c, z), up(k.b, z), ap], shade(col, 0.92));
-  }
-  const faceL = (k, u, v) => up(lerp(k.d, k.c, u), v);
-  const faceR = (k, u, v) => up(lerp(k.c, k.b, u), v);
-  function quad(c, f, k, u0, u1, v0, v1, col) { poly(c, [f(k, u0, v0), f(k, u1, v0), f(k, u1, v1), f(k, u0, v1)], col); }
-  function flag(c, x, y, h, col, t) {
-    c.strokeStyle = "#2a2520"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke();
-    const w = Math.sin(t * 4) * 2;
-    c.fillStyle = col; c.beginPath(); c.moveTo(x, y - h); c.quadraticCurveTo(x + 10, y - h - 3 + w, x + 20, y - h + 1 + w); c.lineTo(x + 20, y - h + 13 + w); c.quadraticCurveTo(x + 10, y - h + 10 + w, x, y - h + 12); c.fill();
-    c.strokeStyle = "#e8e2cf"; c.lineWidth = 1.2; c.beginPath(); c.arc(x + 10, y - h + 6 + w / 2, 3.5, 0.6, 5.6); c.stroke();
-    c.beginPath(); c.moveTo(x + 10, y - h + 2 + w / 2); c.lineTo(x + 10, y - h + 10 + w / 2); c.stroke();
-  }
   function glowDot(c, x, y, r, col) { c.fillStyle = col; c.shadowColor = col; c.shadowBlur = r * 3; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.shadowBlur = 0; }
 
-  const BUILD = {
-    hq(c, x, y, s, lv, t) {
-      const h = 34 + Math.min(lv, 10) * 2;
-      c.fillStyle = "#6b5a3e"; for (let i = 0; i < 5; i++) { const p = iso(x + 0.1 + i * 0.6, y + s); c.beginPath(); c.ellipse(p[0], p[1] - 3, 6, 3.5, 0, 0, TAU); c.fill(); }
-      const k = prism(c, x + 0.15, y + 0.15, s - 0.3, s - 0.3, h, "#6f6a60");
-      prism(c, x + 0.15, y + 0.15, s - 0.3, 0.25, 5, "#57534b", h); prism(c, x + 0.15, y + 0.15, 0.25, s - 0.3, 5, "#57534b", h);
-      quad(c, faceL, k, 0.42, 0.58, 0, 20, "#2a2622"); quad(c, faceL, k, 0.15, 0.28, 18, 26, "#3fe0d055"); quad(c, faceL, k, 0.72, 0.85, 18, 26, "#3fe0d055");
-      quad(c, faceR, k, 0.2, 0.35, 18, 26, "#3fe0d055"); quad(c, faceR, k, 0.6, 0.75, 18, 26, "#3fe0d055");
-      const m = iso(x + s / 2, y + s / 2);
-      c.strokeStyle = "#999"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(m[0] + 14, m[1] - h); c.lineTo(m[0] + 14, m[1] - h - 30); c.stroke();
-      glowDot(c, m[0] + 14, m[1] - h - 31, 2, Math.sin(t * 3) > 0 ? "#ff4040" : "#552222");
-      flag(c, m[0] - 12, m[1] - h, 28, "#23232e", t);
-    },
-    scrap(c, x, y, s, lv, t) {
-      const h = 20 + Math.min(lv, 10);
-      const k = prism(c, x + 0.15, y + 0.15, s - 0.3, s - 0.3, h, "#7a4b2a");
-      roof(c, x + 0.15, y + 0.15, s - 0.3, s - 0.3, h, 14, "#5d3a22");
-      quad(c, faceR, k, 0.3, 0.7, 0, 15, "#2e1d12");
-      const g = faceL(k, 0.5, 11); c.save(); c.translate(g[0], g[1]); c.rotate(t); c.fillStyle = "#b8b0a2";
-      for (let i = 0; i < 8; i++) { c.rotate(TAU / 8); c.fillRect(-1.5, -8, 3, 4); } c.beginPath(); c.arc(0, 0, 5, 0, TAU); c.fill(); c.fillStyle = "#5d3a22"; c.beginPath(); c.arc(0, 0, 2, 0, TAU); c.fill(); c.restore();
-      prism(c, x + s - 0.1, y + 0.3, 0.4, 0.5, 6, "#8f7a64"); prism(c, x + s - 0.05, y + 0.9, 0.35, 0.35, 9, "#6d6052");
-    },
-    food(c, x, y, s, lv, t) {
-      const k = prism(c, x + 0.15, y + 0.15, s - 0.3, s - 0.3, 8, "#5c6b5a");
-      const m = iso(x + s / 2, y + s / 2), R = (s - 0.3) * TW * 0.62;
-      c.fillStyle = "#2f5a2f"; for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(m[0] - R * 0.6 + i * R * 0.2, m[1] - 12 - (i % 2) * 6, 5, 0, TAU); c.fill(); }
-      c.fillStyle = "#6fd46a"; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(m[0] - R * 0.4 + i * R * 0.28, m[1] - 16 - (i % 2) * 5, 2, 0, TAU); c.fill(); }
-      c.fillStyle = "rgba(150,230,220,.28)"; c.beginPath(); c.ellipse(m[0], m[1] - 8, R, R * 0.95, 0, Math.PI, TAU); c.fill();
-      c.strokeStyle = "rgba(200,255,250,.6)"; c.lineWidth = 1; c.beginPath(); c.ellipse(m[0], m[1] - 8, R, R * 0.95, 0, Math.PI, TAU); c.stroke();
-      c.beginPath(); c.ellipse(m[0], m[1] - 8, R * 0.45, R * 0.95, 0, Math.PI, TAU); c.stroke();
-      c.strokeStyle = "rgba(255,255,255,.5)"; c.lineWidth = 2; c.beginPath(); c.arc(m[0] - R * 0.3, m[1] - 8 - R * 0.5, R * 0.3, Math.PI * 1.1, Math.PI * 1.5); c.stroke();
-    },
-    reactor(c, x, y, s, lv, t) {
-      prism(c, x + 0.15, y + 0.15, s - 0.3, s - 0.3, 12, "#3a3f46");
-      const th = 44 + Math.min(lv, 10) * 3;
-      prism(c, x + s / 2 - 0.3, y + s / 2 - 0.3, 0.6, 0.6, th, "#4c5560", 12);
-      const m = iso(x + s / 2, y + s / 2);
-      c.strokeStyle = "#3fe0d0"; c.lineWidth = 1.5; for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(m[0] - 9, m[1] - 12 - i * th / 4); c.lineTo(m[0], m[1] - 8 - i * th / 4); c.lineTo(m[0] + 9, m[1] - 12 - i * th / 4); c.stroke(); }
-      glowDot(c, m[0], m[1] - th - 22, 7 + Math.sin(t * 4) * 1.5, "#3fe0d0");
-    },
-    barracks(c, x, y, s, lv, t) {
-      const h = 16 + Math.min(lv, 10);
-      const k = prism(c, x + 0.15, y + 0.15, s - 0.3, s - 0.3, h, "#5b6340");
-      roof(c, x + 0.1, y + 0.1, s - 0.2, s - 0.2, h, 18, "#4a5233");
-      quad(c, faceL, k, 0.4, 0.6, 0, 13, "#22261a");
-      const p = iso(x + s + 0.2, y + s - 0.3);
-      c.strokeStyle = "#6b4a2b"; c.lineWidth = 3; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0], p[1] - 22); c.moveTo(p[0] - 8, p[1] - 15); c.lineTo(p[0] + 8, p[1] - 15); c.stroke();
-      c.fillStyle = "#a08060"; c.beginPath(); c.arc(p[0], p[1] - 25, 5, 0, TAU); c.fill();
-      const m = iso(x + s / 2, y + s / 2); flag(c, m[0], m[1] - h - 18, 16, "#8c1f1f", t);
-    },
-    dojo(c, x, y, s, lv, t) {
-      const k = prism(c, x + 0.2, y + 0.2, s - 0.4, s - 0.4, 16, "#4a3326");
-      quad(c, faceL, k, 0.3, 0.7, 0, 12, "#e8dcc0"); c.strokeStyle = "#4a3326"; c.lineWidth = 1;
-      roof(c, x - 0.05, y - 0.05, s + 0.1, s + 0.1, 16, 10, "#7a1c1c");
-      prism(c, x + 0.5, y + 0.5, s - 1, s - 1, 8, "#4a3326", 22);
-      roof(c, x + 0.3, y + 0.3, s - 0.6, s - 0.6, 30, 14, "#8c1f1f");
-      const p1 = iso(x + s + 0.35, y + 0.35), p2 = iso(x + s + 0.35, y + s - 0.35);
-      c.strokeStyle = "#c0262a"; c.lineWidth = 3; c.beginPath(); c.moveTo(p1[0], p1[1]); c.lineTo(p1[0], p1[1] - 26); c.moveTo(p2[0], p2[1]); c.lineTo(p2[0], p2[1] - 26); c.stroke();
-      c.lineWidth = 3.5; c.strokeStyle = "#2a1a14"; c.beginPath(); c.moveTo(p1[0] - 5, p1[1] - 28); c.lineTo(p2[0] + 5, p2[1] - 28); c.stroke();
-      c.lineWidth = 2; c.strokeStyle = "#c0262a"; c.beginPath(); c.moveTo(p1[0] - 2, p1[1] - 21); c.lineTo(p2[0] + 2, p2[1] - 21); c.stroke();
-    },
-  };
-  BUILD.lab = function (c, x, y, s, lv, t) {
-    const k = prism(c, x + 0.15, y + 0.15, s - 0.3, s - 0.3, 22, "#56606b");
-    quad(c, faceL, k, 0.4, 0.62, 0, 14, "#1d2328"); quad(c, faceL, k, 0.08, 0.3, 12, 18, "#b06bff66"); quad(c, faceL, k, 0.72, 0.92, 12, 18, "#b06bff66");
-    quad(c, faceR, k, 0.2, 0.8, 12, 18, "#3fe0d055");
-    const m = iso(x + s / 2, y + s / 2), R = 15;
-    c.fillStyle = "rgba(180,120,255,.28)"; c.beginPath(); c.ellipse(m[0], m[1] - 22, R, R * 0.95, 0, Math.PI, TAU); c.fill();
-    c.strokeStyle = "rgba(220,190,255,.7)"; c.lineWidth = 1; c.beginPath(); c.ellipse(m[0], m[1] - 22, R, R * 0.95, 0, Math.PI, TAU); c.stroke();
-    for (let i = 0; i < 3; i++) glowDot(c, m[0] - 5 + i * 5, m[1] - 24 - ((t * 14 + i * 5) % 11), 1.6, "#d6b3ff");
-    c.strokeStyle = "#9aa3ab"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(m[0] + 18, m[1] - 18); c.lineTo(m[0] + 18, m[1] - 40); c.stroke();
-    c.beginPath(); c.arc(m[0] + 18, m[1] - 44, 7, 0.2 + Math.sin(t) * 0.3, Math.PI - 0.2 + Math.sin(t) * 0.3); c.stroke();
-    glowDot(c, m[0] + 18, m[1] - 41, 1.5, Math.sin(t * 5) > 0 ? "#b06bff" : "#3a2060");
-  };
-  const DECOR = {
-    fire(c, x, y, t) {
-      const p = iso(x, y);
-      const g = c.createRadialGradient(p[0], p[1] - 6, 2, p[0], p[1] - 6, 46); g.addColorStop(0, "rgba(255,150,50,.35)"); g.addColorStop(1, "rgba(255,120,30,0)");
-      c.fillStyle = g; c.beginPath(); c.ellipse(p[0], p[1], 46, 26, 0, 0, TAU); c.fill();
-      c.strokeStyle = "#4a2e1a"; c.lineWidth = 3; c.beginPath(); c.moveTo(p[0] - 8, p[1] + 2); c.lineTo(p[0] + 8, p[1] - 3); c.moveTo(p[0] - 8, p[1] - 3); c.lineTo(p[0] + 8, p[1] + 2); c.stroke();
-      for (let i = 0; i < 3; i++) {
-        const f = Math.sin(t * 9 + i * 2) * 2, hh = 13 - i * 3;
-        c.fillStyle = ["#ff6a1a", "#ffa63a", "#ffe07a"][i];
-        c.beginPath(); c.moveTo(p[0] - 6 + i * 2, p[1] - 1); c.quadraticCurveTo(p[0] + f, p[1] - hh * 2, p[0] + 6 - i * 2, p[1] - 1); c.fill();
-      }
-    },
-    tree(c, x, y) {
-      const p = iso(x, y); c.strokeStyle = "#3b2c20"; c.lineCap = "round";
-      c.lineWidth = 4; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] + 2, p[1] - 34); c.stroke();
-      c.lineWidth = 2; c.beginPath(); c.moveTo(p[0] + 1, p[1] - 20); c.lineTo(p[0] - 10, p[1] - 30); c.moveTo(p[0] + 2, p[1] - 27); c.lineTo(p[0] + 12, p[1] - 38); c.moveTo(p[0] - 6, p[1] - 26); c.lineTo(p[0] - 9, p[1] - 36); c.stroke();
-    },
-    ruin(c, x, y) { prism(c, x, y, 1.4, 0.35, 22, "#77706a"); prism(c, x + 1.4, y, 0.7, 0.35, 12, "#6a645e"); prism(c, x + 0.3, y + 0.6, 0.4, 0.4, 5, "#5d5751"); },
-    rock(c, x, y) { prism(c, x, y, 0.6, 0.5, 7, "#58534b"); },
-    car(c, x, y) {
-      prism(c, x, y, 1.3, 0.7, 8, "#7a3e22", 3); prism(c, x + 0.3, y + 0.1, 0.6, 0.5, 6, "#5a2e1a", 11);
-      for (const [u, v] of [[0.2, 0.7], [1.1, 0.7]]) { const p = iso(x + u, y + v); c.fillStyle = "#151515"; c.beginPath(); c.ellipse(p[0], p[1] - 3, 4, 3, 0, 0, TAU); c.fill(); }
-    },
-    barrel(c, x, y, t) {
-      const p = iso(x, y); c.fillStyle = "#3d5a2a"; c.fillRect(p[0] - 6, p[1] - 14, 12, 14); c.beginPath(); c.ellipse(p[0], p[1], 6, 3, 0, 0, TAU); c.fill();
-      c.fillStyle = "#9cff3a"; c.shadowColor = "#9cff3a"; c.shadowBlur = 6 + Math.sin(t * 3) * 3; c.beginPath(); c.ellipse(p[0], p[1] - 14, 6, 3, 0, 0, TAU); c.fill(); c.shadowBlur = 0;
-    },
-  };
-  let groundCache = null, gpat = null;
-  // ground texture tiled as a 2x2 mirrored block so the repeat has no seams
-  function groundPat(c) {
-    if (gpat) return gpat;
-    const w = GROUND.naturalWidth, h = GROUND.naturalHeight, m = document.createElement("canvas"); m.width = w * 2; m.height = h * 2; const g = m.getContext("2d");
-    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.save(); g.translate(sx < 0 ? w * 2 : 0, sy < 0 ? h * 2 : 0); g.scale(sx, sy); g.drawImage(GROUND, 0, 0); g.restore(); }
-    // soften: pull saturation down, then a faint cool wash so it sits with the navy UI
-    g.globalCompositeOperation = "saturation"; g.fillStyle = "rgba(128,128,128,.25)"; g.fillRect(0, 0, w * 2, h * 2);
-    g.globalCompositeOperation = "source-over"; g.fillStyle = "rgba(24,26,40,.12)"; g.fillRect(0, 0, w * 2, h * 2);
-    return gpat = c.createPattern(m, "repeat");
-  }
-  function ground(c, G) {
-    if (!groundCache) {
-      const r = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
-      groundCache = [];
-      for (let x = 0; x < G; x++) for (let y = 0; y < G; y++) {
-        const road = x === 9 || y === 9 || (x >= 5 && x <= 10 && y >= 5 && y <= 10);
-        const base = road ? "#6e5d47" : "#5a4a36";
-        groundCache.push([x, y, shade(base, 0.9 + r(x * 31 + y) * 0.2)]);
-      }
-    }
-    if (GROUND.complete && GROUND.naturalWidth) {
-      c.fillStyle = groundPat(c); c.fillRect(-2400, -1400, 4800, 3600); c.fillStyle = "rgba(14,16,26,.62)"; c.fillRect(-2400, -1400, 4800, 3600);
-      c.save(); c.beginPath(); for (const [a, b] of [[0, 0], [G, 0], [G, G], [0, G]]) c.lineTo(...iso(a, b)); c.closePath(); c.clip();
-      c.fillStyle = groundPat(c); const [l] = iso(0, G), [r] = iso(G, 0), [, bt] = iso(G, G); c.fillRect(l, 0, r - l, bt); c.restore();
-    } else for (const [x, y, col] of groundCache) poly(c, [iso(x, y), iso(x + 1, y), iso(x + 1, y + 1), iso(x, y + 1)], col);
-    c.strokeStyle = "#4a3c2c"; c.lineWidth = 2;
-    for (let i = 0; i <= G; i++) for (const [p, q] of [[iso(i, 0), iso(i, 0)], [iso(0, i), iso(0, i)], [iso(i, G), iso(i, G)], [iso(G, i), iso(G, i)]]) {
-      c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1] - 12); c.stroke();
-    }
-    c.strokeStyle = "#8a8070"; c.lineWidth = 0.8;
-    for (const [a, b] of [[iso(0, 0), iso(G, 0)], [iso(0, 0), iso(0, G)], [iso(G, 0), iso(G, G)], [iso(0, G), iso(G, G)]])
-      for (const off of [5, 9]) { c.beginPath(); c.moveTo(a[0], a[1] - off); c.lineTo(b[0], b[1] - off); c.stroke(); }
-  }
-
-  return { BG, bimg, dimg, chibi, unit, portrait, SCALE, PAL, BUILD, DECOR, ground, iso, rr, TAU, shade, glowDot };
+  return { BG, BIMG, chibi, unit, portrait, SCALE, PAL, rr, TAU, shade, glowDot };
 })();
 

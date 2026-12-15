@@ -196,20 +196,14 @@ function bondFx(id, ids) {
 }
 
 const BUILDINGS = {
-  hq:       { name: "Command Center",  icon: "🏚️", cost: { scrap: 120, food: 60 },   time: 20, pos: [6, 6, 3],   h: 90 },
-  scrap:    { name: "Scrap Workshop",  icon: "🔧", cost: { scrap: 40, food: 20 },    time: 6,  pos: [2, 2, 2],   h: 55 },
-  food:     { name: "Hydroponic Farm", icon: "🌱", cost: { scrap: 45 },              time: 6,  pos: [12, 2, 2],  h: 45 },
-  reactor:  { name: "Ki Reactor",      icon: "⚡", cost: { scrap: 90, food: 40 },    time: 10, pos: [2, 11, 2],  h: 100 },
-  barracks: { name: "Barracks",        icon: "⛺", cost: { scrap: 70, food: 70 },    time: 8,  pos: [12, 11, 2], h: 60 },
-  dojo:     { name: "Dojo",            icon: "⛩️", cost: { scrap: 90, crystal: 10 }, time: 10, pos: [7, 12, 2],  h: 70 },
-  lab:      { name: "Laboratory",      icon: "🔬", cost: { scrap: 80, crystal: 15 }, time: 10, pos: [2, 6, 2],   h: 70 },
+  hq:       { name: "Command Center",  icon: "🏚️", cost: { scrap: 120, food: 60 },   time: 20 },
+  scrap:    { name: "Scrap Workshop",  icon: "🔧", cost: { scrap: 40, food: 20 },    time: 6 },
+  food:     { name: "Hydroponic Farm", icon: "🌱", cost: { scrap: 45 },              time: 6 },
+  reactor:  { name: "Ki Reactor",      icon: "⚡", cost: { scrap: 90, food: 40 },    time: 10 },
+  barracks: { name: "Barracks",        icon: "⛺", cost: { scrap: 70, food: 70 },    time: 8 },
+  dojo:     { name: "Dojo",            icon: "⛩️", cost: { scrap: 90, crystal: 10 }, time: 10 },
+  lab:      { name: "Laboratory",      icon: "🔬", cost: { scrap: 80, crystal: 15 }, time: 10 },
 };
-const VILLAGE_DECOR = [["fire", 10.5, 10.5], ["tree", 0.7, 9.6], ["bamboo", 15, 7.5], ["tree", 5, 15], ["lantern", 5, 0.6], ["lantern", 13.5, 15], ["rock", 9.5, 3.5], ["rock", 3.5, 15],
-  ["bush", 10, 14.5], ["rock", 0.8, 5], ["rock", 15.2, 10], ["bush", 9.2, 1.2],
-  // outside the fence
-  ["lantern", -2.5, 3], ["pine", -1.8, 8], ["rock", -3, 12], ["tree", -2.2, 15.5], ["pine", 3, -2], ["rock", 8, -2.5], ["lantern", 12, -2.2], ["bamboo", 17.5, 2],
-  ["rock", 18.5, 6], ["lantern", 18, 11], ["tree", 18.8, 15], ["pine", 14, 18], ["rock", 9, 18.6], ["tree", 4, 18.2], ["bush", -1, 17.5], ["lantern", -4, 18], ["pine", 21, 9], ["rock", 13, 21]];
-const GRID = 16;
 const COST_GROWTH = 1.55, TIME_GROWTH = 1.45;
 
 const prodRate = { scrap: () => 1.0 * S.b.scrap * (1 + 0.1 * techLv("recycle")), food: () => 0.8 * S.b.food * (1 + 0.1 * techLv("hydro")),

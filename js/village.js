@@ -1,103 +1,88 @@
 // =====================================================================
-//  KÖY — izometrik sığınak, binalar ve dolaşan kahramanlar
+//  KÖY — bulutların üstünde dağ köyü, binalar ve dolaşan kahramanlar
+//  Bütün konumlar boyalı arka planın biriminde: 434 x 768
 // =====================================================================
-const V = { cx: null, cy: null, scale: 1, pointers: new Map(), moved: false, walkers: [], pops: [], popT: 0, ctx: null };
+const VW = 434, VH = 768;
+const V = { k: 1, ox: 0, walkers: [], pops: [], popT: 0, ctx: null };
+const VBG = new Image(); VBG.src = "art/bg-village.jpg";
+// where each building stands: centre x, bottom y, width
+const VSPOT = { hq: [236, 268, 172], lab: [116, 352, 112], reactor: [310, 372, 112], scrap: [138, 468, 114], food: [304, 480, 114], dojo: [92, 582, 116], barracks: [268, 606, 118] };
+// the stairs and paths heroes walk on: points and the links between them
+const VPATH = [[233, 262], [212, 308], [200, 320], [242, 342], [190, 345], [180, 414], [212, 432], [244, 436], [234, 458], [206, 526], [186, 545], [168, 564], [150, 594], [214, 688], [280, 742]];
+const VLINK = [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5], [5, 6], [6, 7], [6, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [13, 14]];
+const VNEXT = VPATH.map((_, i) => VLINK.filter(l => l.includes(i)).map(l => l[0] === i ? l[1] : l[0]));
+const VLAMP = [[206, 238], [263, 243], [233, 330], [122, 590], [179, 576], [258, 670]];
+const VLEAF = Array.from({ length: 16 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 0.6 + Math.random() * 0.8, p: Math.random() * 6 }));
+const VCLOUD = [[60, 690, 190, 46, 5], [380, 700, 170, 50, -4], [30, 250, 120, 26, 6], [410, 270, 110, 24, -5], [230, 760, 260, 44, 3]];
+const vbox = k => { const [x, y, w] = VSPOT[k], im = ART.BIMG[k], h = im.naturalWidth ? w * im.naturalHeight / im.naturalWidth : w; return { x: x - w / 2, y: y - h, w, h }; };
+
 function villageInit() {
-  const cv = $("vc"), wrap = $("villageWrap"), dpr = window.devicePixelRatio || 1;
-  const w = wrap.clientWidth, h = wrap.clientHeight;
+  const cv = $("vc"), wrap = $("villageWrap"), dpr = window.devicePixelRatio || 1, w = wrap.clientWidth, h = wrap.clientHeight;
   cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + "px"; cv.style.height = h + "px";
-  Object.assign(V, { w, h, dpr, ctx: cv.getContext("2d") }); V.ctx.imageSmoothingQuality = "high";
-  if (V.cx === null) { const c = ART.iso(GRID / 2, GRID / 2); V.cx = c[0]; V.cy = c[1] - 30; V.scale = clamp(w / 430, 0.6, 1.2); }
-  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); V.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); V.moved = false; V.pinch = null; };
-  cv.onpointermove = e => {
-    const p = V.pointers.get(e.pointerId); if (!p) return;
-    if (V.pointers.size === 1) {
-      const dx = e.clientX - p.x, dy = e.clientY - p.y;
-      if (Math.abs(dx) + Math.abs(dy) > 1) { V.cx -= dx / V.scale; V.cy -= dy / V.scale; }
-      if (Math.hypot(e.clientX - (p.sx ?? (p.sx = p.x)), e.clientY - (p.sy ?? (p.sy = p.y))) > 8) V.moved = true;
-    } else {
-      const pts = [...V.pointers.values()], d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      if (V.pinch) V.scale = clamp(V.scale * d / V.pinch, 0.4, 1.8); V.pinch = d; V.moved = true;
-    }
-    p.x = e.clientX; p.y = e.clientY; clampCam();
-  };
-  cv.onpointerup = cv.onpointercancel = e => {
-    if (V.pointers.size === 1 && !V.moved && e.type === "pointerup") { const r = cv.getBoundingClientRect(); villageTap(e.clientX - r.left, e.clientY - r.top); }
-    V.pointers.delete(e.pointerId); if (V.pointers.size < 2) V.pinch = null;
-  };
-  cv.onwheel = e => { e.preventDefault(); V.scale = clamp(V.scale * (1 - e.deltaY * 0.001), 0.4, 1.8); };
+  // fill the screen from the top; the foot of the mountain may be cut, but never the lowest buildings (y 625)
+  const k = Math.min(Math.max(w / VW, h / VH), h / 625);
+  Object.assign(V, { w, h, dpr, k, ox: (w - VW * k) / 2, ctx: cv.getContext("2d") }); V.ctx.imageSmoothingQuality = "high";
+  cv.onclick = e => { const r = cv.getBoundingClientRect(); villageTap((e.clientX - r.left - V.ox) / V.k, (e.clientY - r.top) / V.k); };
   syncWalkers();
 }
-function clampCam() { V.cx = clamp(V.cx, -GRID * 32, GRID * 32); V.cy = clamp(V.cy, -60, GRID * 32); }
-const toWorld = (sx, sy) => [(sx - V.w / 2) / V.scale + V.cx, (sy - V.h / 2) / V.scale + V.cy];
-function inBuilding(x, y, m = 0.2) { return Object.values(BUILDINGS).some(b => x > b.pos[0] - m && x < b.pos[0] + b.pos[2] + m && y > b.pos[1] - m && y < b.pos[1] + b.pos[2] + m); }
-function randomSpot() { for (let i = 0; i < 40; i++) { const x = 0.8 + Math.random() * (GRID - 1.6), y = 0.8 + Math.random() * (GRID - 1.6); if (!inBuilding(x, y)) return [x, y]; } return [9.5, 9.5]; }
 function syncWalkers() {
-  const ids = Object.keys(S.heroes).filter(available);
+  const ids = [...S.team, ...Object.keys(S.heroes).filter(id => !S.team.includes(id))].filter(available).slice(0, 5);   // the paths are narrow: team first, five at most
   V.walkers = V.walkers.filter(w => ids.includes(w.id));
-  for (const id of ids) if (!V.walkers.find(w => w.id === id)) { const [x, y] = randomSpot(); V.walkers.push({ id, x, y, tx: x, ty: y, wait: Math.random() * 2, facing: 1, walk: false, t: Math.random() * 9 }); }
+  for (const id of ids) if (!V.walkers.find(w => w.id === id)) {
+    const used = V.walkers.map(w => w.at), free = VPATH.map((_, i) => i).filter(i => i > 0 && i < 13 && !used.some(u => Math.abs(u - i) < 2)), at = rnd(free.length ? free : [6]);
+    V.walkers.push({ id, at, to: at, x: VPATH[at][0], y: VPATH[at][1], wait: Math.random() * 3, facing: 1, walk: false, t: Math.random() * 9 });
+  }
 }
-function buildingBox(k) {
-  const [gx, gy, s] = BUILDINGS[k].pos;
-  return { x0: ART.iso(gx, gy + s)[0], x1: ART.iso(gx + s, gy)[0], y0: ART.iso(gx, gy)[1] - BUILDINGS[k].h, y1: ART.iso(gx + s, gy + s)[1] };
-}
-function villageTap(sx, sy) {
-  const [wx, wy] = toWorld(sx, sy);
-  for (const w of V.walkers) { const [px, py] = ART.iso(w.x, w.y); if (Math.abs(wx - px) < 18 && wy < py + 4 && wy > py - 60) return ACT.hsheet(w.id); }
-  const ks = Object.keys(BUILDINGS).sort((a, b) => { const A = BUILDINGS[a].pos, Bp = BUILDINGS[b].pos; return (Bp[0] + Bp[1] + Bp[2]) - (A[0] + A[1] + A[2]); });
-  for (const k of ks) { const b = buildingBox(k); if (wx > b.x0 && wx < b.x1 && wy > b.y0 && wy < b.y1) return ACT.bsheet(k); }
+function villageTap(x, y) {
+  for (const w of [...V.walkers].sort((a, b) => b.y - a.y)) if (Math.abs(x - w.x) < 18 && y < w.y + 4 && y > w.y - 56) return ACT.hsheet(w.id);
+  for (const k of Object.keys(VSPOT).sort((a, b) => VSPOT[b][1] - VSPOT[a][1])) { const b = vbox(k); if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h + 14) return ACT.bsheet(k); }
 }
 function updateVillage(dt) {
   syncWalkers();
   for (const w of V.walkers) {
     w.t += dt;
     if (w.wait > 0) { w.wait -= dt; w.walk = false; continue; }
-    const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
-    if (d < 0.05) { w.wait = 1 + Math.random() * 3; [w.tx, w.ty] = randomSpot(); continue; }
-    const sp = Math.min(d, 1.3 * dt); w.x += dx / d * sp; w.y += dy / d * sp; w.walk = true;
-    w.facing = (dx - dy) >= 0 ? 1 : -1;
+    const [tx, ty] = VPATH[w.to], dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
+    if (d < 1) {
+      const came = w.at; w.at = w.to; if (Math.random() < 0.4) w.wait = 1.5 + Math.random() * 4;
+      const nx = VNEXT[w.at], on = nx.filter(i => i !== came); w.to = rnd(on.length ? on : nx); continue;
+    }
+    const s = Math.min(d, 22 * dt); w.x += dx / d * s; w.y += dy / d * s; w.walk = true; w.facing = dx >= 0 ? 1 : -1;
   }
+  for (const p of VLEAF) { p.y += 14 * p.s * dt; p.x += (Math.sin(p.y * 0.03 + p.p) * 12 - 6) * dt; if (p.y > VH) { p.y = -6; p.x = Math.random() * (VW + 60); } }
   V.popT -= dt;
   if (V.popT <= 0) { V.popT = 2.5; const k = rnd(["scrap", "food", "reactor"]); V.pops.push({ k, t: 0, icon: k === "reactor" ? "💠" : RES[k].icon }); }
   V.pops = V.pops.filter(p => (p.t += dt) < 1.6);
 }
+function vglow(c, x, y, rx, ry, col, a) {   // soft round light or cloud
+  c.save(); c.translate(x, y); c.scale(1, ry / rx); c.globalAlpha = a; const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, col); g.addColorStop(1, col + "00");
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, ART.TAU); c.fill(); c.restore();
+}
 function drawVillage(now) {
   const c = V.ctx; if (!c) return;
-  const t = now / 1000;
-  c.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
-  const g = c.createLinearGradient(0, 0, 0, V.h); g.addColorStop(0, "#2b231a"); g.addColorStop(1, "#1b1712");
-  c.fillStyle = g; c.fillRect(0, 0, V.w, V.h);
-  c.translate(V.w / 2, V.h / 2); c.scale(V.scale, V.scale); c.translate(-V.cx, -V.cy);
-  ART.ground(c, GRID);
-  const items = [];
-  for (const k in BUILDINGS) { const [gx, gy, s] = BUILDINGS[k].pos; items.push({ d: gx + gy + s, f: () => { const h = ART.bimg(c, k, gx, gy, s); if (h) BUILDINGS[k].h = Math.round(h); else ART.BUILD[k](c, gx, gy, s, S.b[k], t); } }); }
-  for (const [k, x, y] of VILLAGE_DECOR) items.push({ d: x + y, f: () => ART.dimg(c, k, x, y, t) || ART.DECOR[k]?.(c, x, y, t) });
-  for (const w of V.walkers) items.push({ d: w.x + w.y, f: () => {
-    const [px, py] = ART.iso(w.x, w.y); c.save(); c.translate(px, py);
-    c.fillStyle = "#0005"; c.beginPath(); c.ellipse(0, 0, 9, 4, 0, 0, ART.TAU); c.fill();
-    const sc = 0.85 * (ART.SCALE[w.id] || 1); c.scale(w.facing * sc, sc); const st = { t: w.t, walk: w.walk, atk: -1 }; ART.chibi(c, w.id, st) || ART.unit(c, w.id, st); c.restore();
+  const t = now / 1000, ready = VBG.complete && VBG.naturalWidth;
+  c.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); c.fillStyle = "#1c2740"; c.fillRect(0, 0, V.w, V.h);
+  if (ready && V.ox > 0) { const s = Math.max(V.w / VW, V.h / VH); c.drawImage(VBG, (V.w - VW * s) / 2, 0, VW * s, VH * s); c.fillStyle = "#0b0d15b0"; c.fillRect(0, 0, V.w, V.h); }
+  c.translate(V.ox, 0); c.scale(V.k, V.k);
+  if (ready) c.drawImage(VBG, 0, 0, VW, VH);
+  VLAMP.forEach(([x, y], i) => vglow(c, x, y, 26, 26, "#ffc466", 0.34 + 0.1 * Math.sin(t * 5 + i * 2) * Math.sin(t * 1.7 + i)));
+  const items = Object.keys(VSPOT).map(k => ({ y: VSPOT[k][1] - 24, f: () => { const b = vbox(k), im = ART.BIMG[k]; if (im.naturalWidth) c.drawImage(im, b.x, b.y, b.w, b.h); } }));
+  for (const w of V.walkers) items.push({ y: w.y, f: () => {
+    c.save(); c.translate(w.x, w.y); c.fillStyle = "#0006"; c.beginPath(); c.ellipse(0, 0, 10, 4, 0, 0, ART.TAU); c.fill();
+    const s = 0.8 * (ART.SCALE[w.id] || 1), st = { t: w.t, walk: w.walk, atk: -1 }; c.scale(w.facing * s, s); ART.chibi(c, w.id, st) || ART.unit(c, w.id, st); c.restore();
   } });
-  items.sort((a, b) => a.d - b.d).forEach(i => i.f());
-  // etiketler
-  c.font = "bold 11px -apple-system, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
-  for (const k in BUILDINGS) {
-    const [gx, gy, s] = BUILDINGS[k].pos, m = ART.iso(gx + s / 2, gy + s / 2), y = m[1] - BUILDINGS[k].h + 6;
-    c.fillStyle = "#000a"; ART.rr(c, m[0] - 22, y - 9, 44, 18, 9); c.fill(); ICON.draw(c, BUILDINGS[k].icon, m[0] - 9, y, 15); c.fillStyle = "#fff"; c.fillText(S.b[k], m[0] + 8, y);
+  items.sort((a, b) => a.y - b.y).forEach(i => i.f());
+  for (const [x, y, rx, ry, v] of VCLOUD) vglow(c, x + Math.sin(t * 0.05 * v) * 40, y, rx, ry, "#c4d2ea", 0.3);
+  c.fillStyle = "#ffc2d6"; for (const p of VLEAF) { c.save(); c.globalAlpha = 0.8; c.translate(p.x, p.y); c.rotate(p.y * 0.04 + p.p); c.beginPath(); c.ellipse(0, 0, 2.6 * p.s, 1.4 * p.s, 0, 0, ART.TAU); c.fill(); c.restore(); }
+  // level tags under the buildings
+  c.textAlign = "center"; c.textBaseline = "middle";
+  for (const k in VSPOT) {
+    const [x, by] = VSPOT[k], y = by + 4;
+    c.fillStyle = "#0b0d15d0"; ART.rr(c, x - 20, y - 9, 40, 18, 9); c.fill(); c.font = "700 12px 'M PLUS Rounded 1c', sans-serif"; c.fillStyle = "#f4f1ea"; c.fillText("Lv " + S.b[k], x, y + 0.5);
     if (S.build && S.build.key === k) {
-      const p = progress("build");
-      c.fillStyle = "#000c"; ART.rr(c, m[0] - 30, y + 12, 60, 8, 4); c.fill();
-      c.fillStyle = "#ffc93c"; ART.rr(c, m[0] - 29, y + 13, 58 * (p ? p.frac : 0), 6, 3); c.fill();
-      ICON.draw(c, "hammer", m[0] + 38 + Math.sin(t * 10) * 2, y + 16, 16);
+      const p = progress("build"); c.fillStyle = "#0b0d15d0"; ART.rr(c, x - 34, y + 12, 68, 9, 4.5); c.fill();
+      c.fillStyle = "#f1d28a"; ART.rr(c, x - 33, y + 13, Math.max(7, 66 * (p ? p.frac : 0)), 7, 3.5); c.fill(); ICON.draw(c, "hammer", x + 32 + Math.sin(t * 10) * 2, y, 22);
     }
   }
-  for (const p of V.pops) {
-    const k = p.k, [gx, gy, s] = BUILDINGS[k].pos, m = ART.iso(gx + s / 2, gy + s / 2);
-    c.globalAlpha = 1 - p.t / 1.6; c.font = "bold 14px -apple-system, sans-serif"; c.fillStyle = "#fff";
-    const py = m[1] - BUILDINGS[k].h - 6 - p.t * 22; c.fillText("+", m[0] + 12, py); ICON.draw(c, p.icon, m[0] + 26, py, 18); c.globalAlpha = 1;
-  }
-  for (const w of V.walkers) {
-    const [px, py] = ART.iso(w.x, w.y); c.font = "bold 9px -apple-system, sans-serif"; c.fillStyle = "#fff"; c.globalAlpha = .8;
-    c.fillText(HEROES[w.id].name, px, py - 64 * (ART.SCALE[w.id] || 1)); c.globalAlpha = 1;
-  }
+  for (const p of V.pops) { const b = vbox(p.k), y = b.y + 34 - p.t * 14; c.globalAlpha = 1 - p.t / 1.6; c.font = "700 15px 'M PLUS Rounded 1c', sans-serif"; c.fillStyle = "#fff"; c.fillText("+", b.x + b.w / 2 - 8, y); ICON.draw(c, p.icon, b.x + b.w / 2 + 8, y, 20); c.globalAlpha = 1; }
 }
-
