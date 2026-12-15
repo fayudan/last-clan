@@ -31,25 +31,30 @@ function heroCard(id) {
   if (!own) return `<div class="card locked"><div class="row">${avatar(id)}<div class="grow"><div class="name">${d.name}</div><div class="desc">${d.role}</div>
     <div class="desc">${d.unlock > 0 ? `🔒 Joins after you clear Camp ${d.unlock} on the Map` : "🔒 Summon at the ✨ Ki Shrine"}</div></div></div></div>`;
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), gathering = S.gathers[id];
-  const bonds = BONDS.filter(b => b.a === id || b.b === id).map(b => `<div>🤝 <b>${HEROES[b.a === id ? b.b : b.a].name}</b>: ${b.text} · Link Ult <i>${b.link}</i> (both Ki full)</div>`).join("");
   return `<div class="card"><div class="row">${avatar(id)}<div class="grow">
     <div class="name">${d.name}${elTag(id)} <span class="lv">Lv ${own.lv}</span> <span class="stars">${starTxt(own.stars)}</span>${inTeam ? `<span class="tag team">In team</span>` : ""}${gathering ? `<span class="tag">Gathering</span>` : ""}</div>
-    <div class="desc">${d.role}</div><div class="desc">❤️ ${st.hp} · ⚔️ ${st.atk}${st.ki ? ` · ⚡+${st.ki}% Ki` : ""}</div></div></div>
+    <button class="info" data-act="hinfo" data-arg="${id}" aria-label="About ${d.name}">i</button><div class="desc">${d.role}</div><div class="desc">❤️ ${st.hp} · ⚔️ ${st.atk}${st.ki ? ` · ⚡+${st.ki}% Ki` : ""}</div></div></div>
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
       return `<button class="slot" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}</div>
-    <div class="desc" style="margin-top:6px">${d.bio}</div>
-    <div class="skills">${d.skills.filter(s => !s[1].startsWith("Active")).map(s => `<div><b>${s[0]}</b> <i>${s[1]}</i> — ${s[2]}</div>`).join("")}${bonds}</div>
     ${gathering ? bar("g:" + id, "Toplama:") : ""}
     ${starRow(id)}
     <div class="btns"><button class="b" data-act="lvl" data-arg="${id}" ${needAttr(cost, own.lv >= heroCap())}>${own.lv >= heroCap() ? "Upgrade Dojo" : `Level ↑ ${costTxt(cost)}`}</button>
     ${id === "miku" ? `<span class="tag" style="align-self:center;background:var(--gold);color:#2a1d00">Clan leader</span>` : `<button class="b ${inTeam ? "alt" : "teal"}" data-act="team" data-arg="${id}">${inTeam ? "Remove from team" : "Add to team"}</button>`}</div></div>`;
 }
 
+function heroInfo(id) {
+  const d = HEROES[id];
+  const bonds = BONDS.filter(b => b.a === id || b.b === id).map(b => `<div>🤝 <b>${HEROES[b.a === id ? b.b : b.a].name}</b>: ${b.text} · Link Ult <i>${b.link}</i> (both Ki full)</div>`).join("");
+  return `<div class="row">${avatar(id)}<div class="grow"><div class="name">${d.name}${elTag(id)}</div><div class="desc">${d.role}</div></div></div>
+    <div class="desc" style="margin-top:10px">${d.bio}</div>
+    <div class="skills">${d.skills.filter(s => !s[1].startsWith("Active")).map(s => `<div><b>${s[0]}</b> <i>${s[1]}</i> — ${s[2]}</div>`).join("")}${bonds}
+    <div>⭐ <b>Each star</b>: +12% attack and HP, starts battle with +10 Ki</div></div>`;
+}
 function starRow(id) {
   const o = S.heroes[id];
   if (o.stars >= 5) return `<div class="desc" style="margin-top:8px">⭐ Max stars! (★5)</div>`;
   const need = STAR_SHARDS[o.stars - 1], c = starCost(o.stars);
-  return `<div style="margin-top:8px"><div class="desc">⭐ Shards ${o.shards}/${need} · next star: +12% attack and HP, starts battle with +10 Ki</div>
+  return `<div style="margin-top:8px"><div class="desc">⭐ Shards ${o.shards}/${need}</div>
     <div class="bar"><div class="fill" style="width:${Math.min(100, o.shards / need * 100)}%;background:#ffd76a"></div></div>
     <button class="b" style="margin-top:6px" data-act="star" data-arg="${id}" ${needAttr(c, o.shards < need)}>⭐ Star up · ${costTxt(c)}</button></div>`;
 }
@@ -296,6 +301,7 @@ const ACT = {
   arenaFight(i) { formSheet("arena", +i); },
   arenaRefresh() { genRivals(); refreshSheet(); save(); },
   hsheet(id) { openSheet(() => heroCard(id)); },
+  hinfo(id) { openSheet(() => heroInfo(id)); },
   train(arg) {
     const [type, ns] = arg.split(":"), n = +ns, T = TROOPS[type], c = {}; for (const r in T.cost) c[r] = T.cost[r] * n;
     if (S.train || !canPay(c) || troopTotal() + n > troopCap()) return;
