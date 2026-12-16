@@ -59,7 +59,7 @@ function heroInfo(id) {
   const bonds = BONDS.filter(b => b.a === id || b.b === id).map(b => `<div>🤝 <b>${HEROES[b.a === id ? b.b : b.a].name}</b>: ${b.text} · Link Ult <i>${b.link}</i> (both Ki full)</div>`).join("");
   return `<div class="row">${avatar(id)}<div class="grow"><div class="name">${d.name}${elTag(id)}</div><div class="desc">${d.role}</div></div></div>
     <div class="desc" style="margin-top:10px">${d.bio}</div>
-    <div class="skills">${d.skills.filter(s => !s[1].startsWith("Active")).map(s => `<div><b>${s[0]}</b> <i>${s[1]}</i> — ${s[2]}</div>`).join("")}${bonds}
+    <div class="skills">${d.skills.map(s => `<div><b>${s[0]}</b> <i>${s[1]}</i> — ${s[2]}</div>`).join("")}${bonds}
     <div>⭐ <b>Each star</b>: +12% attack and HP, starts battle with +10 Ki</div></div>`;
 }
 function researchHtml() {

@@ -1,5 +1,5 @@
 // =====================================================================
-//  ULTİ ANİMASYONLARI — her kahramanın ultisi burada kodla çiziliyor.
+//  SAVAŞ ANİMASYONLARI — ultiler, 30 Ki'lik yetenekler, normal saldırılar ve mermiler (shot) burada kodla çiziliyor.
 //  VFX.<ad>(c, f, t, k): f = addFx ile verilen nesne, t = geçen saniye, k = 0..1. under: true olanlar karakterlerin arkasında çizilir.
 // =====================================================================
 const VFX = (() => {
@@ -201,5 +201,69 @@ const VFX = (() => {
     aura(c, u, t) {   // Goro stays hot for the rest of the battle
       glow(c, u.x, u.y - 42, 62 + sin(t * 9) * 5, "#ff6a1a", 0.4); for (let i = 0; i < 3; i++) flame(c, u.x + (i - 1) * 19, u.y + 2, 13, 25 + 7 * sin(t * 11 + i * 2), t, i);
     },
+    // ================= projectiles: shot[kind](c, p, t), drawn flying to +x =================
+    shot: {
+      fire(c, p, t) {   // a rolling fireball with a tail of flame
+        glow(c, 0, 0, 56, "#ff6a1a", 0.9); c.scale(1.35, 1.35);
+        for (const [k, col] of [[1, "#c81e1e"], [0.78, "#ff6a1a"], [0.54, "#ffb12e"], [0.3, "#fff3b8"]]) {
+          const R0 = 15 * k; c.fillStyle = col; c.beginPath(); c.arc(0, 0, R0, -PI / 2, PI / 2);
+          for (const [x, y] of [[-20, 0.75], [-12, 0.42], [-46, 0.1], [-14, -0.35], [-28, -0.7]]) { c.lineTo(x * k + 5 * sin(t * 40 + y * 9) * k, y * R0 + 2 * sin(t * 33 + x)); c.lineTo((x * 0.35) * k, (y - 0.22) * R0); }
+          c.closePath(); c.fill();
+        }
+        crescent(c, 0, 0, 8, t * 22, t * 22 + 2.4, 5, "#fffbe0");
+      },
+      ice(c, p, t) { glow(c, 0, 0, 34, "#6cd0ff", 0.9); for (let i = 1; i < 4; i++) { c.globalAlpha = 0.5 - i * 0.13; shard(c, -i * 13, sin(t * 30 + i) * 3, PI / 2, 18, 8); } c.globalAlpha = 1; shard(c, -12, 0, PI / 2, 34, 14); },
+      light(c, p, t) { glow(c, 0, 0, 40, "#b8f04a", 0.9); for (let i = 0; i < 5; i++) { const a = t * 14 + i * TAU / 5; glow(c, cos(a) * 11 - i * 4, sin(a) * 9, 9, "#f4ffa0", 0.9); } c.fillStyle = "#fffff0"; c.beginPath(); c.arc(0, 0, 5, 0, TAU); c.fill(); const w = 8 + 5 * sin(t * 60); leaf(c, 0, 0, -2, 15, w * 0.5, "#eaffb0cc"); leaf(c, 0, 0, 2, 15, w * 0.5, "#eaffb0cc"); },
+      kunai(c, p, t) {
+        glow(c, 0, 0, 30, "#a66bff", 0.8); c.globalAlpha = 0.8; streak(c, -24, 0, 0, 26, 3, "#b98aff"); c.globalAlpha = 1; if (p.src && p.src.kind === "shiden") zap(c, p, -38, 0, 8, 0, 1.1, 3, t, 0.3);
+        c.fillStyle = "#1a1424"; c.fillRect(-13, -1.5, 9, 3); c.strokeStyle = "#1a1424"; c.lineWidth = 2; c.beginPath(); c.arc(-15, 0, 3, 0, TAU); c.stroke(); c.fillStyle = "#e6ecf5"; c.beginPath(); c.moveTo(-4, -4.5); c.lineTo(15, 0); c.lineTo(-4, 0); c.fill(); c.fillStyle = "#8d99a6"; c.beginPath(); c.moveTo(-4, 4.5); c.lineTo(15, 0); c.lineTo(-4, 0); c.fill();
+      },
+      bullet(c) { glow(c, 0, 0, 20, "#ffb02e", 0.9); streak(c, -16, 0, 0, 24, 2.4, "#ffc93c"); c.fillStyle = "#fff8d8"; c.beginPath(); c.ellipse(4, 0, 5, 2, 0, 0, TAU); c.fill(); },
+      lance(c, p, t) {   // Yuki's Frost Needle
+        glow(c, 0, 0, 62, "#6cd0ff", 0.9); for (let i = 0; i < 3; i++) { const x = -18 - ((t * 5 + i / 3) % 1) * 62; c.globalAlpha = cl(1 + x / 85); c.strokeStyle = "#c8f2ff"; c.lineWidth = 2; c.beginPath(); c.ellipse(x, 0, 5, 14, 0, 0, TAU); c.stroke(); }
+        c.globalAlpha = 0.7; streak(c, -50, 0, 0, 60, 5, "#a8e6ff"); c.globalAlpha = 1; for (const y of [-7, 7]) shard(c, -26, y, PI / 2 + y * 0.02, 34, 9); shard(c, -34, 0, PI / 2, 80, 20);
+      },
+      fist(c, p, t) {   // Goro's rocket arm
+        glow(c, -26, 0, 60, "#ff7a1e", 0.9); c.save(); c.rotate(-PI / 2); flame(c, 0, -22, 22, 62, t, 1); c.restore();
+        const b = (x, y, w, h, q, col) => { c.fillStyle = col; ART.rr(c, x, y, w, h, q); c.fill(); c.strokeStyle = "#15171c"; c.lineWidth = 2; c.stroke(); };
+        b(-30, -11, 26, 22, 4, "#59626e"); b(-26, -11, 6, 22, 2, "#ff9a3a"); b(-8, -15, 24, 30, 6, "#7d8896"); for (let i = 0; i < 4; i++) b(9, -15 + i * 7.5, 15, 7.5, 3, i ? "#a3adb9" : "#c3ccd6"); b(-1, 7, 17, 8, 4, "#8d98a5"); c.fillStyle = "#ffffff88"; c.fillRect(-4, -12, 11, 3);
+      },
+      blade(c, p, t) { c.globalAlpha = 0.4; crescent(c, -36, 0, 34, -1.25, 1.25, 22, "#4fc3f0"); c.globalAlpha = 1; glow(c, 0, 0, 46, "#4fc3f0", 0.6); crescent(c, -24, 0, 36, -1.35, 1.35, 24, "#58c4ee"); crescent(c, -22, 0, 37, -1.2, 1.2, 10, "#ffffff"); },   // Renji's Gale Cut
+    },
+    // ================= hits =================
+    fireBoom(c, f, t, k) {
+      const s = f.s || 1, q = out(k); c.globalAlpha = 1 - k; glow(c, f.x, f.y, 70 * s, "#ff6a1a"); c.strokeStyle = "#ffb12e"; c.lineWidth = 6 * (1 - k) + 0.1; c.beginPath(); c.arc(f.x, f.y, (8 + q * 38) * s, 0, TAU); c.stroke();
+      for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + R(f, i), d = q * (16 + R(f, i + 9) * 22) * s; c.save(); c.translate(f.x + cos(a) * d, f.y + sin(a) * d); c.rotate(a + PI / 2); flame(c, 0, 8, 15 * s * (1 - k * 0.6), 34 * s * (1 - k * 0.5), t, i); c.restore(); }
+    },
+    iceBreak(c, f, t, k) { c.globalAlpha = 1 - k; glow(c, f.x, f.y, 48, "#9adfff"); for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + R(f, i), d = out(k) * (14 + R(f, i + 9) * 30); shard(c, f.x + cos(a) * d, f.y + sin(a) * d + k * k * 18, a + PI / 2 + k * 3, 17, 8); } },
+    lightPop(c, f, t, k) { c.globalAlpha = 1 - k; glow(c, f.x, f.y, 52, "#b8f04a"); for (let i = 0; i < 8; i++) streak(c, f.x + cos(i * TAU / 8) * 24 * out(k), f.y + sin(i * TAU / 8) * 24 * out(k), i * TAU / 8, 13, 2.5, i % 2 ? "#f4ffa0" : "#b8f04a"); for (let i = 0; i < 6; i++) glow(c, f.x + cos(i + t * 6) * 30 * out(k), f.y + sin(i * 1.3) * 22 - k * 24, 8, "#e8ff8a"); },
+    spark(c, f, t, k) { c.globalAlpha = 1 - k; glow(c, f.x, f.y, 34, f.col); for (let i = 0; i < 6; i++) { const a = f.a + (R(f, i) - 0.5) * 2.4 + (i % 2 ? PI : 0); streak(c, f.x + cos(a) * 22 * out(k), f.y + sin(a) * 22 * out(k), a, 12 * (1 - k) + 3, 2, i % 2 ? "#ffffff" : f.col); } },
+    cut(c, f, t) {   // every sword, claw and cleaver swing: f.col outer, f.core inside
+      const o = 1 - span(t, 0.1, f.dur), e = -1.9 + 3.8 * out(t / 0.09), s = f.s || 1; c.save(); c.translate(f.x, f.y); c.scale(f.dir * s, s); c.rotate(f.a ?? -0.5);
+      c.globalAlpha = o * 0.45; crescent(c, -10, 0, 36, -1.9, e, 24, f.col); c.globalAlpha = o; crescent(c, -10, 0, 34, -1.8, e, 14, f.col); crescent(c, -10, 0, 35, -1.6, e, 6, f.core || "#ffffff"); c.restore();
+    },
+    bash(c, f, t, k) {   // Iwao's shield / Goro's fist: a blunt starburst
+      const n = 9, q = out(t / 0.12); c.globalAlpha = 1 - k; glow(c, f.x, f.y, 56, f.col); c.save(); c.translate(f.x, f.y); c.rotate(R(f, 1) * 2); for (const [s, col] of [[1, "#15171c"], [0.86, f.col], [0.52, "#ffffff"]]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * PI / n, d = (i % 2 ? 13 : 30 + R(f, i) * 12) * s * q; c.lineTo(cos(a) * d, sin(a) * d); } c.fill(); } c.restore();
+      c.strokeStyle = f.col; c.lineWidth = 4 * (1 - k) + 0.1; c.beginPath(); c.arc(f.x, f.y, 18 + out(k) * 34, 0, TAU); c.stroke();
+    },
+    // ================= skills (30 Ki) =================
+    shadowCut(c, f, t) {   // Miku: an X of shadow opens behind the blade
+      [[0.75, 0], [-0.75, 0.12]].forEach(([a, at]) => { if (t < at) return; const p = t - at, o = 1 - span(p, 0.14, 0.42), L = 78 * out(p / 0.07); c.globalAlpha = o; streak(c, f.x, f.y, a, L, 12 * o, "#8a3cff"); streak(c, f.x, f.y, a, L * 0.96, 8 * o, "#120a1c"); streak(c, f.x, f.y, a, L * 0.85, 2.4 * o, "#ffe9a8"); });
+      c.globalAlpha = fade(t, f.dur, 0.05, 0.3); glow(c, f.x, f.y, 62, "#8a3cff", 0.6); for (let i = 0; i < 12; i++) { const p = cl(t / f.dur), a = R(f, i) * TAU, d = out(p) * (26 + R(f, i + 12) * 44); c.globalAlpha = 1 - p; leaf(c, f.x + cos(a) * d, f.y + sin(a) * d - p * 14, a + t * 5, 15, 5, i % 3 ? "#1b1228" : "#8a3cff"); }
+    },
+    fanWave(c, f, t) {   // Kagari: the fan opens and throws a wall of fire across the field
+      const p = span(t, 0.12, f.dur), r = 26 + out(p) * 330, o = fade(t, f.dur, 0.06, 0.3), W = 0.62; c.save(); c.translate(f.x, f.y); c.scale(f.dir, 1);
+      if (t < 0.4) { const q = out(t / 0.14); c.globalAlpha = o * (1 - span(t, 0.2, 0.4)); for (let i = 0; i < 9; i++) { const a = (-0.95 + i * 0.2375) * q; leaf(c, 0, 0, a, 76, 11, i % 2 ? "#c81e1e" : "#e8394a"); streak(c, cos(a) * 36, sin(a) * 36, a, 36, 1.3, "#ffd76a"); } }
+      c.globalAlpha = o * 0.35; for (const [b, col] of [[0.6, "#c81e1e"], [0.8, "#ff6a1a"]]) crescent(c, 0, 0, r * b, -W, W, 60, col);
+      c.globalAlpha = o; for (const [b, n, sz, off] of [[0.84, 12, 0.8, 0.5], [1, 15, 1, 0]]) for (let i = 0; i < n; i++) { const a = -W + (i + off) * 2 * W / (n - 1), d = r * b; if (a > W + 0.1) continue; c.save(); c.translate(cos(a) * d, sin(a) * d); c.rotate(a + PI / 2); flame(c, 0, 14, (20 + r * 0.1) * sz, (38 + r * 0.15 + 16 * sin(i * 2.6 + t * 16)) * sz, t, i); c.restore(); }
+      for (const [b, w, col] of [[0.93, 42, "#e8401a"], [0.94, 30, "#ff8a2a"], [0.95, 17, "#ffd75a"], [0.96, 7, "#fff8d8"]]) crescent(c, 0, 0, r * b, -W - 0.1, W + 0.1, w, col);   // white-hot front hides the flame roots
+      c.restore();
+      glow(c, f.x + f.dir * r * 0.85, f.y, 140, "#ff5a1a", o * 0.6);
+    },
+    wall(c, f, t) {   // Iwao: hexagon plates fly in and lock into a shield
+      const o = fade(t, f.dur, 0.08, 0.35), N = [[0, 0]]; for (let i = 0; i < 6; i++) N.push([cos(i * PI / 3 + PI / 6) * 25, sin(i * PI / 3 + PI / 6) * 25]); for (const y of [-43, 43]) N.push([0, y]); c.save(); c.translate(f.x + f.dir * 16, f.y); c.scale(0.8 * f.dir, 1.15);
+      N.forEach(([x, y], i) => { const q = back(span(t, i * 0.03, i * 0.03 + 0.22)), far = (1 - q) * 2.4 + 1, hit = cl(1 - abs(t - 0.5 - i * 0.035) / 0.1); c.globalAlpha = o * cl(q); c.beginPath(); for (let j = 0; j < 6; j++) c.lineTo(x * far + cos(j * PI / 3) * 14 * q, y * far + sin(j * PI / 3) * 14 * q); c.closePath(); c.fillStyle = hit > 0.05 ? "#d8fffaaa" : "#2fb8c866"; c.fill(); c.strokeStyle = "#8ffff2"; c.lineWidth = 2; c.stroke(); }); c.restore(); glow(c, f.x, f.y, 80, "#3fe0d0", o * 0.5);
+    },
+    arc(c, f, t) { c.globalAlpha = fade(t, f.dur, 0.03, 0.15); zap(c, f, f.x1, f.y1, f.x2, f.y2, 3.4, 11, t, 0.22); zap(c, f, f.x1, f.y1, f.x2, f.y2, 1.2, 77, t, 0.34); glow(c, f.x1, f.y1, 46, "#b07aff"); glow(c, f.x2, f.y2, 60, "#b07aff"); },
   };
 })();

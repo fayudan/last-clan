@@ -216,6 +216,7 @@ $("bheroes").addEventListener("click", e => {
   if (KIT[u.kind].aim) { B.aim = B.aim === u ? null : u; return toast(B.aim ? "Tap an enemy to aim the ult" : "Ult cancelled"); }
   castUlt(u);
 });
+$("bskill").onclick = () => { if (B && B.cur) castSkill(B.cur); };
 // tap an enemy to attack it with the hero whose turn it is
 bc.addEventListener("pointerdown", e => {
   if (!B || !B.cur || B.over || B.wait > 0 || B.timers.length) return;
@@ -230,8 +231,7 @@ $("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.sp
 $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; $("bauto").classList.toggle("on", B.auto); };
 
 function floatText(x, y, text, color, size = 14) { B.texts.push({ x: Math.min(B.W - 46, Math.max(46, x)), y, text, color, size, t: 0 }); }   // kept on screen
-const FX_SND = { wave: "fire", bolt: "bolt", slam: "taiko", after: "slash" };
-function addFx(o) { if (FX_SND[o.k]) SND.play(FX_SND[o.k]); B.fx.push(Object.assign({ t: 0 }, o)); }
+function addFx(o) { B.fx.push(Object.assign({ t: 0 }, o)); }
 function burst(x, y, color, n = 10, sp = 80) { for (let i = 0; i < n; i++) { const a = Math.random() * ART.TAU, v = sp * (0.4 + Math.random()); B.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.6 + Math.random() * 0.4, t: 0, color, r: 1.5 + Math.random() * 2 }); } }
 const after = (s, fn) => B.timers.push({ t: s, fn });
 // blink back to the home cell after a teleport strike
@@ -302,27 +302,28 @@ const burnOn = (t, dps, s) => { if (t.hp > 0) { t.burn = Math.max(t.burn, s); t.
 const lowestRatio = list => list.reduce((a, b) => (a.hp / a.maxHp <= b.hp / b.maxHp ? a : b), list[0]);
 
 function castLabel(u, text) { SND.play("skill"); cutIn(u, text, u.side === "e" ? "#ff6b5b" : "#ffd76a"); }
+// a skill's stun or freeze; bosses only lose some time, or 30 Ki would lock them down
+const halt = (t, ice) => { if (t.hp <= 0) return; if (t.boss || t.kind === "colossus") pushTurn(t, 25); else if (ice) freeze(t); else t.stun = Math.max(t.stun, 1); };
 const KIT = {
   miku: {
     skill(u) {
-      const t = lowestRatio(foes(u)); if (!t) return;
-      const side = Math.sign(u.x - t.x) || -1, nx = t.x + side * 30;
-      addFx({ k: "after", x1: u.x, y1: u.y, x2: nx, y2: t.y, dur: 0.3 }); u.x = nx; u.y = t.y; u.facing = -side;
-      castLabel(u, "Shadow Strike"); dmg(u, t, u.atk * 2.5); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.25, col: "#fff2b0" }); goHome(u, 0.4);
+      const t = lowestRatio(foes(u)); if (!t) return; const side = Math.sign(u.x - t.x) || -1; castLabel(u, "Shadow Strike");
+      after(0.25, () => { if (t.hp <= 0) return; addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.4 }); u.x = t.x - side * 40; u.y = t.y; u.facing = side; u.pz = "atk"; SND.play("slash"); addFx({ k: "shadowCut", x: t.x, y: t.y - 40 * usc(t), dur: 0.65 });
+        after(0.16, () => { SND.play("slash"); dmg(u, t, u.atk * 2.5); }); goHome(u, 0.55); });
     },
     ult(u) {
       B.st[u.side].seal = 2; B.shake = 0.3; addFx({ k: "seal", under: 1, x: u.x, y: u.y, dur: 1.2, r: 78 });
       for (const h of allies(u)) { if (h !== u) addFx({ k: "seal", under: 1, x: h.x, y: h.y, dur: 1.2, r: 38 }); addFx({ k: "ki", x: h.x, y: h.y, dur: 1.2 }); }
       after(0.6, () => { const t = lowestRatio(foes(u)); if (!t || u.hp <= 0) return; const side = Math.sign(u.x - t.x) || -1;
-        addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.45 }); u.x = t.x - side * 42; u.y = t.y; u.facing = -side; u.pz = "atk"; SND.play("slash");
+        addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.45 }); u.x = t.x - side * 42; u.y = t.y; u.facing = side; u.pz = "atk"; SND.play("slash");
         addFx({ k: "moonCut", x: t.x, y: t.y - 40 * usc(t), dir: -side, dur: 0.95 });
         after(0.12, () => SND.play("slash")); after(0.34, () => { dmg(u, t, u.atk * 2.5, "#ffd76a"); B.shake = 0.4; }); goHome(u, 0.75); });
     },
   },
   kagari: {
     skill(u) {
-      castLabel(u, "Crimson Fan"); addFx({ k: "wave", x: u.x, y: u.y - 25, dir: u.facing, dur: 0.5 });
-      for (const e of foes(u)) if (Math.abs(e.x - u.x) < 320) after(0.15 + Math.abs(e.x - u.x) / 900, () => { dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 4); });
+      castLabel(u, "Crimson Fan"); u.pz = "atk"; after(0.2, () => { SND.play("fire"); addFx({ k: "fanWave", x: u.x + u.facing * 20, y: u.y - 42, dir: u.facing, dur: 0.95 }); });
+      for (const e of foes(u)) after(0.4 + Math.abs(e.x - u.x) / 800, () => { if (e.hp <= 0) return; dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 2); addFx({ k: "fireBoom", x: e.x, y: e.y - 34 * usc(e), dur: 0.45 }); }); after(1, () => { u.pz = null; });
     },
     aim: true,   // the player picks the phoenix's target
     ult(u, t) {
@@ -337,7 +338,7 @@ const KIT = {
   },
   iwao: {
     ok: u => B.st[u.side].shield <= 0,
-    skill(u) { castLabel(u, "Iron Wall"); B.st[u.side].shield = 5; for (const h of allies(u)) addFx({ k: "ring", x: h.x, y: h.y, dur: 0.6, col: "#6ab8ff", r: 36 }); },
+    skill(u) { castLabel(u, "Iron Wall"); B.st[u.side].shield = 2; SND.play("taiko"); allies(u).forEach((h, i) => after(0.2 + i * 0.1, () => addFx({ k: "wall", x: h.x, y: h.y - 36 * usc(h), dir: h.facing, dur: 1 }))); after(0.9, () => {}); },
     ult(u) {
       B.st[u.side].taunt = 2; B.shake = 0.45; SND.play("taiko"); addFx({ k: "mountain", under: 1, x: u.x, y: u.y, dur: 1.5 }); addFx({ k: "stomp", x: u.x, y: u.y, dur: 0.9 });
       foes(u).forEach((e, i) => { e.target = u; after(0.35 + i * 0.07, () => addFx({ k: "taunt", x1: u.x, y1: u.y - 50 * usc(u), x2: e.x, y2: e.y - 36 * usc(e), dur: 0.8 })); }); after(1.1, () => {});
@@ -346,8 +347,8 @@ const KIT = {
   hotaru: {
     ok: u => allyHeroes(u).some(h => h.hp < h.maxHp * 0.8),
     skill(u) {
-      const t = lowestRatio(allyHeroes(u)); castLabel(u, "Swarm of Light");
-      for (let i = 0; i < 6; i++) B.projs.push({ kind: "firefly", x: u.x + Math.random() * 20 - 10, y: u.y - 50 + Math.random() * 20, tg: t, speed: 220 + i * 25, fn: i === 0 ? () => heal(t, u.atk * 2.6 * u.healMul) : null });
+      const t = lowestRatio(allyHeroes(u)); castLabel(u, "Swarm of Light"); addFx({ k: "swarm", x: u.x, y: u.y - 55 * usc(u), to: [[t.x, t.y]], dur: 1.3 });
+      after(0.7, () => { addFx({ k: "lotus", under: 1, x: t.x, y: t.y, dur: 0.9 }); addFx({ k: "lightPillar", x: t.x, y: t.y, dur: 0.8 }); heal(t, u.atk * 2.6 * u.healMul); });
     },
     ult(u) {
       const as = allies(u); addFx({ k: "swarm", x: u.x, y: u.y - 55 * usc(u), to: as.map(p => [p.x, p.y]), dur: 1.5 });
@@ -357,8 +358,8 @@ const KIT = {
   },
   shiden: {
     skill(u) {
-      const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b);
-      castLabel(u, "Violet Lightning"); addFx({ k: "bolt", x: t.x, y: t.y, dur: 0.35 }); dmg(u, t, u.atk, "#d6b3ff"); t.stun = Math.max(t.stun, 2);
+      const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b); castLabel(u, "Violet Lightning"); u.pz = "atk";
+      after(0.25, () => { if (t.hp <= 0) return; SND.play("bolt"); B.shake = 0.2; addFx({ k: "arc", x1: u.x + u.facing * 30, y1: u.y - 58 * usc(u), x2: t.x, y2: t.y - 36 * usc(t), dur: 0.45 }); addFx({ k: "strike", x: t.x, y: t.y, top: Math.max(0, t.y - 320), dur: 0.5 }); dmg(u, t, u.atk, "#d6b3ff"); halt(t, 0); }); after(0.8, () => { u.pz = null; });
     },
     ult(u) {
       const top = Math.max(60, B.gTop - 150), es = foes(u), end = 0.4 + es.length * 0.14; addFx({ k: "stormSky", x: 0, y: top, hx: u.x + u.facing * 8, hy: u.y - 92 * usc(u), dur: end + 0.8 });
@@ -368,8 +369,8 @@ const KIT = {
   },
   renji: {
     skill(u) {
-      const fs = foes(u).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, 2); if (!fs.length) return;
-      castLabel(u, "Gale Cut"); fs.forEach((t, i) => after(i * 0.15, () => { addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.25, col: "#9adfff" }); dmg(u, t, u.atk * 1.6); }));
+      const fs = foes(u).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, 2); if (!fs.length) return; castLabel(u, "Gale Cut"); u.pz = "atk";
+      fs.forEach((t, i) => after(0.25 + i * 0.18, () => { SND.play("slash"); B.projs.push({ kind: "blade", x: u.x + u.facing * 20, y: u.y - 40 * usc(u), tg: t, speed: 520, fn: () => { dmg(u, t, u.atk * 1.6); addFx({ k: "gale", x: t.x, y: t.y - 38 * usc(t), dir: u.facing, a: i ? 0.5 : -0.5, dur: 0.4 }); } }); })); after(0.75, () => { u.pz = null; });
     },
     ult(u) {
       const es = foes(u); if (!es.length) return; const xs = es.map(e => e.x), my = es.reduce((a, e) => a + e.y, 0) / es.length, mx = xs.reduce((a, x) => a + x, 0) / xs.length;
@@ -382,8 +383,8 @@ const KIT = {
   },
   yuki: {
     skill(u) {
-      const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b);
-      castLabel(u, "Frost Needle"); B.projs.push({ kind: "ice", x: u.x + u.facing * 14, y: u.y - 40, tg: t, speed: 700, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); t.stun = Math.max(t.stun, 1.5); burst(t.x, t.y - 30, "#cfefff", 10, 70); } });
+      const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b); castLabel(u, "Frost Needle"); u.pz = "atk";
+      after(0.25, () => { SND.play("shoot"); B.projs.push({ kind: "lance", x: u.x + u.facing * 30, y: u.y - 56 * usc(u), tg: t, speed: 620, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); halt(t, 1); SND.play("slash"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: Math.min(1.1, usc(t) / BS * 0.8), dur: 0.8 }); addFx({ k: "iceBreak", x: t.x, y: t.y - 34 * usc(t), dur: 0.5 }); } }); }); after(0.8, () => { u.pz = null; });
     },
     ult(u) {
       addFx({ k: "blizzard", x: 0, y: 0, dir: u.facing, dur: 1.6 });
@@ -392,14 +393,21 @@ const KIT = {
   },
   goro: {
     skill(u) {
-      const t = u.target && u.target.hp > 0 ? u.target : pickTarget(u); if (!t) return;
-      castLabel(u, "Rocket Punch"); addFx({ k: "slam", x: t.x, y: t.y, dur: 0.4 }); dmg(u, t, u.atk * 2.4); t.x += Math.sign(t.x - u.x || 1) * 60; t.stun = Math.max(t.stun, 0.6);
+      const t = aiTarget(u); if (!t) return; castLabel(u, "Rocket Punch"); u.pz = "atk";
+      after(0.25, () => { SND.play("fire"); B.projs.push({ kind: "fist", x: u.x + u.facing * 34, y: u.y - 52 * usc(u), tg: t, speed: 460, fn: () => { dmg(u, t, u.atk * 2.4); if (t.hp > 0) pushTurn(t, 25); t.kb = 1.6; t.kbDir = u.facing; SND.play("taiko"); B.shake = 0.3; addFx({ k: "bash", x: t.x, y: t.y - 34 * usc(t), col: "#ff9a3a", dur: 0.45 }); addFx({ k: "fireBoom", x: t.x, y: t.y - 34 * usc(t), s: 1.2, dur: 0.5 }); } }); }); after(0.8, () => { u.pz = null; });
     },
     ult(u) { addFx({ k: "gears", under: 1, x: u.x, y: u.y, dur: 1.4 }); addFx({ k: "overdrive", x: u.x, y: u.y, dur: 1.4 }); SND.play("fire"); B.shake = 0.35;
       after(0.5, () => { heal(u, u.maxHp * 0.35); if (!u.overdrive) { u.overdrive = true; u.atk *= 1.5; } SND.play("taiko"); B.shake = 0.3; }); after(1, () => {}); },
   },
 };
 const ULT_NAMES = { renji: "Tempest Dance", yuki: "Blizzard", goro: "Overdrive", miku: "Seal Awakening", kagari: "Phoenix Awakening", iwao: "Like a Mountain", hotaru: "Thousand Fireflies", shiden: "Storm Web" };
+const SKILL_KI = 30, skillReady = u => u && u.isHero && u.hp > 0 && u.energy >= SKILL_KI && !(u.silence > 0) && (!KIT[u.kind].ok || KIT[u.kind].ok(u));
+// spends 30 Ki and the hero's turn
+function castSkill(u) {
+  if (!B || B.over || B.wait > 0 || B.timers.length || !skillReady(u)) return false;
+  B.cur = B.aim = null; u.energy -= SKILL_KI; B.wait = 1; KIT[u.kind].skill(u); return true;
+}
+const autoSkill = u => Math.random() < 0.4 && castSkill(u);   // Auto and rival heroes: now and then, so they still save up for ults
 const CUT_T = 1.6;   // game seconds the cut-in holds before the ult lands
 function castUlt(u, tgt) {
   if (!B || B.over || u.hp <= 0 || u.energy < 100 || u.stun > 0 || u.silence > 0 || B.timers.length) return false;
@@ -427,12 +435,16 @@ function pickTarget(u) {
   if (iwao && best.kind === "kagari" && Math.random() < 0.5) return iwao;
   return best;
 }
+// the look of each fighter's plain melee hit
+const MELEE = { miku: { k: "cut", col: "#ffc93c", core: "#140d1c", a: -0.6 }, renji: { k: "cut", col: "#58c4ee", a: 0.4 }, iwao: { k: "bash", col: "#3fe0d0" }, goro: { k: "bash", col: "#ff9a3a" }, robot: { k: "bash", col: "#ffb02e" }, colossus: { k: "bash", col: "#ff6a3a" }, dog: { k: "cut", col: "#b46aff", a: 0.8, s: 0.8 }, toxic: { k: "cut", col: "#7ddc3a" }, warlord: { k: "cut", col: "#5fc03a", s: 1.3 }, violet: { k: "cut", col: "#a24aff", s: 1.15 }, boss: { k: "cut", col: "#ff3a3a", s: 1.35 } };
+const meleeFx = (u, t) => addFx({ ...(MELEE[u.kind] || { k: "cut", col: "#ff6a4a" }), x: t.x, y: t.y - 36 * usc(t), dir: u.facing, dur: 0.34 });
+const SHOT_HIT = { fire: ["fireBoom", 0.45], ice: ["iceBreak", 0.4], light: ["lightPop", 0.4], kunai: ["spark", 0.28, "#b07aff"], bullet: ["spark", 0.25, "#ffc93c"] };
 function strike(u) {
   const t = u.strikeT; if (!t || t.hp <= 0) return;
   if (u.isHero) u.energy = Math.min(100, u.energy + 25 * u.kiMul);
   SND.play(u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
-  if (u.proj) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 38 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : 400, src: u, amt: u.atk });
-  else { dmg(u, t, u.atk); onHit(u, t); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u)) addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.2, col: u.side === "p" ? "#ffffff" : "#ff8a8a" }); }
+  if (u.proj) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 44 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : u.proj === "kunai" ? 520 : 400, src: u, amt: u.atk });
+  else { dmg(u, t, u.atk); onHit(u, t); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u)) meleeFx(u, t); }
 }
 // ---- turn engine: our side acts, then the enemy side ----
 function validTargets(u) {
@@ -477,7 +489,7 @@ function newRound() {
   if (B.round > 1) floatText(B.W / 2, B.gTop - 20, `Round ${B.round}`, "#eef0f6", 16);
 }
 function turnStep() {
-  if (B.cur) { if (B.auto) act(B.cur, aiTarget(B.cur)); return; }   // waiting for the player's tap
+  if (B.cur) { if (B.auto && !autoSkill(B.cur)) act(B.cur, aiTarget(B.cur)); return; }   // waiting for the player's tap
   // an ult does not use the turn (again); a weak-element hit earns one more (extra), which cannot earn another
   const u = B.again || B.extra || nextActor();
   B.noExtra = !B.again && u === B.extra || B.again && B.noExtra; B.again = B.extra = B.actor = null;
@@ -487,6 +499,7 @@ function turnStep() {
   if (u.stun > 0) { u.stun--; floatText(u.x, u.y - 84 * usc(u), u.frozen ? "Frozen" : "Stunned", u.frozen ? "#bdefff" : "#ffc93c", 13); u.frozen = false; B.wait = 0.5; return; }
   if (u.side === "p" && !B.auto) { B.cur = u; return; }
   if (u.isHero && u.energy >= 100 && castUlt(u)) { B.again = u; return; }
+  if (autoSkill(u)) return;
   if (u.boss && bossMove(u)) return;
   act(u, aiTarget(u));
 }
@@ -499,7 +512,7 @@ function bossMove(u) {
   u.bigRound = B.round; u.strikeT = null; u.anim = 0; u.facing = -1; B.shake = 0.45; B.wait = 1.2;
   castLabel(u, BOSS_MOVE[u.kind] || "Big attack");
   for (const f of pSide()) {
-    dmg(u, f, u.atk * 0.55, "#ff5a5a"); addFx({ k: "slash", x: f.x, y: f.y - 30, dir: -1, dur: 0.3, col: "#ff5a5a" });
+    dmg(u, f, u.atk * 0.55, "#ff5a5a"); meleeFx(u, f);
     if (u.kind === "warlord") { f.burn = 2; f.burnDps = u.atk * 0.12; }
   }
   if (u.kind === "violet") { for (const f of pSide()) f.silence = 2; B.st.e.shield = 2; for (const e of eSide()) addFx({ k: "ring", x: e.x, y: e.y, dur: 0.6, col: "#b46aff", r: 40 }); }
@@ -562,7 +575,7 @@ function updateBattle(dt) {
   B.projs = B.projs.filter(p => {
     const tg = p.tg; if (!tg || tg.hp <= 0) return false;
     const tx = tg.x, ty = tg.y - 34 * usc(tg), dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
-    if (d < 12 || d <= p.speed * dt) { if (p.fn) p.fn(); else if (p.src) { dmg(p.src, tg, p.amt); onHit(p.src, tg); if (p.kind === "fire") burst(tx, ty, "#ff9a3a", 5, 50); } return false; }
+    if (d < 12 || d <= p.speed * dt) { if (p.fn) p.fn(); else if (p.src) { dmg(p.src, tg, p.amt); onHit(p.src, tg); const h = SHOT_HIT[p.kind]; if (h) addFx({ k: h[0], x: tx, y: ty, dur: h[1], col: h[2], a: Math.atan2(dy, dx) }); } return false; }
     const sp = p.speed * dt; p.x += dx / d * sp; p.y += dy / d * sp; p.t = (p.t || 0) + dt; return true;
   });
   B.fx = B.fx.filter(f => (f.t += dt) < f.dur);
@@ -581,6 +594,8 @@ function updateBattle(dt) {
     el.classList.toggle("dead", u.hp <= 0);
     el.classList.toggle("cur", !!B.cur && B.cur === u);
   }
+  const sk = $("bskill"), su = B.cur && !B.auto && !B.over && !B.timers.length && B.wait <= 0 ? B.cur : null; sk.hidden = !su;
+  if (su) { const txt = `${HEROES[su.kind].skills[0][0]} · ${SKILL_KI} Ki`; if (sk.textContent !== txt) { sk.textContent = txt; sk.style.setProperty("--c", ELEM[ELEM_OF[su.kind]].col); } sk.disabled = !skillReady(su); }
   setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`);
 }
 
@@ -670,27 +685,13 @@ function drawBattle() {
     }
     c.restore();
   }
-  for (const p of B.projs) {
-    if (p.kind === "fire") { ART.glowDot(c, p.x, p.y, 5, "#ff8a2a"); c.fillStyle = "#ffe07a"; c.beginPath(); c.arc(p.x, p.y, 2.5, 0, ART.TAU); c.fill(); }
-    else if (p.kind === "ice") { ART.glowDot(c, p.x, p.y, 4, "#9adfff"); c.fillStyle = "#ffffff"; c.beginPath(); c.arc(p.x, p.y, 2, 0, ART.TAU); c.fill(); }
-    else if (p.kind === "light" || p.kind === "firefly") ART.glowDot(c, p.x, p.y, p.kind === "firefly" ? 2.5 : 4, "#d6ff6a");
-    else if (p.kind === "kunai") { c.save(); c.translate(p.x, p.y); c.rotate((p.t || 0) * 20); c.fillStyle = "#cfd6de"; c.fillRect(-5, -1, 10, 2); c.restore(); }
-    else if (p.kind === "bullet") { c.strokeStyle = "#ffe07a"; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + 10, p.y); c.stroke(); }
-  }
+  for (const p of B.projs) { c.save(); c.translate(p.x, p.y); c.rotate(Math.atan2(p.tg.y - 34 * usc(p.tg) - p.y, p.tg.x - p.x)); VFX.shot[p.kind](c, p, p.t || 0); c.restore(); }
   for (const f of B.fx) {
     const k = f.t / f.dur; if (f.under) continue;
     c.save(); if (VFX[f.k]) { VFX[f.k](c, f, f.t, k); c.restore(); continue; }
     c.globalAlpha = 1 - k;
-    if (f.k === "slash") { c.strokeStyle = f.col; c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, 22, f.dir > 0 ? -1.2 : Math.PI + 1.2, f.dir > 0 ? 1.0 : Math.PI - 1.0, f.dir < 0); c.stroke(); }
-    else if (f.k === "after") { c.strokeStyle = "#ffd76a"; c.lineWidth = 6; c.beginPath(); c.moveTo(f.x1, f.y1 - 30); c.lineTo(f.x2, f.y2 - 30); c.stroke(); }
-    else if (f.k === "ring") { c.strokeStyle = f.col; c.lineWidth = 3; c.beginPath(); c.ellipse(f.x, f.y - 20, f.r * k + 8, (f.r * k + 8) * 0.5, 0, 0, ART.TAU); c.stroke(); }
-    else if (f.k === "wave") {
-      const r = 40 + k * 300; c.strokeStyle = "#ff7a2a"; c.lineWidth = 14 * (1 - k) + 2; c.shadowColor = "#ff6a00"; c.shadowBlur = 20;
-      c.beginPath(); c.arc(f.x, f.y, r, f.dir > 0 ? -0.7 : Math.PI - 0.7, f.dir > 0 ? 0.7 : Math.PI + 0.7); c.stroke();
-    } else if (f.k === "bolt") {
-      c.strokeStyle = "#e0c8ff"; c.lineWidth = 3; c.shadowColor = "#a66bff"; c.shadowBlur = 18; c.beginPath();
-      let y = -10, x = f.x; c.moveTo(x, y); while (y < f.y - 30) { y += 26; x = f.x + (Math.random() - 0.5) * 24; c.lineTo(x, Math.min(y, f.y - 30)); } c.stroke();
-    } else if (f.k === "imp") {   // element hit spark at the contact point
+    if (f.k === "ring") { c.strokeStyle = f.col; c.lineWidth = 3; c.beginPath(); c.ellipse(f.x, f.y - 20, f.r * k + 8, (f.r * k + 8) * 0.5, 0, 0, ART.TAU); c.stroke(); }
+    else if (f.k === "imp") {   // element hit spark at the contact point
       const r = 10 + k * 26, x = f.x, y = f.y; c.strokeStyle = c.fillStyle = ELEM[f.el].col; c.lineWidth = 2.5 * (1 - k) + 0.5; c.globalCompositeOperation = "lighter";
       const ray = a => { c.beginPath(); c.moveTo(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.stroke(); };
       if (f.el === "fire") { c.beginPath(); c.arc(x, y, r, 0, ART.TAU); c.stroke(); ART.glowDot(c, x, y, 14 * (1 - k) + 2, "#ff8a2a"); }
@@ -699,7 +700,7 @@ function drawBattle() {
       else if (f.el === "shadow") { c.beginPath(); let px = x - 18, py = y - 10; c.moveTo(px, py); for (let i = 0; i < 5; i++) { px += 8; py += (i % 2 ? -1 : 1) * 10; c.lineTo(px, py); } c.stroke(); ART.glowDot(c, x, y, 10 * (1 - k) + 2, "#9a5aff"); }
       else if (f.el === "light") for (let i = 0; i < 8; i++) ray(i * 0.785);
       else for (let i = 0; i < 5; i++) ray((f.dir > 0 ? -0.8 : Math.PI - 0.8) + i * 0.4);
-    } else if (f.k === "slam") { c.strokeStyle = "#c8a070"; c.lineWidth = 5; c.beginPath(); c.ellipse(f.x, f.y, 30 + k * 160, (30 + k * 160) * 0.35, 0, 0, ART.TAU); c.stroke(); }
+    }
     c.restore();
   }
   for (const p of B.parts) { c.globalAlpha = 1 - p.t / p.life; c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, p.r, 0, ART.TAU); c.fill(); }
@@ -722,7 +723,8 @@ function drawBattle() {
     c.save(); c.globalAlpha = B.tot.age < 1 ? 1 : 1 - (B.tot.age - 1) / 0.3; c.translate(W - 16, H * 0.42); c.scale(s, s); c.textAlign = "right"; c.lineWidth = 4; c.strokeStyle = "#000";
     c.font = "italic 900 12px -apple-system, sans-serif"; c.strokeText("TOTAL", 0, -22); c.fillStyle = "#ffe9a8"; c.fillText("TOTAL", 0, -22);
     c.font = "italic 900 28px -apple-system, sans-serif"; c.strokeText(B.tot.sum, 0, 4); c.fillStyle = "#ffc93c"; c.fillText(B.tot.sum, 0, 4); c.restore(); }
-  if (B.cut) { const { u, text, col, t } = B.cut, e = u.side === "e", bw = Math.min(W * 0.8, 340), h = 50, y = H * 0.36;
+  if (B.cut) { const { u, text, col, t } = B.cut, e = u.side === "e", bw = Math.min(W * 0.8, 340), h = 50, y = Math.min(H * 0.36, B.gTop - 134);   // just above the back row
+   
     const ease = t < 0.16 ? 1 - Math.pow(1 - t / 0.16, 3) : t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.18) : 1, bx = e ? W - bw * ease : -bw + bw * ease;
     c.save(); c.globalAlpha = Math.min(1, ease * 1.4); c.fillStyle = "#0b0d14e6"; c.beginPath();
     if (e) { c.moveTo(bx + 22, y); c.lineTo(bx + bw, y); c.lineTo(bx + bw, y + h); c.lineTo(bx, y + h); } else { c.moveTo(bx, y); c.lineTo(bx + bw, y); c.lineTo(bx + bw - 22, y + h); c.lineTo(bx, y + h); }

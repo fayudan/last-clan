@@ -387,3 +387,7 @@
   .dngc { margin-bottom: 8px; padding: 12px; border: 1px solid var(--edge2); border-radius: 16px; background: linear-gradient(90deg, #0b0d15d0, #0b0d1580), var(--bg) center 60% / cover; } .dngc.shut { filter: saturate(.3) brightness(.7); }
   .dngh { display: flex; align-items: center; gap: 12px; } .dngh img { width: 64px; height: 48px; object-fit: contain; } .dngh b { display: block; font-size: 16px; } .dngh small { font-size: 12px; }
   .dngl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; } .dngl button { min-height: 72px; padding: 8px 4px; border: 1px solid var(--champ); border-radius: 12px; background: #12151fe6; color: var(--t1); } .dngl b, .dngl small { display: block; } .dngl b { font-size: 14px; margin: 4px 0; } .dngl small { font-size: 12px; color: var(--t2); } .dngl button:disabled { border-color: var(--edge); opacity: .6; }
+
+  /* 30 Ki skill, shown on a hero's turn just above the portrait cards */
+  #bskill { position: absolute; left: 50%; bottom: calc(148px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 44px; padding: 0 20px; font-size: 15px; white-space: nowrap; border-color: var(--c); background: color-mix(in srgb, var(--c) 32%, #10131f); }
+  #bskill[hidden] { display: none; } #bskill:disabled { opacity: .45; filter: grayscale(1); }
