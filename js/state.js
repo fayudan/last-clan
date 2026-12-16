@@ -175,6 +175,26 @@ function load() {
   fillNodes();
 }
 
+// ---- test mode: a maxed save on this device only. The real save waits under REAL_KEY until the player leaves ----
+const REAL_KEY = SAVE_KEY + ".real", inTest = () => !!(store && store.getItem(REAL_KEY));
+const CODE_HASH = 1862980287, codeOk = w => [...w.trim().toLowerCase()].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) | 0, 7) === CODE_HASH;
+function maxState() {
+  const s = newState(), today = new Date().toDateString(), each = (o, v) => Object.fromEntries(Object.keys(o).map(k => [k, v]));
+  Object.assign(s, { test: true, seenIntro: true, res: { scrap: 9e8, food: 9e8, crystal: 99999 }, b: each(s.b, 20), boost: { 5: 99, 30: 99, 120: 99 }, stage: STAGE_COUNT + 1, region: 1,
+    research: each(TECH, 10), tlv: each(s.tlv, 20), troops: { sword: 105, gun: 100, shield: 100 }, en: { v: 999, t: Date.now() }, story: Object.fromEntries(SCENES.map(x => [x[0], true])), inv: [], itemSeq: 0, team: ["miku", "kagari", "iwao"],
+    stats: { wins: 500, ults: 500 }, summon: { pity: 0, free: "", total: 30 }, exp: { date: today, runs: 99, best: 0, run: null } });
+  for (let n = 1; n <= STAGE_COUNT; n++) s.stars[n] = 3;
+  Object.assign(s.arena, { date: today, tickets: 99, rating: 1600, wins: 10 }); Object.assign(s.wboss, { week: weekKey(), date: today, tries: 99 }); Object.assign(s.daily, { date: today, dng: -96 });
+  for (const id in HEROES) { const eq = {}; for (const sl in SLOTS) { const real = S; S = s; const it = makeItem(sl, 3, STAGE_COUNT); S = real; s.inv.push(it); eq[sl] = it.id; } s.heroes[id] = { lv: 100, eq, stars: 5, shards: 0 }; }
+  return s;
+}
+function testMode(on) {
+  if (!store || on === inTest()) return;
+  if (on) { save(); store.setItem(REAL_KEY, store.getItem(SAVE_KEY)); if (store.getItem(REAL_KEY) !== store.getItem(SAVE_KEY)) return; store.setItem(SAVE_KEY, JSON.stringify(maxState())); }
+  else { store.setItem(SAVE_KEY, store.getItem(REAL_KEY)); store.removeItem(REAL_KEY); }
+  load(); S.tab = "base"; V.walkers = []; SND.applyOpts(); closeSheet(); render(); save();
+}
+
 // ---- zaman akışı ----
 const rateTxt = (r, v = netRate(r)) => r === "crystal" ? `${(v * 3600).toFixed(0)}/h` : `${v >= 100 ? fmt(v) : v.toFixed(1)}/s`;
 function awaySheet(dt) {   // back after 10+ minutes: show what the base made

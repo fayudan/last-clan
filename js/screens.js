@@ -87,6 +87,7 @@ function arenaHtml() {
   return h + `<button class="b alt full" data-act="arenaRefresh">New rivals</button>`;
 }
 
+let taps = 0;
 let bagTab = "all", bagSel = 0;   // open page and picked item of the bag
 let qtab = "daily";   // open page of the Quests tab
 const VIEWS = {
@@ -459,8 +460,12 @@ const ACT = {
     const res = Array.from({ length: n }, summonOnce);
     openSheet(() => summonHtml(res)); if (S.tab === "heroes") render(); save();
   },
+  // seven taps on the title ask for the test code
+  ttap() { if (++taps < 7 || inTest()) return; taps = 0; const w = prompt("Code"); if (w === null) return; if (!codeOk(w)) return toast("Wrong code"); testMode(true); toast("Test mode: everything is maxed. Your real save is safe"); },
+  testoff() { testMode(false); toast("Welcome back to your real save"); },
   settings() {
-    openSheet(() => `<div class="stitle2">Settings</div><div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}</span><i></i></button>`).join("")}</div>
+    taps = 0;
+    openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}</span><i></i></button>`).join("")}</div>
       <button class="rst" data-act="resetask">Delete all progress</button>`);
   },
   resetask() {

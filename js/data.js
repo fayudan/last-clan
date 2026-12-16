@@ -429,7 +429,7 @@ const DUNGEONS = [
   { k: "ki", name: "Ki Spring", bg: "shrine", days: [3, 6, 0], rw: l => ({ crystal: [20, 40, 70][l] }), shards: [1, 2, 4] },
 ];
 const DNG_CAMP = [5, 10, 20], DNG_RUNS = 3;
-const dngOpen = d => DUNGEONS[d].days.includes(new Date().getDay());
+const dngOpen = d => S.test || DUNGEONS[d].days.includes(new Date().getDay());
 const dngRuns = () => (dailyCheck(), DNG_RUNS - (S.daily.dng || 0));
 const regionStars = r => REGIONS[r].pos.reduce((a, _, i) => a + (S.stars[REGIONS[r].from + i] || 0), 0);
 const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,34],[58,27],[26,22],[42,12],[74,7]];
