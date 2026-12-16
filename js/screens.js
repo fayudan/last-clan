@@ -81,7 +81,7 @@ function arenaHtml() {
   let h = `<div class="stitle2">Arena</div><div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${lg[0]} League</div><div class="desc">${A.rating} points · ${A.wins} wins</div></div><div><b>${A.tickets}/5</b><small>tickets</small></div></div>
     <p class="note">Each win pays 💠${ARENA_CRYSTAL} and hero shards. Tickets refill daily</p>`;
   A.rivals.forEach((r, i) => {
-    h += `<div class="card rival"><div class="grow"><div class="name">${r.name}</div><div class="desc">💪 ${fmt(r.power)} · Lv ${r.lv}</div><div class="row" style="gap:8px;margin-top:8px">${r.heroes.map(id => avatar(id, 48)).join("")}</div></div>
+    h += `<div class="card rival"><div class="grow"><div class="name">${r.name}</div><div class="desc">💪 ${fmt(r.power)} · Lv ${r.lv}</div><div class="row" style="gap:${r.heroes.length > 3 ? 4 : 8}px;margin-top:8px">${r.heroes.map(id => avatar(id, r.heroes.length > 3 ? 34 : 48)).join("")}</div></div>
       <button class="b" data-act="arenaFight" data-arg="${i}" ${A.tickets && battleTeam().length ? "" : "disabled"}>Fight</button></div>`;
   });
   return h + `<button class="b alt full" data-act="arenaRefresh">New rivals</button>`;
@@ -97,7 +97,7 @@ const VIEWS = {
   },
   heroes() {
     return `<div class="btns" style="margin:0 0 8px"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " · free" : ""}</button></div>
-      <h2>Heroes <span class="lv">Team ${S.team.length}/3</span></h2><div class="hgrid">${Object.keys(HEROES).sort((a, b) => S.team.includes(b) - S.team.includes(a) || !!S.heroes[b] - !!S.heroes[a]).map(heroTile).join("")}</div>`;
+      <h2>Heroes <span class="lv">Team ${S.team.length}/${TEAM_MAX}</span></h2><div class="hgrid">${Object.keys(HEROES).sort((a, b) => S.team.includes(b) - S.team.includes(a) || !!S.heroes[b] - !!S.heroes[a]).map(heroTile).join("")}</div>`;
   },
   army() {
     const cap = troopCap(), tot = troopTotal(), queued = S.train ? S.train.n : 0, room = cap - tot - queued;
@@ -178,7 +178,7 @@ function evCard() {
   const nx = evOfWeek(), left = (5 - new Date().getDay() + 7) % 7;
   return `<div class="card" style="opacity:.75"><div class="name">${nx.icon} Next weekend: ${nx.name}</div><div class="desc">${nx.text} · starts in ${left} day${left === 1 ? "" : "s"}</div></div>`;
 }
-const enemyRows = en => `<div class="foes">${en.map(e => `<div class="foe" style="--c:${elCol(e.kind)}"><img src="${ART.portrait(e.art || e.kind)}" alt=""><b>${e.name}</b><small>❤️ ${fmt(e.hp)}</small><small>⚔️ ${fmt(e.atk)}</small>${weakTo(e.kind) ? `<small class="wk">Weak: ${weakTo(e.kind)}</small>` : ""}</div>`).join("")}</div>
+const enemyRows = en => `<div class="foes${en.length > 4 ? " many" : ""}">${en.map(e => `<div class="foe" style="--c:${elCol(e.kind)}"><img src="${ART.portrait(e.art || e.kind)}" alt=""><b>${e.name}</b><small>❤️ ${fmt(e.hp)}</small><small>⚔️ ${fmt(e.atk)}</small>${weakTo(e.kind) ? `<small class="wk">Weak: ${weakTo(e.kind)}</small>` : ""}</div>`).join("")}</div>
   ${[...new Set(en.filter(e => ETRAIT[e.kind]).map(e => `<div class="desc">${e.name}: ${ETRAIT[e.kind]}</div>`))].join("")}`;
 function stageSheet(n) {
   if (n > S.stage) return toast("Clear the previous camp first");
@@ -324,7 +324,7 @@ const ACT = {
   team(id) {
     if (id === "miku") return toast("Miku leads the clan and always fights");
     if (S.team.includes(id)) S.team = S.team.filter(x => x !== id);
-    else if (S.team.length >= 3) return toast("Team is full (max 3)");
+    else if (S.team.length >= TEAM_MAX) return toast(`Team is full (max ${TEAM_MAX}). Remove a hero first`);
     else S.team.push(id);
     refreshSheet(); if (S.tab !== "base") render(); save();
   },

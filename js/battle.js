@@ -97,9 +97,10 @@ function initBattle(title, mode) {
   return true;
 }
 function openBattleUI() {
-  $("bspeed").textContent = "x1"; $("bauto").classList.remove("on");
+  B.speed = S.opts.speed || 1; $("bspeed").textContent = `x${B.speed}`; $("bauto").classList.remove("on");
   $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" style="--c:${ELEM[ELEM_OF[u.kind]].col}" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}" alt=""><div class="nm">${HEROES[u.kind].name}<span></span></div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
+  $("bheroes").classList.toggle("six", B.units.filter(u => u.isHero && u.side === "p").length > 3);
   $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA" : "FIGHT", "#ffd76a", 22);
   B.clock = 0; B.roundAt = 100;
@@ -124,11 +125,11 @@ function formSheet(kind, arg) {
     const ts = new Set(team), bonds = BONDS.filter(b => ts.has(b.a) && ts.has(b.b));
     return `<div class="stitle2">Formation</div>
       <div class="fgrid${kind === "arena" ? " arena" : kind === "stage" && arg > 12 ? " valley" : ""}"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div>
-        <div class="ffoes">${foes.map(e => `<img src="${ART.portrait(e.art || e.kind)}" alt="${e.name}">`).join("")}</div></div>
+        <div class="ffoes${foes.length > 3 ? " many" : ""}">${foes.map(e => `<img src="${ART.portrait(e.art || e.kind)}" alt="${e.name}">`).join("")}</div></div>
       <div class="desc" style="margin:8px 0 12px">${fsel ? `Tap a square to move ${HEROES[fsel].name}` : "Tap a hero, then a square. Melee heroes reach only the enemy front row"}</div>
       <div class="fsup"><div>${TROOPS.sword.icon}<b>${pct(tb.atk)}</b><small>Attack</small></div><div>${TROOPS.shield.icon}<b>${pct(tb.hp)}</b><small>HP</small></div><div>${TROOPS.gun.icon}<b>${pct(tb.ki)}</b><small>Ki gain</small></div></div>
       ${hungry() ? `<div class="desc" style="color:#ff8a8a;margin-top:8px">Your army is hungry: support is 30% weaker</div>` : ""}
-      ${bonds.map(b => `<div class="fbond">${avatar(b.a, 32)}${avatar(b.b, 32)}<div class="grow"><b>${b.link}</b><div class="desc">${b.text}</div></div></div>`).join("")}
+      ${bonds.length > 2 ? `<div class="fbonds">${bonds.map(b => `<div>${avatar(b.a, 28)}${avatar(b.b, 28)}<b>${b.link}</b></div>`).join("")}</div>` : bonds.map(b => `<div class="fbond">${avatar(b.a, 32)}${avatar(b.b, 32)}<div class="grow"><b>${b.link}</b><div class="desc">${b.text}</div></div></div>`).join("")}
       <button class="b full" style="margin-top:12px" data-act="fight" data-arg="${kind}:${arg}" ${team.length && energy() >= fcost ? "" : "disabled"}>Fight${fcost ? ` · ⚡${fcost}` : ""}</button>`;
   });
 }
@@ -227,7 +228,7 @@ bc.addEventListener("pointerdown", e => {
   if (!validTargets(B.cur).includes(near)) return toast(B.st[near.side].taunt > 0 ? "Iwao is taunting: hit him first" : "Melee heroes must hit the front column first");
   act(B.cur, near);
 });
-$("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `x${B.speed}`; };
+$("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `x${B.speed}`; S.opts.speed = B.speed; };
 $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; $("bauto").classList.toggle("on", B.auto); };
 
 function floatText(x, y, text, color, size = 14) { B.texts.push({ x: Math.min(B.W - 46, Math.max(46, x)), y, text, color, size, t: 0 }); }   // kept on screen
@@ -760,7 +761,7 @@ const rwChips = rw => `<div class="rrw">${Object.keys(rw).map(k => `<span>${RES[
 // the team stands over the result: cheering after a win, beaten after a loss
 function showResult(win, html) {
   const team = B.units.filter(u => u.side === "p" && u.isHero).sort((x, y) => (y.kind === "miku") - (x.kind === "miku"));
-  setHTML($("bresult"), `<div class="bres ${win ? "win" : "lose"}"><div class="rteam">${team.map(u => `<img src="art/${u.kind}-${win ? "win" : "hurt"}-big.webp" alt="">`).join("")}</div><div class="rbody">${html}</div></div>`);
+  setHTML($("bresult"), `<div class="bres ${win ? "win" : "lose"}"><div class="rteam${team.length > 3 ? " six" : ""}">${team.map(u => `<img src="art/${u.kind}-${win ? "win" : "hurt"}-big.webp" alt="">`).join("")}</div><div class="rbody">${html}</div></div>`);
   $("bresult").hidden = false; save();
 }
 function endBattle(win) {
@@ -830,7 +831,7 @@ function endBattle(win) {
         S.stage = n + 1;
         if (STORY_POST[n]) B.post = STORY_POST[n];
         const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
-        if (unlock) { S.heroes[unlock] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < 3) S.team.push(unlock);
+        if (unlock) { S.heroes[unlock] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(unlock);
           extra += `<div class="row" style="justify-content:center;margin:12px 0">${avatar(unlock)}<div style="text-align:left"><div class="name">${HEROES[unlock].name} joined!</div><div class="desc">${HEROES[unlock].bio}</div></div></div>`; }
         if (n === 12) S.region = 1;
         if (n === 12) extra += `<div class="desc" style="color:#7dff8c">New region unlocked: The Poison Valley!</div>`;

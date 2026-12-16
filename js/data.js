@@ -21,6 +21,7 @@ const HEROES = {
   goro: { name: "Goro", role: "Bruiser · Mech", hp: 200, atk: 20, unlock: -1, bio: "A scrapyard brawler with a home-made rocket arm. Loud, stubborn and impossible to knock down.",
     skills: [["Rocket Punch", "Skill · 30 Ki", "2.4x damage and knocks the enemy back in the turn order"], ["Scrap Plating", "Passive", "Built tough: high HP"], ["Overdrive", "Ult · 100 Ki", "Heals 35% HP and gets +50% attack for the rest of the battle"]] },
 };
+const TEAM_MAX = 6;
 const SUMMON_HEROES = ["renji", "yuki", "goro"];
 // ---- Ekipman ----
 const RARITY = [
@@ -304,12 +305,12 @@ function wbossCheck() {
   if (w.week !== wk) Object.assign(w, { week: wk, dmg: 0, prog: 0, best: 0, claimed: {} });
   if (w.date !== today) { w.date = today; w.tries = 2; }
 }
-// weekly boss scales to your full team (best 3 heroes + troop bonus), so it is beatable at any point of the game.
+// weekly boss scales to your full team (best TEAM_MAX heroes + troop bonus), so it is beatable at any point of the game.
 // progress is counted in "Colossus HPs" dealt this week: 1.0 = one full Colossus destroyed
 const WB_TIERS = [{ prog: 0.5, rw: { crystal: 40 } }, { prog: 1, rw: { crystal: 80 }, shards: 5 }, { prog: 3, rw: { crystal: 150 }, shards: 10 }, { prog: 6, rw: { crystal: 300 }, shards: 20 }];
 const WB_K = { hp: 10, atk: 0.07 };   // simulated: a good full-team fight takes 90-100% of its HP, kills it roughly half the time
 function colossusStats() {
-  const top = Object.keys(S.heroes).map(heroStats).sort((a, b) => unitPower(b.hp, b.atk) - unitPower(a.hp, a.atk)).slice(0, 3), tb = troopBonus(S.troops, true);
+  const top = Object.keys(S.heroes).map(heroStats).sort((a, b) => unitPower(b.hp, b.atk) - unitPower(a.hp, a.atk)).slice(0, TEAM_MAX), tb = troopBonus(S.troops, true);
   const A = top.reduce((s, h) => s + h.atk, 0) * (1 + tb.atk), H = top.reduce((s, h) => s + h.hp, 0) * (1 + tb.hp);
   return { hp: Math.round(A * WB_K.hp), atk: Math.round(H * WB_K.atk) };
 }
@@ -323,7 +324,7 @@ function summonOnce() {
   if (r < 0.04 || S.summon.pity >= PITY) {
     S.summon.pity = 0;
     const id = rnd(SUMMON_HEROES);
-    if (!S.heroes[id]) { S.heroes[id] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < 3) S.team.push(id); return { hero: id, isNew: true }; }
+    if (!S.heroes[id]) { S.heroes[id] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(id); return { hero: id, isNew: true }; }
     S.heroes[id].shards += 25; return { hero: id, n: 25 };
   }
   if (r < 0.30) { const id = rnd(Object.keys(S.heroes)); S.heroes[id].shards += 3; return { hero: id, n: 3 }; }
