@@ -826,6 +826,7 @@ function endBattle(win) {
       if (drops.length) extra += `<div style="text-align:left;margin-top:10px">${drops.map(it => itemRow(it)).join("")}</div>`;
       extra += `<div class="desc" style="margin-top:6px">${giveShards(replay ? 1 : n % 5 === 0 ? 5 : 2)}</div>`;
       if (!replay) {
+        extra += `<div class="desc" style="margin-top:6px">${giveBoost(isBossCamp(n) ? { 120: 1 } : { 30: 1 })}</div>`;
         S.stage = n + 1;
         if (STORY_POST[n]) B.post = STORY_POST[n];
         const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);

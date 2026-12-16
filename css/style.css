@@ -391,3 +391,8 @@
   /* 30 Ki skill, shown on a hero's turn just above the portrait cards */
   #bskill { position: absolute; left: 50%; bottom: calc(148px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 44px; padding: 0 20px; font-size: 15px; white-space: nowrap; border-color: var(--c); background: color-mix(in srgb, var(--c) 32%, #10131f); }
   #bskill[hidden] { display: none; } #bskill:disabled { opacity: .45; filter: grayscale(1); }
+
+  /* speed up sheet */
+  .spd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+  .spd button { padding: 12px 4px; border: 1px solid var(--edge2); border-radius: 12px; background: #141826; color: var(--t1); } .spd button:disabled { opacity: .4; }
+  .spd .ic { display: block; width: 40px; height: 40px; margin: 0 auto 4px; } .spd b { display: block; font-size: 17px; } .spd small { font-size: 12px; color: var(--t2); }

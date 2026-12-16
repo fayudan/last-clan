@@ -2,7 +2,7 @@
 //  DURUM
 // =====================================================================
 function newState() {
-  return { res: { scrap: 300, food: 200, crystal: 30 }, b: { hq: 2, scrap: 1, food: 1, reactor: 1, barracks: 1, dojo: 1, lab: 1 }, build: null, train: null,
+  return { res: { scrap: 300, food: 200, crystal: 30 }, b: { hq: 2, scrap: 1, food: 1, reactor: 1, barracks: 1, dojo: 1, lab: 1 }, build: null, train: null, boost: { 5: 3, 30: 1, 120: 0 },
     troops: { sword: 10, gun: 0, shield: 0 }, tlv: { sword: 1, gun: 1, shield: 1 }, wounded: { sword: 0, gun: 0, shield: 0 }, form: { cell: {} }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
     heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
     inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4 }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20 }], itemSeq: 2,
@@ -189,7 +189,7 @@ function tick() {
   let changed = false;
   if (S.build && now >= S.build.end) { S.b[S.build.key]++; toast(`✅ ${BUILDINGS[S.build.key].name} reached level ${S.b[S.build.key]}`); S.build = null; changed = true; }
   if (S.train && now >= S.train.end) { const ty = S.train.type || "sword"; S.troops[ty] += S.train.n; toast(`${TROOPS[ty].icon} ${S.train.n} ${TROOPS[ty].name} trained`); S.train = null; changed = true; }
-  if (S.rq && now >= S.rq.end) { S.research[S.rq.key] = techLv(S.rq.key) + 1; toast(`🔬 ${TECH[S.rq.key].name} Lv ${techLv(S.rq.key)} complete`); S.rq = null; changed = true; }
+  if (S.rq && now >= S.rq.end) { S.research[S.rq.key] = techLv(S.rq.key) + 1; toast(`🔬 ${TECH[S.rq.key].name} Lv ${techLv(S.rq.key)} complete`); S.rq = null; changed = true; if (S.tab === "base") render(); }
   for (const id in S.gathers) {
     const g = S.gathers[id]; if (now < g.end) continue;
     S.res[g.type] += g.amount; toast(`${HEROES[id].name} returned: ${RES[g.type].icon}+${fmt(g.amount)}`);
@@ -198,8 +198,9 @@ function tick() {
   if (changed) { if (S.tab !== "base") render(); refreshSheet(); save(); }
   live();
 }
+const timerOf = key => key === "build" ? S.build : key === "train" ? S.train : key === "rq" ? S.rq : S.gathers[key.slice(2)];
 function progress(key) {
-  const t = key === "build" ? S.build : key === "train" ? S.train : key === "rq" ? S.rq : S.gathers[key.slice(2)];
+  const t = timerOf(key);
   if (!t) return null;
   const now = Date.now(); return { frac: Math.min(1, (now - t.start) / (t.end - t.start)), left: (t.end - now) / 1000 };
 }
@@ -210,6 +211,10 @@ function live() {
   // rebuild the bar only when its text changes, so the icon images are not recreated 4 times a second
   const top = chips.map(c => `<div class="chip">${c}</div>`).join(""); if (top !== live.top) { live.top = top; setHTML($("top"), top); }
   const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
+  document.querySelectorAll("[data-fin]").forEach(b => {   // the crystal price falls with the time left
+    const p = progress(b.dataset.fin), n = p && finishCost(p.left); if (!n || b.dataset.n === String(n)) return;
+    b.dataset.n = n; b.dataset.need = JSON.stringify({ crystal: n }); b.querySelector("b").textContent = n;
+  });
   document.querySelectorAll("[data-need]").forEach(b => { b.disabled = b.dataset.block === "1" || !canPay(JSON.parse(b.dataset.need)); });
   document.querySelectorAll("[data-prog]").forEach(el => {
     const p = progress(el.dataset.prog); if (!p) return;

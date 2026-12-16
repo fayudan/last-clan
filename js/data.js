@@ -211,11 +211,11 @@ const BUILDINGS = {
 // Economy, tuned with araclar/ekonomi-bot.js (it plays the real game and its real battles day by day).
 // Every price is base x level^power: cheap at first, then a little longer each level, and never out of reach.
 // Income grows about level^1.6, so each level takes more hours of production than the last
-const POW = { build: 3.2, hero: 4, troop: 2, tlv: 3, tech: 3.2, time: 2.4, techTime: 2.9 }, MAX_BUILD = 12 * 3600;
+const POW = { build: 3.2, hero: 4, troop: 2, tlv: 3, tech: 3.2, time: 2.75, techTime: 2.9 }, MAX_BUILD = 24 * 3600;
 const nice = (v, d = 2) => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - d + 1)); return Math.round(v / p) * p; };   // keeps d significant digits
 const costAt = (base, lv, pow) => { const c = {}; for (const r in base) c[r] = nice(base[r] * Math.pow(lv, pow), 3); return c; };
 const buildCost = k => costAt(BUILDINGS[k].cost, S.b[k], POW.build);
-const buildTime = k => Math.min(MAX_BUILD, BUILDINGS[k].time * Math.pow(S.b[k], POW.time));
+const buildTime = k => Math.min(MAX_BUILD, 1.5 * BUILDINGS[k].time * Math.pow(S.b[k], POW.time));
 const idleRate = lv => lv * Math.pow(1.06, lv - 1) * (1 + 0.03 * (S.stage - 1));   // every camp won adds 3%
 // a reward worth this many hours of production, never below min: fixed amounts lose their value as the base grows
 const worth = (r, hours, min) => Math.max(min, nice(prodRate[r]() * 3600 * hours));
@@ -259,7 +259,14 @@ const TECH = {
 const techLv = k => (S.research && S.research[k]) || 0;
 const techMax = () => Math.min(10, S.b.lab);
 const techCost = k => ({ ...costAt({ scrap: 300, food: 240 }, techLv(k) + 1, POW.tech), crystal: 8 * (techLv(k) + 1) });
-const techTime = k => 20 * Math.pow(techLv(k) + 1, POW.techTime);
+const techTime = k => 35 * Math.pow(techLv(k) + 1, POW.techTime);
+
+// Speed-ups: minutes off a running upgrade, research or training. Crystals finish it at once: 1 per minute left
+const BOOSTS = [5, 30, 120], boostName = m => m < 60 ? m + "m" : m / 60 + "h";
+const finishCost = sec => Math.max(1, Math.ceil(sec / 60));
+const boostTxt = o => Object.keys(o).map(m => `⏱ ${o[m]} x ${boostName(m)} speed-up`).join(" · ");
+function giveBoost(o) { for (const m in o) S.boost[m] = (S.boost[m] || 0) + o[m]; return boostTxt(o); }
+const loginBoost = day => (day + 1) % 7 ? { 5: 2 } : { 120: 1 };   // day counts from 0
 
 // Yıldızlar
 const STAR_SHARDS = [10, 20, 40, 80];
