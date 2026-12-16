@@ -230,12 +230,12 @@ $("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.sp
 $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; $("bauto").classList.toggle("on", B.auto); };
 
 function floatText(x, y, text, color, size = 14) { B.texts.push({ x: Math.min(B.W - 46, Math.max(46, x)), y, text, color, size, t: 0 }); }   // kept on screen
-const FX_SND = { wave: "fire", phoenix: "fire", bolt: "bolt", slam: "taiko", after: "slash" };
+const FX_SND = { wave: "fire", bolt: "bolt", slam: "taiko", after: "slash" };
 function addFx(o) { if (FX_SND[o.k]) SND.play(FX_SND[o.k]); B.fx.push(Object.assign({ t: 0 }, o)); }
 function burst(x, y, color, n = 10, sp = 80) { for (let i = 0; i < n; i++) { const a = Math.random() * ART.TAU, v = sp * (0.4 + Math.random()); B.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.6 + Math.random() * 0.4, t: 0, color, r: 1.5 + Math.random() * 2 }); } }
 const after = (s, fn) => B.timers.push({ t: s, fn });
 // blink back to the home cell after a teleport strike
-const goHome = (u, s) => after(s, () => { if (u.hp <= 0) return; addFx({ k: "after", x1: u.x, y1: u.y, x2: u.hx, y2: u.hy, dur: 0.3 }); u.x = u.hx; u.y = u.hy; u.facing = u.side === "p" ? 1 : -1; });
+const goHome = (u, s) => after(s, () => { if (u.hp <= 0) return; addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.4 }); u.x = u.hx; u.y = u.hy; u.pz = null; u.facing = u.side === "p" ? 1 : -1; });
 const camPunch = (x, y, k, dur) => { B.cam = { x, y, k, dur, t: 0 }; };
 const cutIn = (u, text, col) => { B.cut = { u, text, col, t: 0 }; };
 // anime impact frame: one inverted blink, then speed lines; at most every 0.6s so it never strobes
@@ -311,10 +311,12 @@ const KIT = {
       castLabel(u, "Shadow Strike"); dmg(u, t, u.atk * 2.5); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.25, col: "#fff2b0" }); goHome(u, 0.4);
     },
     ult(u) {
-      B.st[u.side].seal = 2; for (const h of allies(u)) addFx({ k: "ring", x: h.x, y: h.y, dur: 0.7, col: "#ffd76a", r: 50 }); B.shake = 0.3;
-      after(0.45, () => { const t = lowestRatio(foes(u)); if (!t || u.hp <= 0) return; const side = Math.sign(u.x - t.x) || -1;
-        addFx({ k: "after", x1: u.x, y1: u.y, x2: t.x + side * 30, y2: t.y, dur: 0.3 }); u.x = t.x + side * 30; u.y = t.y; u.facing = -side;
-        dmg(u, t, u.atk * 2.5, "#ffd76a"); addFx({ k: "slash", x: t.x, y: t.y - 30, dir: -side, dur: 0.3, col: "#fff2b0" }); B.shake = 0.4; goHome(u, 0.4); });
+      B.st[u.side].seal = 2; B.shake = 0.3; addFx({ k: "seal", under: 1, x: u.x, y: u.y, dur: 1.2, r: 78 });
+      for (const h of allies(u)) { if (h !== u) addFx({ k: "seal", under: 1, x: h.x, y: h.y, dur: 1.2, r: 38 }); addFx({ k: "ki", x: h.x, y: h.y, dur: 1.2 }); }
+      after(0.6, () => { const t = lowestRatio(foes(u)); if (!t || u.hp <= 0) return; const side = Math.sign(u.x - t.x) || -1;
+        addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.45 }); u.x = t.x - side * 42; u.y = t.y; u.facing = -side; u.pz = "atk"; SND.play("slash");
+        addFx({ k: "moonCut", x: t.x, y: t.y - 40 * usc(t), dir: -side, dur: 0.95 });
+        after(0.12, () => SND.play("slash")); after(0.34, () => { dmg(u, t, u.atk * 2.5, "#ffd76a"); B.shake = 0.4; }); goHome(u, 0.75); });
     },
   },
   kagari: {
@@ -325,18 +327,21 @@ const KIT = {
     aim: true,   // the player picks the phoenix's target
     ult(u, t) {
       if (!t || t.hp <= 0) t = aiTarget(u); if (!t) return;
-      addFx({ k: "phoenix", x0: u.x, y0: u.y - 50 * usc(u), x1: t.x, y1: t.y - 30, dur: 0.9, dir: t.x >= u.x ? 1 : -1 });
-      after(0.5, () => {
-        dmg(u, t, u.atk * 2.8, "#ffb13b"); burnOn(t, u.atk * 0.6, 2);
-        for (const e of foes(u)) if (e !== t && Math.hypot(e.x - t.x, e.y - t.y) < 170) { dmg(u, e, u.atk * 1.4, "#ffb13b"); burnOn(e, u.atk * 0.4, 2); }
-        burst(t.x, t.y - 30, "#ff8a2a", 22, 170); addFx({ k: "ring", x: t.x, y: t.y, dur: 0.6, col: "#ff8a2a", r: 90 }); B.shake = 0.45;
+      addFx({ k: "phoenix", x0: u.x, y0: u.y - 95 * usc(u), x1: t.x, y1: t.y - 34, dur: 0.85, hit: 0.85, dir: t.x >= u.x ? 1 : -1 }); SND.play("fire");
+      after(0.85, () => {
+        dmg(u, t, u.atk * 2.8, "#ffb13b"); burnOn(t, u.atk * 0.6, 2); addFx({ k: "firePillar", x: t.x, y: t.y, dur: 0.9, s: 1 }); SND.play("fire");
+        for (const e of foes(u)) if (e !== t && Math.hypot(e.x - t.x, e.y - t.y) < 170) { dmg(u, e, u.atk * 1.4, "#ffb13b"); burnOn(e, u.atk * 0.4, 2); addFx({ k: "firePillar", x: e.x, y: e.y, dur: 0.75, s: 0.55 }); }
+        burst(t.x, t.y - 30, "#ff8a2a", 22, 170); B.shake = 0.45;
       });
     },
   },
   iwao: {
     ok: u => B.st[u.side].shield <= 0,
     skill(u) { castLabel(u, "Iron Wall"); B.st[u.side].shield = 5; for (const h of allies(u)) addFx({ k: "ring", x: h.x, y: h.y, dur: 0.6, col: "#6ab8ff", r: 36 }); },
-    ult(u) { B.st[u.side].taunt = 2; addFx({ k: "slam", x: u.x, y: u.y, dur: 0.7 }); B.shake = 0.4; for (const e of foes(u)) e.target = u; },
+    ult(u) {
+      B.st[u.side].taunt = 2; B.shake = 0.45; SND.play("taiko"); addFx({ k: "mountain", under: 1, x: u.x, y: u.y, dur: 1.5 }); addFx({ k: "stomp", x: u.x, y: u.y, dur: 0.9 });
+      foes(u).forEach((e, i) => { e.target = u; after(0.35 + i * 0.07, () => addFx({ k: "taunt", x1: u.x, y1: u.y - 50 * usc(u), x2: e.x, y2: e.y - 36 * usc(e), dur: 0.8 })); }); after(1.1, () => {});
+    },
   },
   hotaru: {
     ok: u => allyHeroes(u).some(h => h.hp < h.maxHp * 0.8),
@@ -345,8 +350,9 @@ const KIT = {
       for (let i = 0; i < 6; i++) B.projs.push({ kind: "firefly", x: u.x + Math.random() * 20 - 10, y: u.y - 50 + Math.random() * 20, tg: t, speed: 220 + i * 25, fn: i === 0 ? () => heal(t, u.atk * 2.6 * u.healMul) : null });
     },
     ult(u) {
-      for (const p of allies(u)) { pushTurn(p, -30); p.burn = p.poison = p.pStack = p.silence = 0; }
-      for (const p of allies(u)) for (let i = 0; i < 3; i++) B.projs.push({ kind: "firefly", x: u.x + Math.random() * 30 - 15, y: u.y - 50, tg: p, speed: 200 + i * 40, fn: i === 0 ? () => heal(p, u.atk * 2.2 * u.healMul) : null });
+      const as = allies(u); addFx({ k: "swarm", x: u.x, y: u.y - 55 * usc(u), to: as.map(p => [p.x, p.y]), dur: 1.5 });
+      for (const p of as) { pushTurn(p, -30); p.burn = p.poison = p.pStack = p.silence = 0; }
+      as.forEach((p, i) => after(0.7 + i * 0.1, () => { addFx({ k: "lotus", under: 1, x: p.x, y: p.y, dur: 1.1 }); addFx({ k: "lightPillar", x: p.x, y: p.y, dur: 1 }); heal(p, u.atk * 2.2 * u.healMul); }));
     },
   },
   shiden: {
@@ -354,28 +360,43 @@ const KIT = {
       const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b);
       castLabel(u, "Violet Lightning"); addFx({ k: "bolt", x: t.x, y: t.y, dur: 0.35 }); dmg(u, t, u.atk, "#d6b3ff"); t.stun = Math.max(t.stun, 2);
     },
-    ult(u) { foes(u).forEach((e, i) => after(i * 0.12, () => { addFx({ k: "bolt", x: e.x, y: e.y, dur: 0.35 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); pushTurn(e, 25); if (Math.random() < 0.6) e.stun = 1; })); B.shake = 0.35; },
+    ult(u) {
+      const top = Math.max(60, B.gTop - 150), es = foes(u), end = 0.4 + es.length * 0.14; addFx({ k: "stormSky", x: 0, y: top, hx: u.x + u.facing * 8, hy: u.y - 92 * usc(u), dur: end + 0.8 });
+      es.forEach((e, i) => after(0.4 + i * 0.14, () => { if (e.hp <= 0) return; SND.play("bolt"); B.shake = 0.3; addFx({ k: "strike", x: e.x, y: e.y, top, dur: 0.5 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); pushTurn(e, 25); if (Math.random() < 0.6) e.stun = 1; }));
+      after(end, () => { addFx({ k: "web", pts: es.map(e => [e.x, e.y - 36 * usc(e)]), dur: 0.65 }); SND.play("bolt"); });
+    },
   },
   renji: {
     skill(u) {
       const fs = foes(u).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, 2); if (!fs.length) return;
       castLabel(u, "Gale Cut"); fs.forEach((t, i) => after(i * 0.15, () => { addFx({ k: "slash", x: t.x, y: t.y - 30, dir: u.facing, dur: 0.25, col: "#9adfff" }); dmg(u, t, u.atk * 1.6); }));
     },
-    ult(u) { for (let k = 0; k < 3; k++) foes(u).forEach((e, i) => after(k * 0.35 + i * 0.05, () => { addFx({ k: "slash", x: e.x, y: e.y - 30, dir: k % 2 ? 1 : -1, dur: 0.25, col: "#9adfff" }); dmg(u, e, u.atk * 0.9); })); B.shake = 0.3; },
+    ult(u) {
+      const es = foes(u); if (!es.length) return; const xs = es.map(e => e.x), my = es.reduce((a, e) => a + e.y, 0) / es.length, mx = xs.reduce((a, x) => a + x, 0) / xs.length;
+      const stop = x => Math.min(B.W - 34, Math.max(34, x)), far = stop(u.facing > 0 ? Math.max(...xs) + 60 : Math.min(...xs) - 60), near = stop(u.facing > 0 ? Math.min(...xs) - 60 : Math.max(...xs) + 60);
+      [far, near, far].forEach((x, k) => after(k * 0.35, () => { if (u.hp <= 0) return;
+        addFx({ k: "dash", x1: u.x, y1: u.y - 42, x2: x, y2: my - 42, dur: 0.35 }); u.facing = Math.sign(x - u.x) || 1; u.x = x; u.y = my; u.pz = "atk"; SND.play("slash");
+        es.forEach((e, i) => after(i * 0.05, () => { if (e.hp <= 0) return; addFx({ k: "gale", x: e.x, y: e.y - 38 * usc(e), dir: k % 2 ? -u.facing : u.facing, a: [-0.5, 0.5, 0][k], dur: 0.35 }); dmg(u, e, u.atk * 0.9); })); }));
+      after(0.8, () => { addFx({ k: "tornado", x: mx, y: my + 8, dur: 0.95 }); B.shake = 0.3; }); goHome(u, 1.35);
+    },
   },
   yuki: {
     skill(u) {
       const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b);
       castLabel(u, "Frost Needle"); B.projs.push({ kind: "ice", x: u.x + u.facing * 14, y: u.y - 40, tg: t, speed: 700, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); t.stun = Math.max(t.stun, 1.5); burst(t.x, t.y - 30, "#cfefff", 10, 70); } });
     },
-    ult(u) { foes(u).forEach((e, i) => after(i * 0.08, () => { burst(e.x, e.y - 40, "#e8f8ff", 14, 90); dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) freeze(e); })); B.shake = 0.3; },
+    ult(u) {
+      addFx({ k: "blizzard", x: 0, y: 0, dir: u.facing, dur: 1.6 });
+      foes(u).forEach((e, i) => after(0.45 + i * 0.1, () => { if (e.hp <= 0) return; addFx({ k: "iceSpikes", x: e.x, y: e.y, s: Math.min(1.35, usc(e) / BS), dur: 0.95 }); SND.play("slash"); B.shake = 0.25; dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) freeze(e); }));
+    },
   },
   goro: {
     skill(u) {
       const t = u.target && u.target.hp > 0 ? u.target : pickTarget(u); if (!t) return;
       castLabel(u, "Rocket Punch"); addFx({ k: "slam", x: t.x, y: t.y, dur: 0.4 }); dmg(u, t, u.atk * 2.4); t.x += Math.sign(t.x - u.x || 1) * 60; t.stun = Math.max(t.stun, 0.6);
     },
-    ult(u) { heal(u, u.maxHp * 0.35); if (!u.overdrive) { u.overdrive = true; u.atk *= 1.5; } addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff9a3a", r: 60 }); B.shake = 0.25; },
+    ult(u) { addFx({ k: "gears", under: 1, x: u.x, y: u.y, dur: 1.4 }); addFx({ k: "overdrive", x: u.x, y: u.y, dur: 1.4 }); SND.play("fire"); B.shake = 0.35;
+      after(0.5, () => { heal(u, u.maxHp * 0.35); if (!u.overdrive) { u.overdrive = true; u.atk *= 1.5; } SND.play("taiko"); B.shake = 0.3; }); after(1, () => {}); },
   },
 };
 const ULT_NAMES = { renji: "Tempest Dance", yuki: "Blizzard", goro: "Overdrive", miku: "Seal Awakening", kagari: "Phoenix Awakening", iwao: "Like a Mountain", hotaru: "Thousand Fireflies", shiden: "Storm Web" };
@@ -389,7 +410,7 @@ function castUlt(u, tgt) {
   const bn = $("banner"), who = `${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}${pt ? " + " + HEROES[pt.kind].name : ""}`;
   setHTML(bn, `<div class="pn"><div class="rays"></div>${pt ? `<img class="b2" src="art/${pt.kind}.webp" alt="">` : ""}<img src="art/${u.kind}.webp" alt=""></div><span class="ln a"></span><span class="ln b"></span><span class="tag">${pt ? "LINK ULT" : "ULTIMATE"}</span><div class="t"><small>${who}</small>${pt ? bondOf(u.kind, pt.kind).link : ULT_NAMES[u.kind]}</div><div class="fl"></div>`);
   if (pt) { pt.energy = 0; B.timers.push({ t: CUT_T + 0.5, fn: () => { if (pt.hp > 0) KIT[pt.kind].ult(pt); } }); B.link = { side: u.side, t: CUT_T + 3 }; }
-  bn.style.setProperty("--c", ELEM[ELEM_OF[u.kind]]?.col || "#ffc93c"); bn.style.setProperty("--d", (CUT_T * 1.2 / B.speed) + "s");
+  bn.style.setProperty("--c", ELEM[ELEM_OF[u.kind]]?.col || "#ffc93c"); bn.style.setProperty("--d", (CUT_T * 1.05 / B.speed) + "s");
   bn.className = u.side === "e" ? "e" : ""; void bn.offsetWidth; bn.classList.add("show");
   B.dim = { t: 0, dur: CUT_T + (pt ? 2.4 : 1.7), on: new Set([u, pt]), who: new Set([u, pt]) };
   B.timers.push({ t: CUT_T, fn: () => { if (u.hp <= 0) return; KIT[u.kind].ult(u, tgt); const fs = foes(u); if (B.dim) for (const f of fs) B.dim.on.add(f);
@@ -564,7 +585,7 @@ function updateBattle(dt) {
 }
 
 // which drawn pose a hero shows right now (null = the standing sprite)
-const heroPose = u => !u.isHero || u.hp <= 0 ? null : B.over && B.win && u.side === "p" ? "win" : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
+const heroPose = u => !u.isHero || u.hp <= 0 ? null : B.over && B.win && u.side === "p" ? "win" : u.pz ? u.pz : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
   : u.anim >= 0.18 && u.anim < 0.85 ? "atk" : u.hurtT > 0 ? "hurt" : null;
 function drawBattle() {
   const c = bc.getContext("2d"), { W, H } = B; c.imageSmoothingQuality = "high";
@@ -602,6 +623,8 @@ function drawBattle() {
   }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
+  for (const f of B.fx) if (f.under) { c.save(); VFX[f.k](c, f, f.t, f.t / f.dur); c.restore(); }
+  for (const u of B.units) if (u.overdrive && u.hp > 0) VFX.aura(c, u, u.t);
   for (const u of B.units) if (u.ghosts) for (const g of u.ghosts) {
     c.save(); c.globalAlpha = 0.35 * (1 - g.a / 0.2); c.translate(g.x, g.y); c.scale(u.facing * usc(u), usc(u)); c.filter = "brightness(1.8)";
     ART.unit(c, u.art || u.kind, { t: u.t, walk: false, atk: u.anim, pose: heroPose(u) || "atk" }); c.restore();
@@ -655,27 +678,15 @@ function drawBattle() {
     else if (p.kind === "bullet") { c.strokeStyle = "#ffe07a"; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + 10, p.y); c.stroke(); }
   }
   for (const f of B.fx) {
-    const k = f.t / f.dur;
-    c.save(); c.globalAlpha = 1 - k;
+    const k = f.t / f.dur; if (f.under) continue;
+    c.save(); if (VFX[f.k]) { VFX[f.k](c, f, f.t, k); c.restore(); continue; }
+    c.globalAlpha = 1 - k;
     if (f.k === "slash") { c.strokeStyle = f.col; c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, 22, f.dir > 0 ? -1.2 : Math.PI + 1.2, f.dir > 0 ? 1.0 : Math.PI - 1.0, f.dir < 0); c.stroke(); }
     else if (f.k === "after") { c.strokeStyle = "#ffd76a"; c.lineWidth = 6; c.beginPath(); c.moveTo(f.x1, f.y1 - 30); c.lineTo(f.x2, f.y2 - 30); c.stroke(); }
     else if (f.k === "ring") { c.strokeStyle = f.col; c.lineWidth = 3; c.beginPath(); c.ellipse(f.x, f.y - 20, f.r * k + 8, (f.r * k + 8) * 0.5, 0, 0, ART.TAU); c.stroke(); }
     else if (f.k === "wave") {
       const r = 40 + k * 300; c.strokeStyle = "#ff7a2a"; c.lineWidth = 14 * (1 - k) + 2; c.shadowColor = "#ff6a00"; c.shadowBlur = 20;
       c.beginPath(); c.arc(f.x, f.y, r, f.dir > 0 ? -0.7 : Math.PI - 0.7, f.dir > 0 ? 0.7 : Math.PI + 0.7); c.stroke();
-    } else if (f.k === "phoenix") {
-      // arcs from Kagari to her target over the first 55% of the effect, then fades
-      const p = Math.min(1, k / 0.55), q = 1 - p, cx = (f.x0 + f.x1) / 2, cy = Math.min(f.y0, f.y1) - 110;
-      const x = q * q * f.x0 + 2 * q * p * cx + p * p * f.x1, y = q * q * f.y0 + 2 * q * p * cy + p * p * f.y1, fl = Math.sin(f.t * 18) * 0.6;
-      const ang = Math.atan2(2 * q * (cy - f.y0) + 2 * p * (f.y1 - cy), 2 * q * (cx - f.x0) + 2 * p * (f.x1 - cx));
-      if (p >= 1) { c.restore(); continue; }
-      c.globalAlpha = 1; c.translate(x, y); c.rotate(ang); c.scale(0.8 + 0.4 * Math.sin(p * Math.PI), 0.8 + 0.4 * Math.sin(p * Math.PI)); c.shadowColor = "#ff6a00"; c.shadowBlur = 30;
-      c.fillStyle = "#ff9a2a"; c.beginPath(); c.ellipse(0, 0, 34, 12, 0, 0, ART.TAU); c.fill();
-      c.fillStyle = "#ffcf4a"; c.beginPath(); c.moveTo(-6, -4); c.quadraticCurveTo(-20, -50 - fl * 20, -60, -40 - fl * 30); c.quadraticCurveTo(-30, -12, -6, 4); c.fill();
-      c.beginPath(); c.moveTo(-6, 4); c.quadraticCurveTo(-20, 40 + fl * 20, -60, 30 + fl * 30); c.quadraticCurveTo(-30, 10, -6, 0); c.fill();
-      c.fillStyle = "#ff5a1a"; c.beginPath(); c.moveTo(-30, 0); c.lineTo(-90, -14); c.lineTo(-80, 0); c.lineTo(-90, 14); c.fill();
-      c.fillStyle = "#fff3b0"; c.beginPath(); c.arc(30, -4, 8, 0, ART.TAU); c.fill();
-      for (let i = 0; i < 3; i++) B.parts.push({ x: x - 50 * Math.cos(ang), y: y - 50 * Math.sin(ang) + Math.random() * 16 - 8, vx: -60 * Math.cos(ang), vy: Math.random() * 40 - 20, life: 0.5, t: 0, color: "#ffb13b", r: 3 });
     } else if (f.k === "bolt") {
       c.strokeStyle = "#e0c8ff"; c.lineWidth = 3; c.shadowColor = "#a66bff"; c.shadowBlur = 18; c.beginPath();
       let y = -10, x = f.x; c.moveTo(x, y); while (y < f.y - 30) { y += 26; x = f.x + (Math.random() - 0.5) * 24; c.lineTo(x, Math.min(y, f.y - 30)); } c.stroke();
