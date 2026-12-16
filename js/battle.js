@@ -314,7 +314,7 @@ const KIT = {
     },
     ult(u) {
       B.st[u.side].seal = 2; B.shake = 0.3; addFx({ k: "seal", under: 1, x: u.x, y: u.y, dur: 1.2, r: 78 });
-      for (const h of allies(u)) { if (h !== u) addFx({ k: "seal", under: 1, x: h.x, y: h.y, dur: 1.2, r: 38 }); addFx({ k: "ki", x: h.x, y: h.y, dur: 1.2 }); }
+      for (const h of allies(u)) { if (h !== u) addFx({ k: "seal", under: 1, x: h.x, y: h.y, dur: 1.2, r: 38 }); addFx({ k: "ki", under: 1, x: h.x, y: h.y, dur: 1.2 }); }
       after(0.6, () => { const t = lowestRatio(foes(u)); if (!t || u.hp <= 0) return; const side = Math.sign(u.x - t.x) || -1;
         addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.45 }); u.x = t.x - side * 42; u.y = t.y; u.facing = side; u.pz = "atk"; SND.play("slash");
         addFx({ k: "moonCut", x: t.x, y: t.y - 40 * usc(t), dir: -side, dur: 0.95 });
@@ -360,11 +360,11 @@ const KIT = {
   shiden: {
     skill(u) {
       const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b); castLabel(u, "Violet Lightning"); u.pz = "atk";
-      after(0.25, () => { if (t.hp <= 0) return; SND.play("bolt"); B.shake = 0.2; addFx({ k: "arc", x1: u.x + u.facing * 30, y1: u.y - 58 * usc(u), x2: t.x, y2: t.y - 36 * usc(t), dur: 0.45 }); addFx({ k: "strike", x: t.x, y: t.y, top: Math.max(0, t.y - 320), dur: 0.5 }); dmg(u, t, u.atk, "#d6b3ff"); halt(t, 0); }); after(0.8, () => { u.pz = null; });
+      after(0.25, () => { if (t.hp <= 0) return; SND.play("bolt"); B.shake = 0.2; addFx({ k: "arc", x1: u.x + u.facing * 30, y1: u.y - 58 * usc(u), x2: t.x, y2: t.y - 36 * usc(t), dur: 0.45 }); addFx({ k: "strike", x: t.x, y: t.y, dur: 0.5 }); dmg(u, t, u.atk, "#d6b3ff"); halt(t, 0); }); after(0.8, () => { u.pz = null; });
     },
     ult(u) {
       const top = Math.max(60, B.gTop - 150), es = foes(u), end = 0.4 + es.length * 0.14; addFx({ k: "stormSky", x: 0, y: top, hx: u.x + u.facing * 8, hy: u.y - 92 * usc(u), dur: end + 0.8 });
-      es.forEach((e, i) => after(0.4 + i * 0.14, () => { if (e.hp <= 0) return; SND.play("bolt"); B.shake = 0.3; addFx({ k: "strike", x: e.x, y: e.y, top, dur: 0.5 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); pushTurn(e, 25); if (Math.random() < 0.6) e.stun = 1; }));
+      es.forEach((e, i) => after(0.4 + i * 0.14, () => { if (e.hp <= 0) return; SND.play("bolt"); B.shake = 0.3; addFx({ k: "strike", x: e.x, y: e.y, dur: 0.5 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); pushTurn(e, 25); if (Math.random() < 0.6) e.stun = 1; }));
       after(end, () => { addFx({ k: "web", pts: es.map(e => [e.x, e.y - 36 * usc(e)]), dur: 0.65 }); SND.play("bolt"); });
     },
   },
