@@ -10,7 +10,10 @@ const IMG = {};
 const img = k => IMG[k] || (IMG[k] = Object.assign(new Image(), { src: `art/${k}.${/^(bg-|r-map)/.test(k) ? "jpg" : "webp"}` }));
 const ready = im => im && im.complete && im.naturalWidth > 0;
 const snd = n => { try { SND.play(n); } catch (e) {} };
-const music = n => { try { SND.music(n); } catch (e) {} };
+const music = n => { try { SND.music(n); SND.applyOpts(); } catch (e) {} };
+// audio.js reads S.opts: music stays off unless turned on in the menu
+const S = { get opts() { return { sfx: true, music: !!(G && G.opts.music) }; } };
+const sndInit = () => { try { SND.init(); SND.applyOpts(); } catch (e) {} };
 
 // ---------------------------------------------------------------- save
 let G = null;
@@ -52,7 +55,7 @@ addEventListener("keydown", e => { keys[e.key.toLowerCase()] = 1; if (e.key === 
 addEventListener("keyup", e => { keys[e.key.toLowerCase()] = 0; });
 let stick = null, tapAt = null;
 cv.addEventListener("pointerdown", e => {
-  try { SND.init(); } catch (er) {}
+  sndInit();
   if (mode === "battle") return battleTap(e.clientX, e.clientY);
   stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now() };
 });
@@ -324,6 +327,7 @@ $("#sbox").addEventListener("click", e => {
   if (t.dataset.up) { const [id, k] = t.dataset.up.split("."), h = G.heroes[id], c = gearCost(h[k]); if (G.gold >= c && h[k] < GEAR_MAX) { const old = stat(id).hp; G.gold -= c; h[k]++; if (h.hp != null) h.hp += stat(id).hp - old; snd("build"); } return forge(); }
   if (t.dataset.use) return useItemMenu(t.dataset.use);
   if (t.dataset.on) { const [k, id] = t.dataset.on.split("."); applyItemOutside(k, id); return menu(); }
+  if (t.dataset.music != null) { G.opts.music = !G.opts.music; sndInit(); return menu(); }
   if (t.dataset.title) { closeSheet(); return toTitle(); }
 });
 $("#menuBtn").onclick = () => { if (!busy && !talking && mode === "map") menu(); };
@@ -337,7 +341,7 @@ function menu() {
       <small class="st">ATK ${s.atk} · DEF ${s.def} · SPD ${s.spd} · Weapon +${h.w} · Armor +${h.a}</small>
       <div class="sk">${SKILLS[id].map(k => `<span class="${k.lv > h.lv ? "lock" : ""}" title="${k.text}">${k.name} <em>${k.lv > h.lv ? "Lv " + k.lv : k.ki + " Ki"}</em></span>`).join("")}</div></div></div>`;
   }).join("") + `<h2>Items</h2>` + Object.entries(ITEMS).map(([k, it]) => `<div class="row"><div><b>${it.name} x${G.items[k]}</b><small>${it.text}</small></div><button data-use="${k}" ${G.items[k] ? "" : "disabled"}>Use</button></div>`).join("")
-    + `<p class="note">The game saves by itself.</p><button class="close">Close</button><button data-title="1" class="ghost">Title screen</button>`);
+    + `<p class="note">The game saves by itself.</p><button data-music class="ghost">Music: ${G.opts.music ? "On" : "Off"}</button><button class="close">Close</button><button data-title="1" class="ghost">Title screen</button>`);
 }
 function useItemMenu(k) {
   sheet(`<h2>Use ${ITEMS[k].name}</h2>` + G.party.map(id => `<div class="row"><img src="art/${id}-face.webp"><div><b>${HERO[id].name}</b><small>HP ${hpOf(id)}/${stat(id).hp} · Ki ${kiOf(id)}/${stat(id).ki}</small></div><button data-on="${k}.${id}">Use</button></div>`).join("") + `<button class="close">Cancel</button>`);
@@ -628,7 +632,7 @@ function toTitle() {
 }
 $("#title").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
-  try { SND.init(); } catch (er) {}
+  sndInit();
   if (b.dataset.t === "new" && load() && !confirm("Start over? Your saved journey will be lost.")) return;
   G = b.dataset.t === "go" ? load() : newGame(); $("#spdBtn").textContent = "x" + (G.opts.speed || 1);
   $("#title").hidden = true; enterMap(G.map, G.x, G.y);
