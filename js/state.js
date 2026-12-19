@@ -100,10 +100,20 @@ function endStory() { if (!ST) return; clearInterval(ST.typing); const t = ST.th
 $("story").addEventListener("click", e => { if (e.target.id === "stSkip") endStory(); else storyNext(); });
 const heroLvCost = id => costAt({ scrap: 24, food: 15 }, S.heroes[id].lv, POW.hero);
 const available = id => S.heroes[id] && !S.gathers[id];
-const battleTeam = () => S.team.filter(available);
+const battleTeam = () => S.team.filter(available).slice(0, TEAM_MAX);
 const unitPower = (hp, atk) => hp * 0.2 + atk * 2;
 const armyPower = (t, tech = 1, lv = false) => Object.keys(TROOPS).reduce((s, k) => s + (t[k] || 0) * TROOPS[k].dmg * 3 * tech * (lv ? tMul(k) : 1), 0);
-const teamPower = () => Math.round(battleTeam().reduce((s, id) => { const st = heroStats(id); return s + unitPower(st.hp, st.atk); }, 0) + armyPower(S.troops, 1 + 0.08 * techLv("blades"), true));
+const heroAb = id => S.heroes[id].ab || [1, 1, 1];
+const heroPower = id => { const st = heroStats(id), ab = heroAb(id); return Math.round(unitPower(st.hp, st.atk) * (1 + ab.reduce((s, l, i) => s + AB_STEP[i] * (l - 1), 0) / 2)); };
+const teamPower = () => Math.round(battleTeam().reduce((s, id) => s + heroPower(id), 0) + armyPower(S.troops, 1 + 0.08 * techLv("blades"), true));
+// shards for one hero: owned heroes save them for stars, others join the clan once they have enough
+function heroShards(id, k) {
+  const o = S.heroes[id]; if (o) { o.shards += k; return `⭐ ${HEROES[id].name} shard x${k}`; }
+  S.pend = S.pend || {}; S.pend[id] = (S.pend[id] || 0) + k;
+  if (S.pend[id] < UNLOCK_SHARDS) return `⭐ ${HEROES[id].name} shard x${k} (${S.pend[id]}/${UNLOCK_SHARDS} to recruit)`;
+  delete S.pend[id]; S.heroes[id] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(id);
+  return `🎉 ${HEROES[id].name} joined the clan!`;
+}
 
 // ---- arena ----
 function arenaCheck() {
@@ -126,18 +136,19 @@ function genRivals() {
 }
 
 // camp strength, fitted with real auto battles (araclar/kamp-ayar.js): the team you should have by then wins ~70% (the first four are easier)
-const CAMP_MUL = [1.8, 1.4, 2.8, 3, 3.9, 4, 5.8, 4.1, 5.5, 5.9, 5.9, 3.6, 5.6, 4.7, 8.9, 9.1, 8.5, 8.6, 9.2, 14, 17, 18, 20, 16];
+const CAMP_MUL = [2.8, 1.8, 4.3, 4.3, 4.2, 4.4, 6.1, 4.3, 7.1, 6.2, 5.7, 3.2, 4.4, 4.7, 7.1, 7.9, 7.4, 7.3, 7.3, 10, 12, 15, 16, 11];   // refit 2026-12-19 for 5-a-side lineups
 function stageEnemies(n) {
   const r = mulberry(n * 977);
   const pool = n < 3 ? ["raider", "dog"] : n < 6 ? ["raider", "dog", "robot"] : n <= 12 ? ["raider", "dog", "robot", "sniper"] : ["toxic", "shade", "dog", "sniper", "toxic", "shade"];
   const pick = () => pool[Math.floor(r() * pool.length)];
   const list = n === 24 ? ["violet", "shade", "shade", "toxic", "toxic"] : n % 5 === 0 ? [n > 12 ? "warlord" : "boss", ...Array.from({ length: n < 10 ? 2 : n < 15 ? 3 : 4 }, pick)]
-                           : Array.from({ length: n === 1 ? 2 : n < 5 ? 3 : n < 8 ? 4 : n < 12 ? 5 : 6 }, pick);
+                           : Array.from({ length: n === 1 ? 2 : n < 5 ? 3 : n < 8 ? 4 : 5 }, pick);
+  const six = n >= 12 && !isBossCamp(n) ? 1.2 : 1;   // these camps had six enemies before the 5-a-side lineup
   const hs = Math.pow(1.3, Math.min(n, 12) - 1) * Math.pow(1.09, Math.max(0, n - 12)), as = Math.pow(1.2, Math.min(n, 12) - 1) * Math.pow(1.06, Math.max(0, n - 12));
   // turn-based heroes fight without troops: scale later camps down (fitted by simulating ~75% wins at hero level ≈ camp number)
   const tb = (n <= 8 ? 1 : n <= 12 ? 0.72 : 0.34 * Math.pow(0.94, n - 15)) * (n > 8 && (n % 5 === 0 || n === 24) ? 0.9 : 1);
   const m = CAMP_MUL[n - 1] || 1, hm = Math.pow(m, 0.6) * (n < 5 ? 0.7 : 0.6), am = Math.pow(m, 1.4);   // less HP, harder hits: six a side must not drag on
-  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k, hp: Math.round(ENEMIES[k].hp * hs * tb * hm * (isBossCamp(n) ? (n === 10 ? 1 : 1.15) : 1)), atk: Math.round(ENEMIES[k].atk * as * tb * am * (isBossCamp(n) ? (n === 10 ? 0.88 : 1) : 1.3)) }));
+  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k, hp: Math.round(six * ENEMIES[k].hp * hs * tb * hm * (isBossCamp(n) ? (n === 10 ? 1 : 1.15) : 1)), atk: Math.round(six * ENEMIES[k].atk * as * tb * am * (isBossCamp(n) ? (n === 10 ? 0.88 : 1) : 1.3)) }));
 }
 const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
 // a first win is worth an hour of production (two for a boss), a replay five minutes
@@ -173,6 +184,7 @@ function load() {
   S.summon = Object.assign({ pity: 0, free: "", total: 0 }, S.summon); const ns = newState();
   for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {}; S.en = S.en || { v: EN_MAX, t: Date.now() }; S.stars = S.stars || {}; S.starChest = S.starChest || {}; S.tower = S.tower || { week: "", floor: 0, best: 0 }; S.exp = S.exp || newState().exp;
   S.arena = Object.assign(newState().arena, S.arena);
+  S.team = S.team.slice(0, TEAM_MAX);   // teams of six from before the strike-team battles
   dailyCheck();
   fillNodes();
 }

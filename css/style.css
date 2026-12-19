@@ -407,3 +407,23 @@
   .rteam.six { position: relative; } .rteam.six img { height: 230px; margin: 0 -34px; z-index: 1; } .rteam.six img:nth-child(1) { height: 270px; z-index: 2; }
   .rteam.six img:nth-child(n+4) { position: absolute; bottom: 96px; height: 200px; margin: 0; z-index: 0; translate: -50% 0; } .rteam.six img:nth-child(4) { left: calc(50% - 134px); } .rteam.six img:nth-child(5) { left: calc(50% + 72px); bottom: 124px; } .rteam.six img:nth-child(6) { left: calc(50% + 136px); }
   .bres.lose .rteam.six img:nth-child(-n+3) { margin: 0 -48px; }
+
+/* strike-team battle: ability bar for the hero whose turn it is */
+#babil { position: absolute; left: 8px; right: 8px; bottom: calc(122px + env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; }
+#babil button { flex: 1; max-width: 132px; border: 2px solid var(--ink); border-radius: 12px; padding: 8px 6px 6px; background: linear-gradient(#2a2f45, #1a1d2c); color: #fff; box-shadow: 0 3px 0 var(--ink); font: inherit; text-align: center; }
+#babil button b { display: block; font-size: 12px; line-height: 1.15; }
+#babil button small { display: block; font-size: 10px; opacity: .75; margin-top: 2px; }
+#babil button[data-ab="basic"] { border-color: var(--c); }
+#babil button[data-ab="special"] { background: linear-gradient(#3a4fb0, #24307a); }
+#babil button[data-ab="ult"] { background: linear-gradient(#6a4a12, #3d2a08); }
+#babil button[data-ab="ult"].ready { background: linear-gradient(#ffcf4a, #d98a12); color: #2a1a00; animation: abglow 1s ease-in-out infinite alternate; }
+@keyframes abglow { to { box-shadow: 0 3px 0 var(--ink), 0 0 16px #ffd76a; } }
+#babil button:disabled { filter: grayscale(.8) brightness(.6); }
+.fline { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-content: center; }
+.fhero { text-align: center; width: 54px; } .fhero small { display: block; font-size: 10px; }
+
+.hpow { font-size: 13px; margin-bottom: 6px; } .hpow b { color: var(--gold); font-size: 16px; }
+.abl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+.ab { border: 2px solid var(--ink); border-radius: 10px; background: var(--s1); color: inherit; font: inherit; padding: 6px 4px; text-align: center; box-shadow: 0 2px 0 var(--ink); }
+.ab small { display: block; font-size: 9px; opacity: .7; } .ab b { display: block; font-size: 11px; line-height: 1.15; min-height: 26px; } .ab span { display: block; font-size: 9px; color: var(--gold); } .ab em { display: block; font-size: 9px; font-style: normal; opacity: .8; margin-top: 2px; }
+.ab:disabled { opacity: .55; }
