@@ -17,7 +17,7 @@ const GROUND = 300; // screen y of the ground line in view units
 
 // ---------------------------------------------------------------- heroes
 // pose anchors from Last Clan: [foot x, height vs standing sprite]
-const SPR = { miku: 0.52, kagari: 0.38, shiden: 0.38, raider: 0.53, dog: 0.53, robot: 0.49, sniper: 0.31, toxic: 0.4, shade: 0.43, boss: 0.47 };
+const SPR = { miku: 0.52, kagari: 0.38, shiden: 0.38, raider: 0.53, dog: 0.53, robot: 0.49, sniper: 0.31, toxic: 0.4, shade: 0.43, boss: 0.47, warlord: 0.42, violet: 0.32 };
 const POSE = { miku: { atk: [0.44, 0.84], hurt: [0.6, 0.9], ult: [0.48, 1.04], win: [0.47, 1] }, kagari: { atk: [0.47, 0.9], hurt: [0.5, 0.95], ult: [0.47, 1.08], win: [0.5, 1] },
   shiden: { atk: [0.48, 0.83], hurt: [0.46, 0.85], ult: [0.54, 1.34], win: [0.45, 1] } };
 // a move: dur (s), hit window [t0, t1], box [x0, x1, y0, y1] in front of the feet, dmg, kb [x, y] knockback,
@@ -57,21 +57,53 @@ const FOE = {
   robot: { name: "Rusted Robot", hp: 260, spd: 55, reach: 95, wind: 0.8, dmg: 22, cd: [1.5, 2.3], h: 104, poise: 5 },
   shade: { name: "Shadow Ninja", hp: 105, spd: 160, reach: 80, wind: 0.36, dmg: 13, cd: [0.8, 1.4], h: 120, poise: 0, blink: 1 },
   toxic: { name: "Toxic Mutant", hp: 180, spd: 70, reach: 105, wind: 0.7, dmg: 18, cd: [1.4, 2.2], h: 114, poise: 3, aoe: 1 },
-  boss: { name: "Crimson Mask", hp: 3200, spd: 140, reach: 115, wind: 0.5, dmg: 24, cd: [0.8, 1.4], h: 150, poise: 14, boss: 1 },
+  // story bosses: moves = what they pick from when ready; right = the sprite faces right (a hero sprite)
+  warlord: { name: "Venom Warlord", img: "warlord", hp: 1500, spd: 110, reach: 125, wind: 0.6, dmg: 22, cd: [1, 1.6], h: 140, poise: 10, boss: 1, moves: ["hit", "hit", "leap"] },
+  shidenB: { name: "Shiden", img: "shiden", right: 1, hp: 1700, spd: 210, reach: 90, wind: 0.34, dmg: 18, cd: [0.6, 1.1], h: 124, poise: 8, boss: 1, moves: ["hit", "dash", "blink", "shot"] },
+  boss: { name: "Crimson Mask", hp: 2800, spd: 140, reach: 115, wind: 0.5, dmg: 24, cd: [0.8, 1.4], h: 150, poise: 14, boss: 1, moves: ["hit", "dash", "leap"] },
+  violet: { name: "Violet Shadow", img: "violet", hp: 3600, spd: 190, reach: 115, wind: 0.42, dmg: 26, cd: [0.6, 1.1], h: 150, poise: 16, boss: 1, moves: ["hit", "dash", "blink", "shot", "leap"] },
 };
-const STAGES = [
-  { name: "Ashen Plains", bg: "bg-waste", waves: [["raider", "raider"], ["dog", "dog", "raider"], ["raider", "sniper", "raider", "dog"]] },
-  { name: "Bamboo Valley", bg: "bg-valley", waves: [["shade", "shade"], ["robot", "raider", "dog"], ["toxic", "shade", "sniper"], ["robot", "toxic", "shade", "dog"]] },
-  { name: "Fortress Court", bg: "bg-arena", waves: [["shade", "shade", "sniper", "raider"], ["boss"]], boss: 1 },
+// ---------------------------------------------------------------- story
+// a chapter is a long road; at each zone the road locks until its waves are beaten.
+// lines: [speaker, text]; speaker is a hero id, a foe id or null for narration
+const CHAPTERS = [
+  { name: "The Last Kurogane", bg: "bg-waste", team: ["miku"],
+    intro: [[null, "Years after the world burned, the ninja clans fight over what is left."], ["miku", "The Venom Warlord's men burned another village last night."], ["miku", "I'm the last of the Kurogane. If nobody else will stop them, I will."]],
+    zones: [{ at: 800, waves: [["raider", "raider"], ["dog", "dog", "raider"]] },
+      { at: 1600, join: "kagari", talk: [["kagari", "Miku! Did you really think you could take on an army alone?"], ["miku", "Kagari? You followed me."], ["kagari", "The Akagane heir keeps his oath. We burn them together."], [null, "Kagari joined. Tap a portrait at the top to switch heroes."]],
+        waves: [["raider", "sniper", "raider"], ["dog", "raider", "sniper", "dog"]] },
+      { at: 2400, boss: "warlord", talk: [["warlord", "Kurogane. I heard a rat crawled out of the fire."], ["miku", "You heard wrong. A blade did."]] }],
+    outro: [["warlord", "You think this ends with me? The Crimson Mask will hunt you down."], ["kagari", "Let him come."], ["miku", "His messengers fled to the bamboo valley. We follow."]] },
+  { name: "Storm in the Bamboo", bg: "bg-valley", team: ["miku", "kagari"],
+    intro: [["kagari", "This valley is too quiet."], ["miku", "Someone is watching us from the bamboo. Stay sharp."]],
+    zones: [{ at: 800, waves: [["shade", "shade"], ["shade", "dog", "shade"]] },
+      { at: 1600, waves: [["robot", "raider"], ["toxic", "shade", "sniper"]] },
+      { at: 2400, boss: "shidenB", talk: [["shidenB", "So you're the Kurogane girl the camps whisper about."], ["miku", "And you're the Crimson Mask's dog."], ["shidenB", "I was raised in his camps. Whether I stay there depends on you. Show me."]] }],
+    outro: [["shiden", "...Enough. You're the real thing."], ["shiden", "The Mask keeps the stolen Ki Cores in his fortress. I know the way in."], ["miku", "Why should I trust you?"], ["shiden", "You shouldn't. But you need me."], [null, "Shiden joined."]] },
+  { name: "Crimson Court", bg: "bg-arena", team: ["miku", "kagari", "shiden"],
+    intro: [["shiden", "The fortress court. His guards will be everywhere."], ["kagari", "Good. I was getting bored."]],
+    zones: [{ at: 800, waves: [["shade", "raider", "shade"], ["robot", "sniper", "dog"]] },
+      { at: 1600, waves: [["toxic", "robot"], ["shade", "shade", "sniper", "toxic"]] },
+      { at: 2400, boss: "boss", talk: [["boss", "Three little ninjas. The Kurogane girl, the Akagane heir and my runaway pet."], ["shiden", "I was never your pet."], ["boss", "Then you die like the rest of them."]] }],
+    outro: [["boss", "Impossible... She will not forgive this."], ["miku", "She?"], ["shiden", "The Violet Shadow. The one who ordered the Kurogane fire."], ["miku", "Then she's next."]] },
+  { name: "Violet Shadow", bg: "bg-shrine", team: ["miku", "kagari", "shiden"],
+    intro: [[null, "At the ruined shrine above the clouds, a violet light burns."], ["miku", "This is where my clan's seal was kept."]],
+    zones: [{ at: 800, waves: [["shade", "shade", "shade"], ["robot", "toxic", "sniper"]] },
+      { at: 1600, waves: [["shade", "robot", "shade", "sniper"], ["toxic", "toxic", "dog", "dog"]] },
+      { at: 2400, boss: "violet", talk: [["violet", "Kurogane. Your mother had the same eyes when I took the seal from her."], ["miku", "Then look at them one last time."]] }],
+    outro: [["violet", "The seal... answers to you...?"], [null, "The violet light shatters. The stolen clan seal returns to Miku's hand."], ["kagari", "It's over, Miku."], ["miku", "No. It's a beginning. The Kurogane clan lives again."], [null, "The End. Thank you for playing."]] },
 ];
+const CH_LEN = 2900, PROG_KEY = "lastClanStorm.ch";
 const RANKS = [["", 0], ["Spark", 60], ["Blaze", 160], ["Storm", 320], ["Fury", 540], ["Kurogane", 820]];
 
 // ---------------------------------------------------------------- state
 let G = null; // run state
-function newRun() {
-  return { stage: 0, wave: -1, team: ORDER.map(id => ({ id, hp: HERO[id].hp, max: HERO[id].hp, ki: 0 })), cur: 0, score: 0, style: 0, best: 0, time: 0, hurt: 0,
+const CH = () => CHAPTERS[G.ch];
+const member = id => ({ id, hp: HERO[id].hp, max: HERO[id].hp, ki: 0 });
+function newRun(ch) {
+  return { ch, zone: 0, wave: -1, zoneOn: false, lock: null, pickups: [], team: CHAPTERS[ch].team.map(member), cur: 0, score: 0, style: 0, best: 0, time: 0, hurt: 0,
     p: { x: 120, y: 0, vx: 0, vy: 0, face: 1, air: false, jumps: 0, mv: null, mt: 0, hitSet: null, queued: false, ci: 0, ai: 0, dashT: 0, inv: 0, stun: 0, pose: null, seal: 0, trail: [] },
-    foes: [], shots: [], fx: [], nums: [], camX: 0, worldW: 1100, hs: 0, slow: 0, shake: 0, used: [], banner: null, state: "play", swapCd: 0, msg: null };
+    foes: [], shots: [], fx: [], nums: [], camX: 0, worldW: CH_LEN, hs: 0, slow: 0, shake: 0, used: [], banner: null, state: "play", swapCd: 0, msg: null };
 }
 const hero = () => G.team[G.cur], HD = () => HERO[hero().id];
 
@@ -176,7 +208,7 @@ function hitFoe(f, dmg, kb, heavy) {
   }
   for (const t of G.team) t.ki = Math.min(100, t.ki + (t === hero() ? 4 : 1));
   addStyle(8 + d * 0.25, f.air ? "air" : "ground");
-  if (f.hp <= 0) { f.dead = true; f.deadT = 0; f.vy = -320; f.vx = kb[0] * 1.5 || p.face * 200; f.air = true; addStyle(30); G.slow = Math.max(G.slow, G.foes.filter(x => !x.dead).length ? 0 : 0.6); snd(FOE[f.k].boss ? "win" : "hit"); }
+  if (f.hp <= 0) { if (!FOE[f.k].boss && Math.random() < 0.3) G.pickups.push({ x: f.x, t: 0 }); f.dead = true; f.deadT = 0; f.vy = -320; f.vx = kb[0] * 1.5 || p.face * 200; f.air = true; addStyle(30); G.slow = Math.max(G.slow, G.foes.filter(x => !x.dead).length ? 0 : 0.6); snd(FOE[f.k].boss ? "win" : "hit"); }
 }
 function hurtHero(dmg, from) {
   const p = G.p; if (p.inv > 0) {
@@ -204,7 +236,7 @@ const rankIdx = () => { let i = 0; RANKS.forEach((r, j) => { if (G.style >= r[1]
 // ---------------------------------------------------------------- update
 function update(dt) {
   if (G.state !== "play") { for (const k in press) delete press[k]; return; }
-  G.time += dt; G.worldW = Math.max(1100, Math.round(VW + 160)); G.p.comboT = Math.max(0, (G.p.comboT || 0) - dt); G.swapCd = Math.max(0, G.swapCd - dt);
+  G.time += dt; G.p.comboT = Math.max(0, (G.p.comboT || 0) - dt); G.swapCd = Math.max(0, G.swapCd - dt);
   const p = G.p, h = HD(), [ax, ay] = axes(), seal = p.seal > 0;
   p.seal = Math.max(0, p.seal - dt); p.inv = Math.max(0, p.inv - dt); p.dashCd = Math.max(0, (p.dashCd || 0) - dt); p.stun = Math.max(0, p.stun - dt);
   if (p.poseT > 0 && (p.poseT -= dt) <= 0 && !p.mv) p.pose = null;
@@ -212,7 +244,7 @@ function update(dt) {
   for (const t of G.team) if (t !== hero() && t.hp > 0) t.hp = Math.min(t.max, t.hp + 1.5 * dt);
   // input
   if (p.stun <= 0) {
-    if (press.swap) swapTo((G.cur + 1) % 3);
+    if (press.swap) swapTo((G.cur + 1) % G.team.length);
     if (press.ult) ult();
     if (press.skill) skill();
     if (press.dash) dash();
@@ -228,7 +260,7 @@ function update(dt) {
   else { p.vx = ax * spd; if (ax) p.face = Math.sign(ax); }
   if (p.mv && p.air && !p.mv.slam && !p.mv.lift) p.vy = Math.min(p.vy, 60); // hang in the air while comboing
   p.vy += 1700 * dt * (p.mv && p.air && !p.mv.slam && !p.mv.lift ? 0.25 : 1);
-  p.x = clamp(p.x + p.vx * dt, 30, G.worldW - 30); p.y += p.vy * dt;
+  const L = G.lock || [0, G.worldW]; p.x = clamp(p.x + p.vx * dt, L[0] + 30, L[1] - 30); p.y += p.vy * dt;
   if (p.y >= 0) { if (p.air && p.mv?.slam) { G.shake = 0.3; addFx("quake", p.x, -20, 120, 0.4); } p.y = 0; p.vy = 0; p.air = false; p.jumps = 0; if (p.mv?.slam) p.mt = Math.max(p.mt, p.mv.dur - 0.15); }
   if (p.dashT > 0 || seal) { p.trail.push([p.x, p.y, 0.25]); }
   p.trail.forEach(t => t[2] -= dt); p.trail = p.trail.filter(t => t[2] > 0);
@@ -260,9 +292,11 @@ function update(dt) {
   G.styleT = (G.styleT || 0) + dt; if (G.styleT > 1.2) G.style = Math.max(0, G.style - dt * (20 + rankIdx() * 14));
   G.best = Math.max(G.best, rankIdx());
   // camera
-  const target = clamp(p.x - VW * 0.42, 0, Math.max(0, G.worldW - VW)); G.camX += (target - G.camX) * Math.min(1, dt * 6);
-  // waves
-  if (!G.foes.some(f => !f.dead) && !G.waiting) nextWave();
+  const target = G.lock ? G.lock[0] : clamp(p.x - VW * 0.42, 0, Math.max(0, G.worldW - VW)); G.camX += (target - G.camX) * Math.min(1, dt * 6);
+  // pickups: healing orbs dropped by foes
+  for (const o of G.pickups) { o.t += dt; if (Math.abs(o.x - p.x) < 40 && p.y > -90) { o.t = 99; const h = hero(); h.hp = Math.min(h.max, h.hp + h.max * 0.18); num(p.x, p.y - 140, "+HP", 1, "#8dffa8"); snd("heal"); } }
+  G.pickups = G.pickups.filter(o => o.t < 12);
+  zoneTick();
 }
 function updateFoe(f, dt) {
   const d = FOE[f.k], p = G.p;
@@ -271,7 +305,7 @@ function updateFoe(f, dt) {
   if (f.burn > 0) { f.burn -= dt; f.burnT = (f.burnT || 0) + dt; if (f.burnT > 0.5) { f.burnT = 0; f.hp -= 4; num(f.x, f.y - d.h, 4, 0, "#ff9a4a"); if (f.hp <= 0) { f.dead = true; f.deadT = 0; f.vy = -200; f.vx = 0; } } }
   // physics
   if (f.air || f.y < 0) { f.vy += 1500 * dt * (f.hurt > 0 ? 0.55 : 1); f.y += f.vy * dt; if (f.y >= 0) { if (f.vy > 500) { G.shake = Math.max(G.shake, 0.12); addFx("impact", f.x, -10, 70, 0.3); } f.y = 0; f.vy = 0; f.air = false; } }
-  f.x = clamp(f.x + f.vx * dt, 20, G.worldW - 20); f.vx *= f.air ? 0.99 : 0.86;
+  const L = G.lock || [0, G.worldW]; f.x = clamp(f.x + f.vx * dt, L[0] + 20, L[1] - 20); f.vx *= f.air ? 0.99 : 0.86;
   // after a long combo a grounded foe breaks free and counterattacks right away
   if (!f.air && f.chain >= 6 && !d.gun && f.hurt > 0) { f.chain = 0; f.armorT = 0.8; f.hurt = 0; f.wind = 0.32; f.move = "hit"; f.face = Math.sign(p.x - f.x) || f.face; num(f.x, f.y - d.h - 24, "!", 1, "#ff5a4a"); return; }
   if (f.hurt > 0) { f.hurt -= dt; return; }
@@ -292,9 +326,11 @@ function updateFoe(f, dt) {
   }
   if (d.blink && f.cd <= 0 && dist > 200 && Math.random() < 0.02) { f.x = clamp(p.x - p.face * 90, 20, G.worldW - 20); addFx("smoke", f.x, -60, 120, 0.4); f.face = Math.sign(p.x - f.x); f.wind = d.wind; f.move = "hit"; return; }
   if (d.boss && f.cd <= 0) {
-    const r = Math.random();
-    f.move = dist > 260 && r < 0.5 ? "dash" : r < 0.3 ? "leap" : "hit"; f.wind = f.move === "hit" ? d.wind : 0.75;
-    if (f.move === "leap") { f.vy = -760; f.air = true; f.vx = clamp(dx, -500, 500) * 1.1; f.wind = 0; f.landHit = 1; }
+    let mv = pick(d.moves); if (mv === "hit" && dist > 260) mv = d.moves.includes("dash") ? "dash" : d.moves.includes("blink") ? "blink" : "hit";
+    if (mv === "dash" && dist < 120) mv = "hit";
+    f.move = mv; f.wind = mv === "hit" ? d.wind : mv === "shot" ? 0.55 : 0.75;
+    if (mv === "leap") { f.vy = -760; f.air = true; f.vx = clamp(dx, -500, 500) * 1.1; f.wind = 0; f.landHit = 1; }
+    if (mv === "blink") { addFx("smoke", f.x, -70, 130, 0.4); f.x = clamp(p.x - p.face * 100, (G.lock || [0])[0] + 20, (G.lock || [0, G.worldW])[1] - 20); f.face = Math.sign(p.x - f.x) || 1; addFx("smoke", f.x, -70, 130, 0.4); f.move = "hit"; f.wind = d.wind + 0.1; snd("bolt"); }
     return;
   }
   if (dist > d.reach * 0.8) f.vx = Math.sign(dx) * d.spd * (rage ? 1.3 : 1);
@@ -303,7 +339,8 @@ function updateFoe(f, dt) {
 function strike(f) {
   const d = FOE[f.k], p = G.p, dx = p.x - f.x;
   f.cd = rnd(d.cd[0], d.cd[1]);
-  if (f.move === "shot") { G.shots.push({ x: f.x + f.face * 40, y: f.y - 80, vx: f.face * 720, vy: 0, dmg: Math.round(d.dmg * f.dmgMul), kind: "bullet", life: 1.5 }); snd("shoot"); return; }
+  if (f.move === "shot") { const k = d.boss ? (f.k === "violet" ? "orb" : "kunai") : "bullet", n = d.boss ? 3 : 1;
+    for (let i = 0; i < n; i++) G.shots.push({ x: f.x + f.face * 40, y: f.y - 80 + i * 26 - (n - 1) * 13, vx: f.face * (d.boss ? 560 : 720), vy: 0, dmg: Math.round(d.dmg * f.dmgMul * (d.boss ? 0.6 : 1)), kind: k, life: 1.6 }); snd("shoot"); return; }
   if (f.move === "dash") { f.vx = f.face * 900; addFx("slash", f.x + f.face * 120, -80, 160, 0.3, { flip: f.face < 0 }); snd("slash");
     setTimeout(() => { if (!f.dead && Math.abs(G.p.x - f.x) < 140 && G.p.y > -150) hurtHero(Math.round(d.dmg * f.dmgMul), f.x); }, 140); return; }
   if (d.lunge) f.vx = f.face * d.lunge;
@@ -312,37 +349,65 @@ function strike(f) {
   if ((d.aoe ? Math.abs(dx) : dx * f.face) < reach && (d.aoe || dx * f.face > -30) && p.y > -140) hurtHero(Math.round(d.dmg * f.dmgMul), f.x);
 }
 // boss leap landing (checked every frame while the boss is airborne)
-function bossLand(f) { if (!f.landHit || f.air) return; f.landHit = 0; G.shake = 0.45; addFx("quake", f.x, -20, 180, 0.5); snd("taiko"); if (Math.abs(G.p.x - f.x) < 210 && G.p.y > -60) hurtHero(Math.round((FOE.boss.dmg + 4) * f.dmgMul), f.x); f.cd = rnd(0.8, 1.2); }
+function bossLand(f) { if (!f.landHit || f.air) return; f.landHit = 0; G.shake = 0.45; addFx("quake", f.x, -20, 180, 0.5); snd("taiko"); if (Math.abs(G.p.x - f.x) < 210 && G.p.y > -60) hurtHero(Math.round((FOE[f.k].dmg + 4) * f.dmgMul), f.x); f.cd = rnd(0.8, 1.2); }
 
+function spawn(k, i) {
+  const L = G.lock, left = i % 2 === 1, x = left ? L[0] + 30 + i * 12 : L[1] - 30 - i * 12, d = FOE[k], sc = d.boss ? 1 : 1 + G.ch * 0.25;
+  G.foes.push({ k, x, y: 0, vx: 0, vy: 0, dmgMul: 1.4 + G.ch * 0.2, hp: d.hp * sc, max: d.hp * sc, face: left ? 1 : -1, cd: rnd(0.8, 1.8), wind: 0, poise: d.poise, air: false, hurt: 0, flash: 0 });
+  addFx("smoke", x, -60, 120, 0.4);
+}
+// walking into a zone locks the road, plays its talk, then sends its waves one after another
+function zoneTick() {
+  const z = CH().zones[G.zone], p = G.p;
+  if (!z) { if (!G.ending && p.x > CH_LEN - 220) chapterClear(); return; }
+  if (!G.zoneOn) {
+    if (p.x < z.at - VW * 0.3) return;
+    G.zoneOn = true; G.wave = -1; const l0 = clamp(z.at - VW / 2, 0, CH_LEN - VW); G.lock = [l0, l0 + VW];
+    const go = () => { if (z.join && !G.team.some(t => t.id === z.join)) { G.team.push(member(z.join)); renderTeam(); }
+      if (z.boss) { G.wave = 0; spawn(z.boss, 0); banner(FOE[z.boss].name, "#ff5a4a", 1); } else nextWave(); };
+    if (z.talk) story(z.talk).then(go); else go();
+    return;
+  }
+  if (G.waiting || G.foes.some(f => !f.dead)) return;
+  if (z.boss || G.wave >= z.waves.length - 1) {
+    G.zone++; G.zoneOn = false; G.lock = null;
+    if (z.boss) return chapterClear(); banner("GO  →", "#e8c27a"); return;
+  }
+  nextWave();
+}
 function nextWave() {
-  const st = STAGES[G.stage]; G.wave++;
-  if (G.wave >= st.waves.length) return stageClear();
-  G.waiting = true;
-  const go = () => {
-    G.waiting = false; const n = st.waves[G.wave];
-    n.forEach((k, i) => { const left = i % 2 && G.camX > 150, x = clamp(left ? G.camX - 40 - i * 50 : G.camX + VW + 40 + i * 50, 30, G.worldW - 30), side = left ? -1 : 1;
-      G.foes.push({ k, x, y: 0, vx: 0, vy: 0, dmgMul: 1.4 + G.stage * 0.2, hp: FOE[k].hp * (1 + G.stage * 0.25) * (FOE[k].boss ? 1 : 1), max: FOE[k].hp * (1 + G.stage * 0.25), face: -side, cd: rnd(0.8, 1.8), wind: 0, poise: FOE[k].poise, air: false, hurt: 0, flash: 0 }); });
-    if (n.includes("boss")) { const b = G.foes.find(f => f.k === "boss"); b.hp = b.max = FOE.boss.hp; }
-  };
-  if (st.boss && G.wave === st.waves.length - 1) { G.state = "talk"; card(`<div class="talk"><img src="art/boss-face.webp"><div><b>Crimson Mask</b><p>Three little ninjas. The Kurogane girl, the Akagane heir and my runaway pet. I'll finish all of you here.</p></div></div><button data-c="fight">Fight</button>`, () => { G.state = "play"; banner("Crimson Mask", "#ff5a4a", 1); go(); }); return; }
-  banner(G.wave ? `Wave ${G.wave + 1}` : st.name, "#e8c27a"); setTimeout(go, 900);
+  const z = CH().zones[G.zone]; G.wave++; G.waiting = true;
+  if (G.wave) banner(`Wave ${G.wave + 1}`, "#e8c27a");
+  setTimeout(() => { if (!G) return; G.waiting = false; z.waves[G.wave].forEach((k, i) => spawn(k, i)); }, G.wave ? 700 : 200);
 }
 // grade: the best style rank you reached, one step lower for every 120 damage taken
 function grade() { return RANKS[clamp(G.best - Math.floor(G.hurt / 120), 1, 5)][0]; }
-function stageClear() {
-  G.state = "clear"; snd("win"); G.p.pose = "win"; G.p.poseT = 99;
-  const last = G.stage >= STAGES.length - 1, g = grade();
-  if (last) { const best = +localStorage.getItem(BEST_KEY) || 0; if (G.score > best) localStorage.setItem(BEST_KEY, G.score); }
-  setTimeout(() => card(`<h2>${last ? "Crimson Mask defeated" : STAGES[G.stage].name + " cleared"}</h2><p class="grade">${g}</p>
-    <p>Score ${G.score.toLocaleString()} · Time ${Math.round(G.time)} s · Damage taken ${G.hurt}</p>${last ? `<p>Best score ${Math.max(G.score, +localStorage.getItem(BEST_KEY) || 0).toLocaleString()}</p>` : ""}
-    <button data-c="${last ? "title" : "next"}">${last ? "Back to title" : "Next stage"}</button>`), 1200);
+async function chapterClear() {
+  G.ending = true; G.state = "clear"; snd("win"); G.p.pose = "win"; G.p.poseT = 99;
+  await story(CH().outro); G.state = "clear";
+  const last = G.ch >= CHAPTERS.length - 1, g = grade();
+  localStorage.setItem(PROG_KEY, Math.max(+localStorage.getItem(PROG_KEY) || 0, Math.min(CHAPTERS.length - 1, G.ch + 1)));
+  const best = +localStorage.getItem(BEST_KEY) || 0; if (G.score > best) localStorage.setItem(BEST_KEY, G.score);
+  card(`<h2>Chapter ${G.ch + 1} clear</h2><p>${CH().name}</p><p class="grade">${g}</p><p>Score ${G.score.toLocaleString()} · Time ${Math.round(G.time)} s · Damage taken ${G.hurt}</p>
+    ${last ? `<button data-c="title">Back to title</button>` : `<button data-c="ch" data-n="${G.ch + 1}">Next chapter</button><button data-c="title" class="ghost">Title</button>`}`);
 }
-function nextStage() {
-  G.stage++; G.wave = -1; G.foes = []; G.shots = []; G.state = "play"; G.waiting = false;
-  for (const t of G.team) { if (t.hp <= 0) t.hp = Math.round(t.max * 0.4); t.hp = Math.min(t.max, t.hp + t.max * 0.3); }
-  Object.assign(G.p, { x: 120, y: 0, vx: 0, vy: 0, mv: null, pose: null, poseT: 0 }); G.camX = 0; img(STAGES[G.stage].bg); renderTeam();
+function gameOver() { G.state = "over"; snd("lose"); setTimeout(() => card(`<h2>Defeated</h2><p>Chapter ${G.ch + 1}: ${CH().name}</p><button data-c="ch" data-n="${G.ch}">Try again</button><button data-c="title" class="ghost">Title</button>`), 900); }
+// story scene: big art on the left for heroes, on the right for foes; tap to go on
+const ART = { warlord: "warlord", shidenB: "shiden-big", boss: "boss", violet: "violet" }, WHO = { warlord: "Venom Warlord", shidenB: "Shiden", boss: "Crimson Mask", violet: "Violet Shadow" };
+function story(lines) {
+  return new Promise(res => {
+    const prev = G.state; G.state = "talk"; const el = $("#story"); el.hidden = false; let i = 0;
+    const show = () => {
+      const [who, text] = lines[i], hero = who && HERO[who], foe = who && !hero;
+      el.querySelector(".sl").src = hero ? `art/${who}-big.webp` : ""; el.querySelector(".sl").style.opacity = hero ? 1 : 0;
+      el.querySelector(".sr").src = foe ? `art/${ART[who]}.webp` : ""; el.querySelector(".sr").style.opacity = foe ? 1 : 0;
+      el.querySelector("b").textContent = hero ? HERO[who].name : foe ? WHO[who] : ""; el.querySelector("b").className = foe ? "foe" : "";
+      el.querySelector("p").textContent = text;
+    };
+    show();
+    el.onclick = () => { snd("click"); if (++i < lines.length) return show(); el.hidden = true; el.onclick = null; G.state = prev === "talk" ? "play" : prev; res(); };
+  });
 }
-function gameOver() { G.state = "over"; snd("lose"); setTimeout(() => card(`<h2>Defeated</h2><p>Score ${G.score.toLocaleString()} · reached ${STAGES[G.stage].name}</p><button data-c="retry">Try this stage again</button><button data-c="title" class="ghost">Title</button>`), 900); }
 
 // ---------------------------------------------------------------- effects + drawing
 function addFx(k, x, y, h, dur, o = {}) { G.fx.push(Object.assign({ k, x, y, h, t: 0, dur }, o)); }
@@ -370,7 +435,7 @@ const HERO_H = 124;
 function draw(t, dt) {
   cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.fillStyle = "#0c0d13"; cx.fillRect(0, 0, W, H);
   if (!G) return;
-  const st = STAGES[G.stage], bg = img(st.bg), sh = G.shake > 0 ? G.shake * 14 : 0; G.shake = Math.max(0, G.shake - dt);
+  const st = CH(), bg = img(st.bg), sh = G.shake > 0 ? G.shake * 14 : 0; G.shake = Math.max(0, G.shake - dt);
   cx.setTransform(DPR * K, 0, 0, DPR * K, DPR * rnd(-sh, sh), DPR * rnd(-sh, sh) * 0.6);
   if (ready(bg)) { const s = Math.max(360 / bg.naturalHeight, (VW + 200) / bg.naturalWidth) * 1.02, bw = bg.naturalWidth * s, par = G.worldW > VW ? G.camX / (G.worldW - VW) : 0;
     cx.drawImage(bg, -par * (bw - VW), 360 - bg.naturalHeight * s + 30, bw, bg.naturalHeight * s); }
@@ -380,11 +445,13 @@ function draw(t, dt) {
     const d = FOE[f.k], fl = f.wind > 0 ? `rgba(255,60,40,${0.25 + 0.25 * Math.sin(t * 30)})` : f.flash > 0 ? "rgba(255,255,255,.7)" : f.stagger > 0 ? "rgba(255,215,106,.3)" : null;
     if (!f.dead) shadow(f.x, d.h * 0.3);
     const lean = f.dead ? f.deadT * 6 * f.face : f.hurt > 0 ? -0.15 * f.face : f.wind > 0 ? -0.08 * f.face : 0;
-    drawSprite(d.boss ? "boss" : f.k, null, f.x, f.y, d.h, -f.face, { rot: lean, alpha: f.dead ? Math.max(0, 1 - f.deadT) : 1, tint: fl, sy: f.dead ? 1 : 1 + Math.sin(t * 3 + f.x) * 0.01 });
+    const fpose = d.right ? (f.wind > 0 ? "atk" : f.hurt > 0 || f.stagger > 0 ? "hurt" : null) : null;
+    drawSprite(d.img || f.k, fpose, f.x, f.y, d.h, d.right ? f.face : -f.face, { rot: lean, alpha: f.dead ? Math.max(0, 1 - f.deadT) : 1, tint: fl, sy: f.dead ? 1 : 1 + Math.sin(t * 3 + f.x) * 0.01 });
     if (!f.dead && !d.boss) { cx.fillStyle = "rgba(0,0,0,.55)"; cx.fillRect(f.x - 26, f.y - d.h - 14, 52, 5); cx.fillStyle = "#ff6a5a"; cx.fillRect(f.x - 26, f.y - d.h - 14, 52 * f.hp / f.max, 5); }
     if (f.wind > 0 && d.gun) { cx.strokeStyle = `rgba(255,40,40,${0.4 + 0.4 * Math.sin(t * 25)})`; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(f.x, f.y - 80); cx.lineTo(f.x + f.face * 900, f.y - 80); cx.stroke(); }
   });
   list.forEach(fn => fn());
+  for (const o of G.pickups) { const im = img("fx-orb"); if (ready(im)) { cx.globalAlpha = o.t > 10 ? (Math.sin(t * 20) > 0 ? 1 : 0.3) : 1; cx.drawImage(tinted(im, "rgba(120,255,150,.55)"), o.x - 15, -40 + Math.sin(t * 4 + o.x) * 4, 30, 30); cx.globalAlpha = 1; } }
   // player afterimages
   for (const tr of p.trail) drawSprite(hero().id, p.pose, tr[0], tr[1], HERO_H, p.face, { alpha: Math.min(0.6, tr[2] * 1.4), tint: HD().col, ghost: 1 });
   if (p.seal > 0) { const a = img("fx-ki"); if (ready(a)) { cx.globalAlpha = 0.5 + 0.2 * Math.sin(t * 8); const hh = 170, ww = hh * a.naturalWidth / a.naturalHeight; cx.drawImage(a, p.x - ww / 2, p.y - hh + 10, ww, hh); cx.globalAlpha = 1; } }
@@ -394,6 +461,7 @@ function draw(t, dt) {
   // shots
   for (const s of G.shots) {
     if (s.kind === "wave") { const im = img("fx-wave"); if (ready(im)) { cx.save(); cx.globalCompositeOperation = "lighter"; cx.translate(s.x, s.y); if (s.vx < 0) cx.scale(-1, 1); const hh = 140, ww = hh * im.naturalWidth / im.naturalHeight; cx.drawImage(im, -ww / 2, -hh / 2, ww, hh); cx.restore(); } }
+    else if (s.kind === "orb") { const im = img("fx-orb"); if (ready(im)) { cx.save(); cx.globalCompositeOperation = "lighter"; cx.drawImage(im, s.x - 22, s.y - 22, 44, 44); cx.restore(); } }
     else if (s.kind === "kunai") { const im = img("fx-kunai"); if (ready(im)) { cx.save(); cx.translate(s.x, s.y); cx.rotate(Math.atan2(s.vy, s.vx)); cx.drawImage(im, -26, -8, 52, 16); cx.restore(); } }
     else { cx.fillStyle = "#ffdd88"; cx.fillRect(s.x - 10, s.y - 2, 20, 4); }
   }
@@ -406,9 +474,9 @@ function draw(t, dt) {
   G.nums = G.nums.filter(n => n.t < 1);
   cx.restore();
   // boss bar
-  const boss = G.foes.find(f => f.k === "boss" && !f.dead);
+  const boss = G.foes.find(f => FOE[f.k].boss && !f.dead);
   if (boss) { const bw = VW * 0.5, bx = (VW - bw) / 2; cx.fillStyle = "rgba(0,0,0,.6)"; cx.fillRect(bx, 330, bw, 8); cx.fillStyle = boss.hp < boss.max / 2 ? "#ff3b30" : "#ff7a5a"; cx.fillRect(bx, 330, bw * boss.hp / boss.max, 8);
-    cx.font = "700 11px 'M PLUS Rounded 1c',sans-serif"; cx.fillStyle = "#fff"; cx.textAlign = "center"; cx.fillText("Crimson Mask", VW / 2, 325); }
+    cx.font = "700 11px 'M PLUS Rounded 1c',sans-serif"; cx.fillStyle = "#fff"; cx.textAlign = "center"; cx.fillText(FOE[boss.k].name, VW / 2, 325); }
   if (G.banner) { const b = G.banner; b.t += dt; const a = b.t < 0.15 ? b.t / 0.15 : b.t > 1.2 ? Math.max(0, 1 - (b.t - 1.2) / 0.3) : 1;
     cx.globalAlpha = a; cx.fillStyle = "rgba(10,10,16,.75)"; cx.fillRect(0, 62, VW, b.big ? 50 : 36); cx.fillStyle = b.col; cx.font = `800 ${b.big ? 28 : 20}px 'M PLUS Rounded 1c',sans-serif`; cx.textAlign = "center"; cx.fillText(b.text, VW / 2, b.big ? 97 : 87); cx.globalAlpha = 1; if (b.t > 1.5) G.banner = null; }
   if (G.msg) { G.msg.t += dt; cx.fillStyle = "#ffd76a"; cx.font = "700 14px sans-serif"; cx.textAlign = "center"; cx.fillText(G.msg.text, VW / 2, 100); if (G.msg.t > 1) G.msg = null; }
@@ -447,17 +515,19 @@ $("#card").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; snd("click"); const c = b.dataset.c; $("#card").hidden = true;
   if (c === "fight" && cardCb) return cardCb();
   if (c === "resume") G.state = "play";
-  else if (c === "next") nextStage();
-  else if (c === "retry") { const st = G.stage; G = newRun(); G.stage = st - 1; nextStage(); }
+  else if (c === "ch") start(+b.dataset.n);
   else if (c === "title") title();
-  else if (c === "start") start();
 });
-function start() { sndInit(); G = newRun(); img(STAGES[0].bg); $("#ui").hidden = false; renderTeam(); lastHud = ""; }
+async function start(ch) {
+  sndInit(); G = newRun(ch); img(CH().bg); $("#ui").hidden = false; renderTeam(); lastHud = "";
+  banner(`Chapter ${ch + 1}: ${CH().name}`, "#e8c27a", 1); await story(CH().intro);
+}
 function title() {
-  G = null; $("#ui").hidden = true; const best = +localStorage.getItem(BEST_KEY) || 0;
+  G = null; $("#ui").hidden = true; const best = +localStorage.getItem(BEST_KEY) || 0, open = +localStorage.getItem(PROG_KEY) || 0;
   card(`<div class="ttl"><div class="art"><img src="art/miku-big.webp"><img src="art/kagari-big.webp"><img src="art/shiden-big.webp"></div><small>Last Clan</small><h1>Kurogane Storm</h1>
-    <p class="help">Left side: drag to move. Up + Attack launches, Down + Attack in the air slams. Dash through attacks at the last moment to slow time. Tap a portrait to switch heroes. Mix your moves to raise your style.</p>
-    ${best ? `<p>Best score ${best.toLocaleString()}</p>` : ""}<button data-c="start">Start</button></div>`);
+    <div class="chs">${CHAPTERS.map((c, i) => `<button data-c="ch" data-n="${i}" ${i > open ? "disabled" : ""} class="${i === open ? "" : "ghost"}">${i + 1}. ${i > open ? "Locked" : c.name}</button>`).join("")}</div>
+    <p class="help">Left side: drag to move. Up + Attack launches, Down + Attack in the air slams. Dash right before a hit to slow time. Tap a portrait to switch heroes.</p>
+    ${best ? `<p>Best score ${best.toLocaleString()}</p>` : ""}</div>`);
 }
 for (const k of ["miku", "kagari", "shiden", "miku-atk", "kagari-atk", "shiden-atk", "fx-slash", "fx-xcut", "bg-waste"]) img(k);
 title();
