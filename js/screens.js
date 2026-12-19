@@ -255,7 +255,7 @@ const ACT = {
     const o = S.heroes[id]; if (o.stars >= 5) return;
     const need = STAR_SHARDS[o.stars - 1], c = starCost(o.stars);
     if (o.shards < need || !canPay(c)) return;
-    SND.play("star"); pay(c); o.shards -= need; o.stars++; toast(`⭐ ${HEROES[id].name} reached ${o.stars} stars!`); refreshSheet(); if (S.tab !== "base") render(); save();
+    SND.play("star"); pay(c); o.shards -= need; o.stars++; toast(`⭐ ${HEROES[id].name} reached ${o.stars} stars`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
   tower() {
     if (S.stage <= TOWER_UNLOCK) return toast(`The Endless Tower opens after Camp ${TOWER_UNLOCK}`);

@@ -229,7 +229,7 @@ function progress(key) {
 const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 function live() {
   const chips = [...Object.keys(RES).map(r => `${RES[r].icon} ${fmt(S.res[r])}<small${netRate(r) < 0 ? ' style="color:var(--red)"' : ""}>${netRate(r) < 0 ? "" : "+"}${rateTxt(r)}</small>`),
-    `⚡ ${energy()}/${EN_MAX}<small>${S.en.v >= EN_MAX ? "stamina" : "+1 " + clock(enNext())}</small>`, `💪 ${teamPower()}<small>power</small>`];
+    `⚡ ${energy()}/${EN_MAX}<small>${S.en.v >= EN_MAX ? "Stamina" : "+1 " + clock(enNext())}</small>`, `💪 ${teamPower()}<small>Power</small>`];
   // rebuild the bar only when its text changes, so the icon images are not recreated 4 times a second
   const top = chips.map(c => `<div class="chip">${c}</div>`).join(""); if (top !== live.top) { live.top = top; setHTML($("top"), top); }
   const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";

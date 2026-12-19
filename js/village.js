@@ -62,7 +62,7 @@ function drawVillage(now) {
   const c = V.ctx; if (!c) return;
   const t = now / 1000, ready = VBG.complete && VBG.naturalWidth;
   c.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); c.fillStyle = "#1c2740"; c.fillRect(0, 0, V.w, V.h);
-  if (ready && V.ox > 0) { const s = Math.max(V.w / VW, V.h / VH); c.drawImage(VBG, (V.w - VW * s) / 2, 0, VW * s, VH * s); c.fillStyle = "#0b0d15b0"; c.fillRect(0, 0, V.w, V.h); }
+  if (ready && V.ox > 0) { const s = Math.max(V.w / VW, V.h / VH); c.drawImage(VBG, (V.w - VW * s) / 2, 0, VW * s, VH * s); c.fillStyle = "#0f0e0cb0"; c.fillRect(0, 0, V.w, V.h); }
   c.translate(V.ox, 0); c.scale(V.k, V.k);
   if (ready) c.drawImage(VBG, 0, 0, VW, VH);
   VLAMP.forEach(([x, y], i) => vglow(c, x, y, 26, 26, "#ffc466", 0.34 + 0.1 * Math.sin(t * 5 + i * 2) * Math.sin(t * 1.7 + i)));
@@ -78,12 +78,12 @@ function drawVillage(now) {
   c.textAlign = "center"; c.textBaseline = "middle";
   for (const k in VSPOT) {
     const [x, by] = VSPOT[k], y = by + 4;
-    c.font = "700 12.5px 'M PLUS Rounded 1c', sans-serif"; const nm = BUILDINGS[k].name + " ", lv = "Lv " + S.b[k], a = c.measureText(nm).width, w = a + c.measureText(lv).width;
-    c.fillStyle = "#0b0d15d9"; ART.rr(c, x - w / 2 - 8, y - 10, w + 16, 20, 10); c.fill(); c.textAlign = "left"; c.fillStyle = "#f4f1ea"; c.fillText(nm, x - w / 2, y + 0.5); c.fillStyle = "#f1d28a"; c.fillText(lv, x - w / 2 + a, y + 0.5); c.textAlign = "center";
+    c.font = "700 12.5px 'Zen Kaku Gothic New', sans-serif"; const nm = BUILDINGS[k].name + " ", lv = "Lv " + S.b[k], a = c.measureText(nm).width, w = a + c.measureText(lv).width;
+    c.fillStyle = "#0f0e0cd9"; ART.rr(c, x - w / 2 - 8, y - 10, w + 16, 20, 6); c.fill(); c.textAlign = "left"; c.fillStyle = "#f4f1ea"; c.fillText(nm, x - w / 2, y + 0.5); c.fillStyle = "#f1d28a"; c.fillText(lv, x - w / 2 + a, y + 0.5); c.textAlign = "center";
     if (S.build && S.build.key === k) {
-      const p = progress("build"); c.fillStyle = "#0b0d15d0"; ART.rr(c, x - 34, y + 12, 68, 9, 4.5); c.fill();
+      const p = progress("build"); c.fillStyle = "#0f0e0cd0"; ART.rr(c, x - 34, y + 12, 68, 9, 4.5); c.fill();
       c.fillStyle = "#f1d28a"; ART.rr(c, x - 33, y + 13, Math.max(7, 66 * (p ? p.frac : 0)), 7, 3.5); c.fill(); ICON.draw(c, "hammer", x + 32 + Math.sin(t * 10) * 2, y, 22);
     }
   }
-  for (const p of V.pops) { const b = vbox(p.k), y = b.y + 34 - p.t * 14; c.globalAlpha = 1 - p.t / 1.6; c.font = "700 15px 'M PLUS Rounded 1c', sans-serif"; c.fillStyle = "#fff"; c.fillText("+", b.x + b.w / 2 - 8, y); ICON.draw(c, p.icon, b.x + b.w / 2 + 8, y, 20); c.globalAlpha = 1; }
+  for (const p of V.pops) { const b = vbox(p.k), y = b.y + 34 - p.t * 14; c.globalAlpha = 1 - p.t / 1.6; c.font = "700 15px 'Zen Kaku Gothic New', sans-serif"; c.fillStyle = "#fff"; c.fillText("+", b.x + b.w / 2 - 8, y); ICON.draw(c, p.icon, b.x + b.w / 2 + 8, y, 20); c.globalAlpha = 1; }
 }

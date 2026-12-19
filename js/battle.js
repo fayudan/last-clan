@@ -634,8 +634,8 @@ function drawBattle() {
   if (B.cur) {
     c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
     c.strokeStyle = `rgba(226,58,78,${0.55 + 0.45 * Math.sin(B.time * 6)})`; for (const t of validTargets(B.cur)) { c.beginPath(); c.ellipse(t.hx, t.hy, 30, 11, 0, 0, ART.TAU); c.stroke(); }
-    c.font = "700 14px 'M PLUS Rounded 1c', sans-serif"; c.textAlign = "center"; 
-    const msg = `${HEROES[B.cur.kind].name}: tap a target`, mw = c.measureText(msg).width + 28; c.fillStyle = "#0b0d15cc"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 14); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
+    c.font = "700 14px 'Zen Kaku Gothic New', sans-serif"; c.textAlign = "center"; 
+    const msg = `${HEROES[B.cur.kind].name}: tap a target`, mw = c.measureText(msg).width + 28; c.fillStyle = "#0f0e0ccc"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
   }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
@@ -667,7 +667,7 @@ function drawBattle() {
     if (u.hp > 0) {
       const top = -72 * sc - 6, w = isTroop(u) ? 22 : u.boss ? 64 : 44;
       const pill = (y, h, v, col) => { if (v <= 0) return; c.fillStyle = col; c.beginPath(); c.roundRect(-w / 2, y, Math.max(h, w * Math.min(1, v)), h, h / 2); c.fill(); };
-      c.fillStyle = "#0b0d15d9"; c.beginPath(); c.roundRect(-w / 2 - 1.5, top - 1.5, w + 3, u.isHero ? 12 : 8, 4); c.fill();
+      c.fillStyle = "#0f0e0cd9"; c.beginPath(); c.roundRect(-w / 2 - 1.5, top - 1.5, w + 3, u.isHero ? 12 : 8, 4); c.fill();
       pill(top, 5, u.lag / u.maxHp, "#fff4d8"); pill(top, 5, u.hp / u.maxHp, u.side === "p" ? "#5fd36e" : "#e8483a");
       if (u.isHero) pill(top + 6, 3, u.energy / 100, u.energy >= 100 ? "#ffd76a" : "#3fe0d0");
       c.font = "11px sans-serif"; c.textAlign = "center";
@@ -778,11 +778,11 @@ function endBattle(win) {
     for (const u of B.units) if (u.side === "p" && u.isHero) run.hp[u.kind] = u.hp > 0 ? Math.min(1, u.hp / u.maxHp + 0.2) : 0.1;   // the living rest 20%, the fallen get up with 10%
     if (win) {
       run.f++; qAdd("win");
-      if (run.f >= EXP_FLOORS) html = `<h2 class="rt">Expedition complete!</h2>${expEnd()}`;
+      if (run.f >= EXP_FLOORS) html = `<h2 class="rt">Expedition complete</h2>${expEnd()}`;
       else {
         const hurt = Object.values(run.hp).some(v => v < 0.7), pool = Object.keys(BOONS).filter(k => k !== "rest" || hurt);
         run.pick = pool.sort(() => Math.random() - 0.5).slice(0, 3);
-        html = `<h2 class="rt">Floor ${run.f} cleared!</h2><div class="desc">Pick a boon for the rest of the run</div>
+        html = `<h2 class="rt">Floor ${run.f} cleared</h2><div class="desc">Pick a boon for the rest of the run</div>
           ${run.pick.map(k => `<button class="b teal full" style="margin-top:8px" data-act="exppick" data-arg="${k}"><b>${BOONS[k].name}</b><br><small>${BOONS[k].text}</small></button>`).join("")}`;
         showResult(win, html); return;
       }
@@ -792,7 +792,7 @@ function endBattle(win) {
     if (win) {
       dailyCheck(); S.daily.dng = (S.daily.dng || 0) + 1; qAdd("win");
       const rw = evBoost(g.rw(l), true); for (const r in rw) S.res[r] += rw[r];
-      html = `<h2 class="rt">${g.name} cleared!</h2>${rwChips(rw)}${g.shards ? `<div class="desc">${giveShards(g.shards[l])}</div>` : ""}<div class="desc" style="margin-top:6px">${dngRuns()} runs left today</div>`;
+      html = `<h2 class="rt">${g.name} cleared</h2>${rwChips(rw)}${g.shards ? `<div class="desc">${giveShards(g.shards[l])}</div>` : ""}<div class="desc" style="margin-top:6px">${dngRuns()} runs left today</div>`;
     } else { addEnergy(3); html = `<h2 class="rt">Defeat</h2><div class="desc">No run used. ⚡3 stamina refunded.</div>`; }
   } else if (B.mode === "tower") {
     const f = B.floor;
@@ -800,7 +800,7 @@ function endBattle(win) {
       towerCheck(); S.tower.floor = Math.max(S.tower.floor, f); S.tower.best = Math.max(S.tower.best, f); qAdd("win");
       const rw = evBoost(towerReward(f), false); for (const r in rw) S.res[r] += rw[r];
       const extra = f % 5 ? "" : `<div style="text-align:left;margin-top:10px">${itemRow(dropItem(towerCamp(f), 0.3, 1))}</div><div class="desc">${giveShards(3)}</div>`;
-      html = `<h2 class="rt">Floor ${f} cleared!</h2>${rwChips(rw)}${extra}<div class="desc" style="margin-top:6px">Floor ${f + 1} is waiting. Best ever: ${S.tower.best}</div>`;
+      html = `<h2 class="rt">Floor ${f} cleared</h2>${rwChips(rw)}${extra}<div class="desc" style="margin-top:6px">Floor ${f + 1} is waiting. Best ever: ${S.tower.best}</div>`;
     } else { addEnergy(Math.floor(towerCost(f) / 2)); html = `<h2 class="rt">Defeat</h2><div class="desc">Floor ${f} holds. ⚡${Math.floor(towerCost(f) / 2)} stamina refunded. Level up and come back.</div>`; }
   } else if (B.mode === "arena") {
     const rv = S.arena.rivals[B.rival];
@@ -832,9 +832,9 @@ function endBattle(win) {
         if (STORY_POST[n]) B.post = STORY_POST[n];
         const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
         if (unlock) { S.heroes[unlock] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(unlock);
-          extra += `<div class="row" style="justify-content:center;margin:12px 0">${avatar(unlock)}<div style="text-align:left"><div class="name">${HEROES[unlock].name} joined!</div><div class="desc">${HEROES[unlock].bio}</div></div></div>`; }
+          extra += `<div class="row" style="justify-content:center;margin:12px 0">${avatar(unlock)}<div style="text-align:left"><div class="name">${HEROES[unlock].name} joined the clan</div><div class="desc">${HEROES[unlock].bio}</div></div></div>`; }
         if (n === 12) S.region = 1;
-        if (n === 12) extra += `<div class="desc" style="color:#7dff8c">New region unlocked: The Poison Valley!</div>`;
+        if (n === 12) extra += `<div class="desc" style="color:#7dff8c">New region unlocked: The Poison Valley</div>`;
         if (n === STAGE_COUNT) extra += `<div class="desc">You cleared every camp! (More coming soon)</div>`;
       }
       html = `<h2 class="rt">Victory</h2>${extra}<div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
