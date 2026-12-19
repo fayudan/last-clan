@@ -424,3 +424,21 @@
   .node.pic.done .n { color: var(--champ); }
   .node.pic.lock .n { color: var(--t3); border-color: var(--edge); }
   .node.pic.cur .n { color: #fff6ea; background: var(--crim); border-color: var(--champ); font-size: 13px; padding: 2px 12px; }
+
+  /* bottom tabs: warm lacquered wood instead of black, gold-leaf rim */
+  #tabs { background: linear-gradient(#2c231c, #1b1612); border-top: 1px solid rgba(226, 194, 122, .38); box-shadow: 0 -6px 16px rgba(0, 0, 0, .35); }
+  #tabs button { color: #a3998a; }
+  #tabs .ic { opacity: .7; filter: grayscale(.45); }
+  #tabs button.on { background: linear-gradient(rgba(226, 194, 122, .16), rgba(226, 194, 122, 0) 80%); color: var(--champ); }
+  #tabs button.on::before { left: 24%; right: 24%; height: 3px; }
+  #tabs .badge { box-shadow: 0 0 0 2px #2c231c; }
+
+  /* progress bars: a thick sunken track and a lit gold fill with faint notches */
+  .bar { position: relative; height: 16px; margin-top: 8px; padding: 2px; border-radius: 8px; background: #0d0b09; border: 1px solid rgba(226, 194, 122, .24); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .65); overflow: hidden; }
+  .bar .fill { border-radius: 6px; background: repeating-linear-gradient(90deg, transparent 0 22px, rgba(90, 62, 20, .22) 22px 24px), linear-gradient(#f3dca0, #d6b064 55%, #b48a3e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2px 0 rgba(0, 0, 0, .18); }
+  .qrow .bar { height: 16px; margin: 8px 0 4px; }
+  .vsl { height: 14px; border-radius: 7px; border: 1px solid rgba(226, 194, 122, .24); background: linear-gradient(#b8323f, #7a1d27); box-shadow: inset 0 2px 3px rgba(0, 0, 0, .45); }
+  .vsl i { background: linear-gradient(#f3dca0, #c9a14f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); }
+  /* battle cards keep slimmer bars so the portraits stay big */
+  .hb .bar { height: 10px; margin-top: 4px; padding: 1px; border-radius: 5px; } .hb .bar.ki { height: 7px; margin-top: 3px; }
+  .hb .fill { border-radius: 4px; } .hb .hp .fill { background: linear-gradient(#8ff09b, #4fbf5e); } .hb .ki .fill { background: linear-gradient(#8af0f4, #2fb8c2); } .hb.ready .ki .fill { background: linear-gradient(#f3dca0, #c9a14f); }
