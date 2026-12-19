@@ -153,6 +153,9 @@ const VIEWS = {
       const n = G.from + i, cls = n < S.stage ? "done" : n === S.stage ? "cur" : "lock";
       h += `<button class="node pic ${cls}" style="left:${x}%;top:${my(y)}%" data-act="stage" data-arg="${n}"><img class="mi" src="art/m-${n < S.stage ? "done" : n % 5 === 0 || n === 24 ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span>${S.stars[n] ? `<span class="st">${campStars(S.stars[n])}</span>` : ""}</button>`;
     });
+    // Miku stands at the camp you are up to (the last camp once the region is cleared)
+    const at = Math.min(S.stage, G.from + G.pos.length - 1) - G.from;
+    if (at >= 0) { const [x, y] = G.pos[at]; h += `<img class="mhero" src="art/c-miku.webp" alt="Miku" style="left:${x}%;top:${my(y)}%">`; }
     if (!S.region) for (const nd of S.nodes) {
       const who = Object.keys(S.gathers).find(id => S.gathers[id].nodeId === nd.id);
       h += `<button class="node res ${who ? "busy" : "pic"}" style="left:${nd.x}%;top:${my(nd.y)}%" data-act="node" data-arg="${nd.id}">${who ? `<img src="${ART.portrait(who)}">` : `<img class="mi" src="art/m-${nd.type}.webp" alt="${NODE_TYPES[nd.type].name}">`}</button>`;
