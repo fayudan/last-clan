@@ -566,6 +566,12 @@ function battleTap(x, y) {
   for (const u of list) { const [ux, uy] = pos(u), d = Math.hypot(ux + u.ox - x, uy - sprH(u) * 0.5 - y); if (d < bd) { bd = d; best = u; } }
   if (best && bd < 120) B.pick.done(best);
 }
+// a colored copy of a sprite on a scratch canvas, so the color stays inside the sprite
+const TC = document.createElement("canvas"), tcx = TC.getContext("2d");
+function tinted(im, col) {
+  const w = Math.min(im.naturalWidth, 220), h = Math.round(w * im.naturalHeight / im.naturalWidth); TC.width = w; TC.height = h;
+  tcx.globalCompositeOperation = "source-over"; tcx.drawImage(im, 0, 0, w, h); tcx.globalCompositeOperation = "source-atop"; tcx.fillStyle = col; tcx.fillRect(0, 0, w, h); return TC;
+}
 function drawUnit(u, t) {
   const [x0, y0] = pos(u), h = sprH(u), x = x0 + u.ox + (u.shake > 0 ? Math.sin(t * 90) * 5 : 0), y = y0;
   if (!u.alive && u.a <= 0) return;
@@ -576,7 +582,7 @@ function drawUnit(u, t) {
   cx.save(); cx.globalAlpha = u.alive ? 1 : u.a; cx.translate(x, y); if (u.flip) cx.scale(-1, 1);
   const br = u.alive && !u.pose ? 1 + Math.sin(t * 2.4 + x0) * 0.012 : 1; cx.scale(1, br);
   cx.drawImage(use, -ww * ax, -hh, ww, hh);
-  if (u.flash > 0) { cx.globalCompositeOperation = "source-atop"; cx.fillStyle = "rgba(255,255,255,.7)"; cx.fillRect(-ww * ax, -hh, ww, hh); }
+  if (u.flash > 0) cx.drawImage(tinted(use, "rgba(255,255,255,.7)"), -ww * ax, -hh, ww, hh);
   cx.restore();
   const picking = B.pick && (B.pick.side === u.side) && B.pick.ok(u);
   if (picking) { const ay = y - hh - 14 + Math.sin(t * 6) * 4; cx.fillStyle = "#ffd76a"; cx.beginPath(); cx.moveTo(x - 9, ay - 10); cx.lineTo(x + 9, ay - 10); cx.lineTo(x, ay); cx.fill(); }
