@@ -29,13 +29,13 @@ function buildingCard(k) {
     ${building ? bar("build", "Upgrading:") + speedBtn("build") : capped ? `<div class="desc" style="margin-top:8px">Upgrade the Command Center first</div>`
       : `<button class="b alt upb" data-act="up" data-arg="${k}" ${needAttr(cost, !!S.build)}><span>${S.build ? "Builder is busy" : "Upgrade"}</span><span>${costTxt(cost)} ⏱${dur(time)}</span></button>`}</div>`;
 }
-const unlockTxt = d => d.unlock > 0 ? `Clear Camp ${d.unlock}` : "Summon or camp shards";
+const unlockTxt = d => d.unlock > 0 ? `Clear Camp ${d.unlock}` : "From Summon";
 const elCol = id => ELEM[ELEM_OF[id]].col;
 function heroTile(id) {
   const d = HEROES[id], own = S.heroes[id], inTeam = S.team.includes(id);
   return `<button class="htile ${own ? inTeam ? "in" : "" : "lock"}" style="--c:${elCol(id)}" data-act="hsheet" data-arg="${id}"><img src="art/${id}-big.webp" alt="">
-    ${own ? `<span class="hlv">Lv ${own.lv} · 💪${fmt(heroPower(id))}</span>${inTeam ? `<span class="tag team">In team</span>` : S.gathers[id] ? `<span class="tag">Gathering</span>` : ""}` : ""}
-    <span class="hcap"><b>${d.name}</b>${own ? `<span class="stars">${starTxt(own.stars)}</span>` : `<small>🔒 ${unlockTxt(d)}${S.pend && S.pend[id] ? ` · ⭐${S.pend[id]}/${UNLOCK_SHARDS}` : ""}</small>`}</span></button>`;
+    ${own ? `<span class="hlv">Lv ${own.lv}</span>${inTeam ? `<span class="tag team">In team</span>` : S.gathers[id] ? `<span class="tag">Gathering</span>` : ""}` : ""}
+    <span class="hcap"><b>${d.name}</b>${own ? `<span class="stars">${starTxt(own.stars)}</span>` : `<small>🔒 ${unlockTxt(d)}</small>`}</span></button>`;
 }
 function heroPage(id) {
   const d = HEROES[id], own = S.heroes[id];
@@ -45,12 +45,9 @@ function heroPage(id) {
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), capped = own.lv >= heroCap();
   const need = STAR_SHARDS[own.stars - 1], sc = own.stars < 5 && starCost(own.stars);
   return `<div class="hpage" style="--c:${elCol(id)}">${stage}<div class="hpanel">
-    <div class="hpow">💪 Power <b>${fmt(heroPower(id))}</b></div>
     <div class="hstats"><div><small>Level</small><b>${own.lv}<i>/${heroCap()}</i></b></div><div><small>HP</small><b>${st.hp}</b></div><div><small>Attack</small><b>${st.atk}</b></div><div><small>Speed</small><b>${SPD[id]}</b></div>${st.ki ? `<div><small>Ki gain</small><b>+${st.ki}%</b></div>` : ""}</div>
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
       return `<button class="slot" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}</div>
-    <div class="abl">${AB_NAMES.map((nm, i) => { const l = heroAb(id)[i], c = abCost(id, l), cap = l >= abMax(own.stars);
-      return `<button class="ab" data-act="abup" data-arg="${id}:${i}" ${needAttr(c, cap)}><small>${nm}</small><b>${i ? i === 1 ? d.skills[0][0] : ULT_NAMES[id] : BASIC[id]}</b><span>Lv ${l}/${abMax(own.stars)} · +${Math.round(AB_STEP[i] * 100)}% dmg</span><em>${cap ? "Star up to raise" : costTxt(c)}</em></button>`; }).join("")}</div>
     ${S.gathers[id] ? bar("g:" + id, "Gathering:") : ""}
     ${sc ? `<div class="row hstar"><div class="grow"><div class="desc">⭐ Shards ${own.shards}/${need}</div><div class="bar"><div class="fill" style="width:${Math.min(100, own.shards / need * 100)}%"></div></div></div>
       <button class="b ${own.shards < need ? "alt" : "teal"}" data-act="star" data-arg="${id}" ${needAttr(sc, own.shards < need)}>Star up ${costTxt(sc)}</button></div>` : `<div class="desc hstar">⭐ Max stars</div>`}
@@ -82,8 +79,7 @@ function arenaHtml() {
   arenaCheck();
   const A = S.arena, lg = league(A.rating);
   let h = `<div class="stitle2">Arena</div><div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${lg[0]} League</div><div class="desc">${A.rating} points · ${A.wins} wins</div></div><div><b>${A.tickets}/5</b><small>tickets</small></div></div>
-    <p class="note">Each win pays 💠${ARENA_CRYSTAL} and hero shards. Tickets refill daily</p>
-    ${A.paid !== new Date().toDateString() ? `<button class="b teal full" style="margin-bottom:10px" data-act="arenaPay">Daily ${lg[0]} reward: 💠${LEAGUE_PAY[lg[0]][0]} + ⭐${LEAGUE_PAY[lg[0]][1]} shards</button>` : `<p class="note">Daily ${lg[0]} reward claimed. Climb the leagues for a bigger one</p>`}`;
+    <p class="note">Each win pays 💠${ARENA_CRYSTAL} and hero shards. Tickets refill daily</p>`;
   A.rivals.forEach((r, i) => {
     h += `<div class="card rival"><div class="grow"><div class="name">${r.name}</div><div class="desc">💪 ${fmt(r.power)} · Lv ${r.lv}</div><div class="row" style="gap:${r.heroes.length > 3 ? 4 : 8}px;margin-top:8px">${r.heroes.map(id => avatar(id, r.heroes.length > 3 ? 34 : 48)).join("")}</div></div>
       <button class="b" data-act="arenaFight" data-arg="${i}" ${A.tickets && battleTeam().length ? "" : "disabled"}>Fight</button></div>`;
@@ -195,11 +191,10 @@ function stageSheet(n) {
       <div class="vsbar"><div><small>Your power</small><b style="color:${tp >= ep ? "#7be08a" : "#ff8a8a"}">${fmt(tp)}</b></div><div class="vsl"><i style="width:${Math.max(6, Math.min(94, tp / (tp + ep) * 100))}%"></i></div><div><small>Enemy power</small><b>${fmt(ep)}</b></div></div>
       ${enemyRows(en)}${isBossCamp(n) ? `<div class="desc">Unleashes a big attack every 3rd round</div>` : ""}
       <div class="goals">${["Win the battle", "At most one hero falls", `Win within ${STAR_ROUNDS} rounds`].map((t, i) => `<div><span class="${got > i ? "on" : ""}">★</span>${t}</div>`).join("")}</div>
-      ${rwChips(rw)}<div class="fbond">${avatar(campShard(n), 34)}<div class="grow"><b>Drops ${HEROES[campShard(n)].name} shards</b><div class="desc">${replay ? "2-3" : "5"} per win${S.heroes[campShard(n)] ? "" : ` · ${(S.pend && S.pend[campShard(n)]) || 0}/${UNLOCK_SHARDS} to recruit`}</div></div></div>${unlock && !replay ? `<div class="fbond">${avatar(unlock, 40)}<div class="grow"><b>${HEROES[unlock].name} joins your clan</b><div class="desc">${HEROES[unlock].role}</div></div></div>` : ""}
+      ${rwChips(rw)}${unlock && !replay ? `<div class="fbond">${avatar(unlock, 40)}<div class="grow"><b>${HEROES[unlock].name} joins your clan</b><div class="desc">${HEROES[unlock].role}</div></div></div>` : ""}
       ${busy.length ? `<div class="desc" style="margin-bottom:8px">${busy.join(", ")} cannot fight: out gathering</div>` : ""}
       ${n === 1 ? `<div class="desc" style="margin-bottom:8px">On each hero's turn tap an enemy. Tap a glowing hero card to use the ult</div>` : ""}
       ${energy() < enCost(n) ? `<button class="b teal full" style="margin-bottom:8px" data-act="enbuy" ${(S.daily.enbuy || 0) < EN_BUY.perDay && S.res.crystal >= EN_BUY.cost ? "" : "disabled"}>Refill ⚡${EN_BUY.gain} for 💠${EN_BUY.cost} (${EN_BUY.perDay - (S.daily.enbuy || 0)} left today)</button>` : ""}
-      ${got === 3 && replay ? `<div class="hact" style="margin-bottom:8px"><button class="b teal" data-act="sweep" data-arg="${n}:1" ${energy() >= enCost(n) ? "" : "disabled"}>Sweep x1<br>⚡${enCost(n)}</button><button class="b teal" data-act="sweep" data-arg="${n}:5" ${energy() >= enCost(n) * 5 ? "" : "disabled"}>Sweep x5<br>⚡${enCost(n) * 5}</button></div>` : replay ? `<div class="desc" style="margin-bottom:8px">Get ★★★ here to sweep it without fighting</div>` : ""}
       <button class="b full" data-act="attack" data-arg="${n}" ${team.length && energy() >= enCost(n) ? "" : "disabled"}>Attack · ⚡${enCost(n)}</button>`;
   });
 }
@@ -255,21 +250,6 @@ const ACT = {
     if (S.rq || techLv(k) >= techMax() || !canPay(c) || (T.req && techLv(T.req[0]) < T.req[1])) return;
     pay(c); S.rq = { key: k, start: Date.now(), end: Date.now() + techTime(k) * 1000 };
     toast(`🔬 ${T.name} research started`); refreshSheet(); if (S.tab === "base") render(); save();
-  },
-  abup(a) {
-    const [id, i] = a.split(":"), o = S.heroes[id]; o.ab = o.ab || [1, 1, 1];
-    const l = o.ab[+i], c = abCost(id, l); if (l >= abMax(o.stars) || !canPay(c)) return;
-    SND.play("star"); pay(c); o.ab[+i]++; toast(`⬆️ ${HEROES[id].name}: ${AB_NAMES[+i]} level ${o.ab[+i]}`); refreshSheet(); if (S.tab !== "base") render(); save();
-  },
-  sweep(a) {   // a ★★★ camp is won again without fighting: replay rewards, camp shards and a chance at gear
-    const [n, k] = a.split(":").map(Number); if ((S.stars[n] || 0) < 3 || n >= S.stage) return;
-    const times = Math.min(k, Math.floor(energy() / enCost(n))); if (!times) return toast(`Not enough stamina (⚡${enCost(n)} needed)`);
-    const tot = {}, got = []; let items = 0;
-    for (let i = 0; i < times; i++) {
-      S.en.v -= enCost(n); const rw = evBoost(stageReward(n, true), true); for (const r in rw) { S.res[r] += rw[r]; tot[r] = (tot[r] || 0) + rw[r]; }
-      got.push(heroShards(campShard(n), 2 + (Math.random() < 0.4 ? 1 : 0))); if (Math.random() < 0.5) { dropItem(n, 0); items++; } qAdd("win");
-    }
-    SND.play("win"); toast(`Swept Camp ${n} x${times}: ${costTxt(tot)}${items ? ` · 🎁${items} gear` : ""} · ${got[got.length - 1]}`); refreshSheet(); render(); save();
   },
   star(id) {
     const o = S.heroes[id]; if (o.stars >= 5) return;
@@ -327,11 +307,6 @@ const ACT = {
   },
   expquit() { if (!S.exp.run) return; const h = expEnd(); closeSheet(); setTimeout(() => toast(h.replace(/<[^>]+>/g, " ")), 50); render(); save(); },
   towerfight() { towerCheck(); formSheet("tower", S.tower.floor + 1); },
-  arenaPay() {
-    arenaCheck(); const A = S.arena, today = new Date().toDateString(); if (A.paid === today) return;
-    const [c, k] = LEAGUE_PAY[league(A.rating)[0]]; A.paid = today; S.res.crystal += c;
-    SND.play("star"); toast(`💠${c} · ${giveShards(k)}`); refreshSheet(); render(); save();
-  },
   arena() { if (S.stage <= ARENA_UNLOCK) return toast(`Arena unlocks after Camp ${ARENA_UNLOCK}`); openSheet(arenaHtml); },
   arenaFight(i) { formSheet("arena", +i); },
   arenaRefresh() { genRivals(); refreshSheet(); save(); },

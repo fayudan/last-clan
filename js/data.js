@@ -21,12 +21,8 @@ const HEROES = {
   goro: { name: "Goro", role: "Bruiser · Mech", hp: 200, atk: 20, unlock: -1, bio: "A scrapyard brawler with a home-made rocket arm. Loud, stubborn and impossible to knock down.",
     skills: [["Rocket Punch", "Skill · 30 Ki", "2.4x damage and knocks the enemy back in the turn order"], ["Scrap Plating", "Passive", "Built tough: high HP"], ["Overdrive", "Ult · 100 Ki", "Heals 35% HP and gets +50% attack for the rest of the battle"]] },
 };
-const TEAM_MAX = 5;   // five a side, like a strike team
+const TEAM_MAX = 6;
 const SUMMON_HEROES = ["renji", "yuki", "goro"];
-// basic attacks: free, build Ki
-const BASIC = { miku: "Moon Slash", kagari: "Ember Fan", iwao: "Shield Bash", hotaru: "Firefly Shot", shiden: "Kunai Throw", renji: "Wind Cut", yuki: "Ice Shard", goro: "Scrap Punch" };
-// who strikes back when hit by a melee basic attack, and how often
-const COUNTER = { iwao: 0.4, goro: 0.3, miku: 0.2 };
 // ---- Ekipman ----
 const RARITY = [
   { name: "Common",  color: "#b8b2a8", mul: 1 },
@@ -275,12 +271,6 @@ const loginBoost = day => (day + 1) % 7 ? { 5: 2 } : { 120: 1 };   // day counts
 
 // Yıldızlar
 const STAR_SHARDS = [10, 20, 40, 80];
-// ability levels: Basic, Special, Ultimate. Each level adds damage; the cap rises with stars
-const AB_NAMES = ["Basic", "Special", "Ultimate"], AB_STEP = [0.08, 0.1, 0.1], abMax = stars => Math.min(7, stars + 2);
-// a quarter of the hero's next level per ability level, so it keeps pace with the economy
-const abCost = (id, lv) => ({ scrap: nice(heroLvCost(id).scrap * 0.25 * lv, 3), crystal: 6 * lv });
-// every camp drops shards of one hero (farm the camp of the hero you want); unowned heroes join at UNLOCK_SHARDS
-const UNLOCK_SHARDS = 20, campShard = n => ["miku", "kagari", "iwao", "hotaru", "shiden", "renji", "yuki", "goro"][(n * 5) % 8];
 const starCost = st => ({ crystal: [60, 120, 240, 480][st - 1] });
 const starTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
 
@@ -288,8 +278,6 @@ const starTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
 const RIVAL_CLANS = ["Black Fox Clan", "Rust Gears", "Night Ravens", "Ash Knights", "Neon Serpents", "Iron Lotus", "Silent Avalanche", "Crimson Mist"];
 const league = r => r < 1100 ? ["Bronze", "🥉"] : r < 1300 ? ["Silver", "🥈"] : r < 1600 ? ["Gold", "🥇"] : ["Diamond", "💎"];
 const ARENA_UNLOCK = 3, ARENA_CRYSTAL = 15;
-// daily league payout, claimed once a day from the arena
-const LEAGUE_PAY = { Bronze: [20, 1], Silver: [40, 2], Gold: [70, 3], Diamond: [120, 5] };
 
 // ---- Etkinlikler: giriş ödülü, başarımlar, haftalık boss ----
 // 28-day calendar: each week pays more, every 7th day is a big one (day 28 is the jackpot)
