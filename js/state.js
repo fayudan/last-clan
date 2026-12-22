@@ -103,7 +103,7 @@ const available = id => S.heroes[id] && !S.gathers[id];
 const battleTeam = () => S.team.filter(available);
 const unitPower = (hp, atk) => hp * 0.2 + atk * 2;
 const armyPower = (t, tech = 1, lv = false) => Object.keys(TROOPS).reduce((s, k) => s + (t[k] || 0) * TROOPS[k].dmg * 3 * tech * (lv ? tMul(k) : 1), 0);
-const teamPower = () => Math.round(battleTeam().reduce((s, id) => { const st = heroStats(id); return s + unitPower(st.hp, st.atk); }, 0) + armyPower(S.troops, 1 + 0.08 * techLv("blades"), true));
+const teamPower = (ids = battleTeam()) => Math.round(ids.reduce((s, id) => { const st = heroStats(id); return s + unitPower(st.hp, st.atk); }, 0) + armyPower(S.troops, 1 + 0.08 * techLv("blades"), true));
 
 // ---- arena ----
 function arenaCheck() {
@@ -133,6 +133,43 @@ const expect = (n, i) => { let k = 1; while (k < EXPECT.length - 1 && n > EXPECT
 // enemy HP and attack of a whole camp, as multiples of that team's attack and HP (araclar/kamp-ayar.js)
 const CAMP_HP = [0.9, 1.2, 2.3, 4, 6.3, 7.5, 7.9, 8.3, 8.8, 12.8, 9.6, 10, 10.6, 11.3, 16.6, 12.5, 13.1, 13.8, 14.4, 21, 16.3, 17.5, 18.8, 28, 20.7, 21.3, 22, 22.7, 23.3, 33.6, 24.1, 24.2, 24.3, 24.4, 24.6, 34.5, 24.8, 24.9, 25, 25.1, 25.2, 35.5, 25.4, 25.6, 25.7, 25.8, 25.9, 36.4],
   CAMP_ATK = [0.6, 0.5, 0.54, 0.38, 0.34, 0.5, 0.68, 0.39, 0.45, 0.33, 0.52, 0.4, 0.48, 0.32, 0.37, 0.34, 0.34, 0.34, 0.36, 0.33, 0.54, 0.72, 0.78, 0.32, 0.34, 1.05, 0.47, 0.79, 0.49, 1.4, 0.46, 0.68, 0.74, 0.66, 0.53, 0.55, 0.56, 0.36, 0.54, 0.67, 0.62, 1.33, 0.64, 0.6, 0.37, 0.68, 0.62, 1.25];
+// one number for everything (heroes, stars, gear, troops, research): Clan Level n = the team power expected at Camp n. Heroes out gathering still count
+const clanLevel = () => { const p = teamPower(S.team); let l = 1; while (expect(l + 1, 4) <= p) l++; return l; };
+// what to upgrade to reach the Clan Level of Camp n: upgrades are tried on a copy of the save, free ones first, until the level is reached
+function campTips(n) {
+  if (clanLevel() >= n) return [];
+  const real = S, need = expect(n, 4), L = Math.ceil(expect(n, 1)), tips = [], lack = () => teamPower(S.team) < need;
+  const tip = (icon, text, go) => { const t = { icon, text, go }; tips.push(t); return t; }, names = ids => ids.length >= S.team.length && ids.length > 2 ? "your whole team" : ids.slice(0, 3).map(i => HEROES[i].name).join(", ") + (ids.length > 3 ? ` and ${ids.length - 3} more` : "");
+  try {
+    S = JSON.parse(JSON.stringify(S));
+    const rest = Object.keys(S.heroes).filter(i => !S.team.includes(i)).sort((a, b) => S.heroes[b].lv - S.heroes[a].lv);
+    while (rest.length && S.team.length < TEAM_MAX) { const id = rest.shift(); S.team.push(id); tip("🥷", `Add ${HEROES[id].name} to your team`, "hsheet:" + id); }
+    const used = new Set(Object.values(S.heroes).flatMap(h => Object.values(h.eq))), geared = [];
+    for (const id of S.team) for (const sl in SLOTS) {
+      const cur = itemById(S.heroes[id].eq[sl]), best = S.inv.filter(i => i.slot === sl && !used.has(i.id)).sort((a, b) => itemPower(b) - itemPower(a))[0];
+      if (best && (!cur || itemPower(best) > itemPower(cur))) { if (cur) used.delete(cur.id); used.add(best.id); S.heroes[id].eq[sl] = best.id; if (!geared.includes(id)) geared.push(id); }
+    }
+    if (geared.length) tip("🎒", `Equip better gear on ${names(geared)}`, "hsheet:" + geared[0]);
+    const star = S.team.filter(i => S.heroes[i].stars < 5 && S.heroes[i].shards >= STAR_SHARDS[S.heroes[i].stars - 1]);
+    if (star.length && lack()) { for (const i of star) S.heroes[i].stars++; tip("⭐", `Star up ${names(star)}`, "hsheet:" + star[0]); }
+    const room = troopCap() - troopTotal() - (S.train ? S.train.n : 0), hurt = healable();
+    if (room >= troopCap() * 0.1 && lack()) { for (let i = 0; i < room; i++) S.troops[["sword", "gun", "shield"][i % 3]]++; tip("⛺", hurt ? `Heal ${hurt} wounded troop${hurt > 1 ? "s" : ""}${room > hurt ? ` and train ${room - hurt}` : ""}` : `Train ${room} troops`, "tab:army"); }
+    // hero levels up to `top`; the Dojo has to grow first when it caps them
+    let dojo, lvl; const raised = new Set();
+    const levels = top => { while (lack()) {
+      const id = [...S.team].sort((a, b) => S.heroes[a].lv - S.heroes[b].lv)[0]; if (S.heroes[id].lv >= top) return;
+      if (S.heroes[id].lv >= heroCap()) { if (S.b.dojo >= 20) return; S.b.dojo++; dojo = dojo || tip("⛩", "", "bsheet:" + (S.b.dojo > S.b.hq ? "hq" : "dojo")); dojo.text = `${S.b.dojo > S.b.hq ? `Upgrade the Command Center, then the Dojo, to Lv ${S.b.dojo}` : `Upgrade the Dojo to Lv ${S.b.dojo}`} (hero level cap ${heroCap()})`; }
+      lvl = lvl || tip("⬆", "", "hsheet:" + id); S.heroes[id].lv++; raised.add(id); lvl.text = `Raise ${names([...raised])} to Lv ${S.heroes[id].lv}`;
+    } };
+    levels(L);
+    for (const ty in TROOPS) if (S.tlv[ty] < S.b.barracks && lack()) { S.tlv[ty] = S.b.barracks; tip("⚔️", `Raise ${TROOPS[ty].name} to Lv ${S.b.barracks}`, "tab:army"); }
+    for (const k of ["discipline", "body", "blades"]) { const from = techLv(k); while (techLv(k) < Math.min(techMax(), from + 2) && lack()) S.research[k] = techLv(k) + 1; if (techLv(k) > from) tip("🔬", `Research ${TECH[k].req && real.research[TECH[k].req[0]] < 1 ? TECH[TECH[k].req[0]].name + ", then " : ""}${TECH[k].name} to Lv ${techLv(k)}`, "lab"); }
+    levels(L + 3);
+    if (lack()) tip("🎁", "Win better gear and hero shards: Dungeons, Tower, Expedition", "tab:map");
+  } finally { S = real; }
+  return tips;
+}
+const tipsHtml = n => { const t = campTips(n); return t.length ? `<div class="tips"><b>${t.length > 4 ? "First steps to" : "To reach"} Clan Level ${n}</b>${t.slice(0, 4).map(x => `<button data-act="go" data-arg="${x.go}"><span>${x.icon}</span><span class="grow">${x.text}</span><i>Go</i></button>`).join("")}</div>` : ""; };
 function stageEnemies(n) {
   const r = mulberry(n * 977);
   const pool = n < 3 ? ["raider", "dog"] : n < 6 ? ["raider", "dog", "robot"] : n <= 12 ? ["raider", "dog", "robot", "sniper"] : n <= 24 ? ["toxic", "shade", "dog", "sniper", "toxic", "shade"] : n <= 36 ? ["frost", "frost", "shade", "sniper", "dog"] : ["ash", "ash", "robot", "shade", "frost"];
@@ -235,7 +272,7 @@ function progress(key) {
 const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 function live() {
   const chips = [...Object.keys(RES).map(r => `${RES[r].icon} ${fmt(S.res[r])}<small${netRate(r) < 0 ? ' style="color:var(--red)"' : ""}>${netRate(r) < 0 ? "" : "+"}${rateTxt(r)}</small>`),
-    `⚡ ${energy()}/${EN_MAX}<small>${S.en.v >= EN_MAX ? "Stamina" : "+1 " + clock(enNext())}</small>`, `💪 ${teamPower()}<small>Power</small>`];
+    `⚡ ${energy()}/${EN_MAX}<small>${S.en.v >= EN_MAX ? "Stamina" : "+1 " + clock(enNext())}</small>`, `💪 ${clanLevel()}<small>Clan Level</small>`];
   // rebuild the bar only when its text changes, so the icon images are not recreated 4 times a second
   const top = chips.map(c => `<div class="chip">${c}</div>`).join(""); if (top !== live.top) { live.top = top; setHTML($("top"), top); }
   const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";

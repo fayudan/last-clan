@@ -443,3 +443,8 @@
   /* battle cards keep slimmer bars so the portraits stay big */
   .hb .bar { height: 10px; margin-top: 4px; padding: 1px; border-radius: 5px; } .hb .bar.ki { height: 7px; margin-top: 3px; }
   .hb .fill { border-radius: 4px; } .hb .hp .fill { background: linear-gradient(#8ff09b, #4fbf5e); } .hb .ki .fill { background: linear-gradient(#8af0f4, #2fb8c2); } .hb.ready .ki .fill { background: linear-gradient(#f3dca0, #c9a14f); }
+
+  /* upgrade tips on the camp sheet and the defeat screen */
+  .tips { display: grid; gap: 6px; margin: 0 0 12px; text-align: left; } .tips > b { font-size: 13px; color: var(--champ); }
+  .tips button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(226, 194, 122, .28); background: rgba(226, 194, 122, .08); color: var(--t1); font-size: 13px; line-height: 1.3; text-align: left; }
+  .tips button i { font-style: normal; font-weight: 700; color: var(--champ); } #bresult .tips { margin-top: 14px; }

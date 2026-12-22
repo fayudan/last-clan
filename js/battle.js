@@ -847,7 +847,7 @@ function endBattle(win) {
         if (n === STAGE_COUNT) extra += `<div class="desc">You cleared every camp</div>`;
       }
       html = `<h2 class="rt">Victory</h2>${extra}<div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
-    } else { addEnergy(Math.floor(enCost(B.stage) / 2)); html = `<h2 class="rt">Defeat</h2><div class="desc">⚡${Math.floor(enCost(B.stage) / 2)} stamina refunded</div><div class="desc">Power up your heroes, train troops that counter the enemy, and use ults when Ki is full.</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`; }
+    } else { addEnergy(Math.floor(enCost(B.stage) / 2)); html = `<h2 class="rt">Defeat</h2><div class="desc">⚡${Math.floor(enCost(B.stage) / 2)} stamina refunded</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>${tipsHtml(B.stage) || `<div class="desc">Your clan is strong enough: save ults for the big attack and hit weak elements first.</div>`}`; }
   }
   showResult(win, html + `<button class="b full" style="margin-top:16px" data-act="bdone">Continue</button>`);
 }
