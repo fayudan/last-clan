@@ -125,9 +125,14 @@ function genRivals() {
   });
 }
 
-// camp strength, fitted with real auto battles (araclar/kamp-ayar.js): the team you should have by then wins ~70% (the first four are easier)
-const CAMP_MUL = [1.8, 1.4, 2.8, 3, 3.9, 4, 5.8, 4.1, 5.5, 5.9, 5.9, 3.6, 5.6, 4.7, 8.9, 9.1, 8.5, 8.6, 9.2, 14, 17, 18, 20, 16,
-  16.5, 21, 18.5, 24, 25, 36, 19.5, 21.5, 28, 29, 23, 26, 29, 24, 38, 37, 46, 62, 34, 39, 32, 37, 36, 68];   // 25+: picked from a win-rate table, not the raw fit (it can run away where one round decides a fight)
+// ---- camp strength ----
+// who the player should be at a camp: [camp, hero level, team HP, team attack, team power], read from simulated players (araclar/ekonomi-bot.js)
+const EXPECT = [[1, 2, 335, 76, 240], [4, 2.5, 700, 105, 380], [5, 3.8, 950, 135, 490], [6, 4.8, 1350, 185, 700], [7, 5.8, 1950, 260, 960], [8, 6.8, 2650, 345, 1260], [10, 8.5, 4000, 545, 1850], [12, 10, 5500, 755, 2440], [16, 12.5, 10000, 1300, 3750],
+  [20, 15, 15700, 1900, 5200], [24, 17.2, 24000, 2850, 7000], [30, 19.3, 31500, 3760, 8500], [36, 21.4, 42500, 5000, 10500], [42, 23.4, 54500, 6400, 12150], [48, 25.5, 66000, 7800, 13600]];
+const expect = (n, i) => { let k = 1; while (k < EXPECT.length - 1 && n > EXPECT[k][0]) k++; const a = EXPECT[k - 1], b = EXPECT[k]; return a[i] * Math.pow(b[i] / a[i], (n - a[0]) / (b[0] - a[0])); };
+// enemy HP and attack of a whole camp, as multiples of that team's attack and HP (araclar/kamp-ayar.js)
+const CAMP_HP = [0.9, 1.2, 2.3, 4, 6.3, 7.5, 7.9, 8.3, 8.8, 12.8, 9.6, 10, 10.6, 11.3, 16.6, 12.5, 13.1, 13.8, 14.4, 21, 16.3, 17.5, 18.8, 28, 20.7, 21.3, 22, 22.7, 23.3, 33.6, 24.1, 24.2, 24.3, 24.4, 24.6, 34.5, 24.8, 24.9, 25, 25.1, 25.2, 35.5, 25.4, 25.6, 25.7, 25.8, 25.9, 36.4],
+  CAMP_ATK = [0.6, 0.5, 0.54, 0.38, 0.34, 0.5, 0.68, 0.39, 0.45, 0.33, 0.52, 0.4, 0.48, 0.32, 0.37, 0.34, 0.34, 0.34, 0.36, 0.33, 0.54, 0.72, 0.78, 0.32, 0.34, 1.05, 0.47, 0.79, 0.49, 1.4, 0.46, 0.68, 0.74, 0.66, 0.53, 0.55, 0.56, 0.36, 0.54, 0.67, 0.62, 1.33, 0.64, 0.6, 0.37, 0.68, 0.62, 1.25];
 function stageEnemies(n) {
   const r = mulberry(n * 977);
   const pool = n < 3 ? ["raider", "dog"] : n < 6 ? ["raider", "dog", "robot"] : n <= 12 ? ["raider", "dog", "robot", "sniper"] : n <= 24 ? ["toxic", "shade", "dog", "sniper", "toxic", "shade"] : n <= 36 ? ["frost", "frost", "shade", "sniper", "dog"] : ["ash", "ash", "robot", "shade", "frost"];
@@ -135,13 +140,9 @@ function stageEnemies(n) {
   const top = { 30: "oni", 36: "mirror", 42: "titan", 48: "emperor" }[n];
   const list = top ? [top, ...Array.from({ length: 4 }, pick)] : n > 24 ? Array.from({ length: 6 }, pick) : n === 24 ? ["violet", "shade", "shade", "toxic", "toxic"] : n % 5 === 0 ? [n > 12 ? "warlord" : "boss", ...Array.from({ length: n < 10 ? 2 : n < 15 ? 3 : 4 }, pick)]
                            : Array.from({ length: n === 1 ? 2 : n < 5 ? 3 : n < 8 ? 4 : n < 12 ? 5 : 6 }, pick);
-  const hs = Math.pow(1.3, Math.min(n, 12) - 1) * Math.pow(1.09, Math.max(0, n - 12)), as = Math.pow(1.2, Math.min(n, 12) - 1) * Math.pow(1.06, Math.max(0, n - 12));
-  // turn-based heroes fight without troops: scale later camps down (fitted by simulating ~75% wins at hero level ≈ camp number)
-  const tb = (n <= 8 ? 1 : n <= 12 ? 0.72 : 0.34 * Math.pow(0.94, n - 15)) * (n > 8 && (n % 5 === 0 || n === 24) ? 0.9 : 1);
-  const m = CAMP_MUL[n - 1] || 1, hm = Math.pow(m, 0.6) * (n < 5 ? 0.7 : 0.6), am = Math.pow(m, 1.4);   // less HP, harder hits: six a side must not drag on
-  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k === "titan" ? "colossus" : k, hp: Math.round(ENEMIES[k].hp * hs * tb * hm * (isBossCamp(n) ? (n === 10 ? 1 : 1.15) : 1)), atk: Math.round(ENEMIES[k].atk * as * tb * am * (isBossCamp(n) ? (n === 10 ? 0.88 : 1) : 1.3)) }));
+  const sum = k => list.reduce((t, e) => t + ENEMIES[e][k], 0), hm = expect(n, 3) * CAMP_HP[n - 1] / sum("hp"), am = expect(n, 2) * CAMP_ATK[n - 1] / sum("atk");
+  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k === "titan" ? "colossus" : k, hp: Math.round(ENEMIES[k].hp * hm), atk: Math.round(ENEMIES[k].atk * am) }));
 }
-const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
 // a first win is worth an hour of production (two for a boss), a replay five minutes
 function stageReward(n, replay) {
   const h = replay ? 0.08 : isBossCamp(n) ? 2 : 1, m = replay ? 0.4 : 1;

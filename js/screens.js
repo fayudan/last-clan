@@ -189,9 +189,10 @@ function stageSheet(n) {
     const en = stageEnemies(n), replay = n < S.stage, rw = evBoost(stageReward(n, replay), true), team = battleTeam();
     const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
     const busy = S.team.filter(id => S.gathers[id]).map(id => HEROES[id].name);
-    const ep = stagePower(n), tp = teamPower(), got = S.stars[n] || 0;
+    const ep = Math.round(expect(n, 4)), rl = Math.round(expect(n, 1)), tp = teamPower(), got = S.stars[n] || 0;
     return `<div class="stitle2">Camp ${n}${isBossCamp(n) ? `<span class="tag team">Boss</span>` : ""}${replay ? `<span class="tag">Replay</span>` : ""}</div>
-      <div class="vsbar"><div><small>Your power</small><b style="color:${tp >= ep ? "#7be08a" : "#ff8a8a"}">${fmt(tp)}</b></div><div class="vsl"><i style="width:${Math.max(6, Math.min(94, tp / (tp + ep) * 100))}%"></i></div><div><small>Enemy power</small><b>${fmt(ep)}</b></div></div>
+      <div class="vsbar"><div><small>Your power</small><b style="color:${tp >= ep ? "#7be08a" : "#ff8a8a"}">${fmt(tp)}</b></div><div class="vsl"><i style="width:${Math.max(6, Math.min(94, tp / (tp + ep) * 100))}%"></i></div><div><small>Recommended</small><b>${fmt(ep)}</b></div></div>
+      <div class="desc" style="margin:-4px 0 12px">Recommended hero level: <b>${rl}</b></div>
       ${enemyRows(en)}${isBossCamp(n) ? `<div class="desc">Unleashes a big attack every 3rd round</div>` : ""}
       <div class="goals">${["Win the battle", "At most one hero falls", `Win within ${STAR_ROUNDS} rounds`].map((t, i) => `<div><span class="${got > i ? "on" : ""}">★</span>${t}</div>`).join("")}</div>
       ${rwChips(rw)}${unlock && !replay ? `<div class="fbond">${avatar(unlock, 40)}<div class="grow"><b>${HEROES[unlock].name} joins your clan</b><div class="desc">${HEROES[unlock].role}</div></div></div>` : ""}
