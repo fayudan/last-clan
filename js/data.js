@@ -455,7 +455,7 @@ const hungry = () => S.res.food <= 0 && troopTotal() > 0;
 const troopCap = () => 20 + 15 * (S.b.barracks - 1);
 const trainSpeed = () => (1 + 0.25 * (S.b.barracks - 1)) * (1 + 0.15 * techLv("drill"));
 const TRAIN_TIME = 6;   // seconds per troop
-const heroCap = () => 5 * S.b.dojo;
+const heroCap = () => Math.floor(3.5 + 1.5 * S.b.dojo);   // close to the level a player really has, so the Dojo matters
 
 // Asker türleri (karşı sınıf üçgeni: Kılıççı > Nişancı > Muhafız > Kılıççı)
 const TROOPS = {
@@ -536,11 +536,12 @@ function wbossCheck() {
 // weekly boss scales to your full team (best TEAM_MAX heroes + troop bonus), so it is beatable at any point of the game.
 // progress is counted in "Colossus HPs" dealt this week: 1.0 = one full Colossus destroyed
 const WB_TIERS = [{ prog: 0.5, rw: { crystal: 40 } }, { prog: 1, rw: { crystal: 80 }, shards: 5 }, { prog: 3, rw: { crystal: 150 }, shards: 10 }, { prog: 6, rw: { crystal: 300 }, shards: 20 }];
+const wbGrow = () => 0.6 + 0.14 * Math.min(60, clanLevel());   // stronger clans use more ults and skills in 8 rounds
 const WB_K = { hp: 10, atk: 0.07 };   // simulated: a good full-team fight takes 90-100% of its HP, kills it roughly half the time
 function colossusStats() {
   const top = Object.keys(S.heroes).map(heroStats).sort((a, b) => unitPower(b.hp, b.atk) - unitPower(a.hp, a.atk)).slice(0, TEAM_MAX), tb = troopBonus(S.troops, true);
   const A = top.reduce((s, h) => s + h.atk, 0) * (1 + tb.atk), H = top.reduce((s, h) => s + h.hp, 0) * (1 + tb.hp);
-  return { hp: Math.round(A * WB_K.hp), atk: Math.round(H * WB_K.atk) };
+  return { hp: Math.round(A * WB_K.hp * wbGrow()), atk: Math.round(H * WB_K.atk) };
 }
 
 // Ki Tapınağı (çağırma)
@@ -603,7 +604,12 @@ const COMBAT = {
 const STAGE_COUNT = 48, BOSS_CAMPS = [5, 10, 15, 20, 24, 30, 36, 42, 48];
 // stamina: camp fights cost it, it refills over time (rewards may push it past the max)
 const EN_MAX = 60, EN_REGEN = 300, EN_BUY = { gain: 30, cost: 40, perDay: 2 };
-const isBossCamp = n => BOSS_CAMPS.includes(n);
+// Nightmare: after Camp 48 every camp returns stronger. Nightmare camp c is numbered 48 + c and needs Clan Level 49 to 60; S.night counts the cleared ones
+const campOf = n => n > STAGE_COUNT ? n - STAGE_COUNT : n, campName = n => (n > STAGE_COUNT ? "Nightmare " : "Camp ") + campOf(n);
+const needLevel = n => n > STAGE_COUNT ? STAGE_COUNT + Math.ceil(campOf(n) / 4) : n;   // Clan Level a camp asks for
+const campDone = n => n > STAGE_COUNT ? campOf(n) <= S.night : n < S.stage;
+const campOpen = n => n > STAGE_COUNT ? S.stage > STAGE_COUNT && campOf(n) <= S.night + 1 && campOf(n) <= STAGE_COUNT : n <= S.stage;
+const isBossCamp = n => BOSS_CAMPS.includes(campOf(n));
 const enCost = n => isBossCamp(n) ? 10 : 6;
 function energy() {
   const now = Date.now();
@@ -640,7 +646,7 @@ function evBoost(rw, camp) {   // camp: camp/dungeon rewards (Harvest doubles th
   return o;
 }
 // expedition: 10 battles in a row, HP carries over (fallen heroes get up with 10% after a win), pick 1 of 3 boons after each win. 1 run a day
-const EXP_UNLOCK = 6, EXP_FLOORS = 10;
+const EXP_UNLOCK = 6, EXP_FLOORS = 10, EXP_UP = -10, EXP_K = 0.09;   // EXP_K: extra enemy strength per floor, because boons pile up
 const BOONS = {
   atk: { name: "Sharpened Blades", text: "+15% attack" }, hp: { name: "Iron Skin", text: "+20% max HP" },
   ki: { name: "Ki Overflow", text: "Start every battle with +35 Ki" }, spd: { name: "Swift Feet", text: "+12 speed" },
@@ -648,10 +654,10 @@ const BOONS = {
   brk: { name: "Breaker", text: "Double toughness damage" }, ambush: { name: "Ambush", text: "Enemies start every battle Broken" },
   rest: { name: "Field Rations", text: "Heal the team 50% now" },
 };
-// floor 1 is 6 camps below your next camp, floor 10 is 3 above it; floors 5 and 10 are boss camps; every floor adds +6% on top, past the last camp +12% more a floor
-const expRaw = f => Math.max(1, S.stage - 7 + f);
+// the run is set to your real strength when it starts (never above the camp you are up to): floor 10 is as hard as a camp of that level; floors 5 and 10 are boss camps
+const expBase = () => Math.min(S.stage + S.night, clanLevel()), expRaw = f => Math.max(1, ((S.exp.run && S.exp.run.base) || expBase()) + EXP_UP + f);
 function expEnemies(f) {
-  const raw = expRaw(f), n = f % 5 ? Math.min(STAGE_COUNT, raw) : Math.max(5, ...BOSS_CAMPS.filter(b => b <= raw)), m = Math.pow(1.12, Math.max(0, raw - STAGE_COUNT)) * (1 + 0.06 * f);
+  const raw = expRaw(f), n = f % 5 ? raw : Math.max(5, ...BOSS_CAMPS.flatMap(b => [b, b + STAGE_COUNT]).filter(b => b <= raw)), m = 1 + EXP_K * f;
   return stageEnemies(n).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) }));
 }
 const expReward = f => evBoost({ crystal: 10 * f, scrap: worth("scrap", 0.15 * f, 100 * f), food: worth("food", 0.15 * f, 80 * f) }, false);
@@ -665,7 +671,7 @@ const DUNGEONS = [
 const DNG_CAMP = [5, 10, 20], DNG_RUNS = 3;
 const dngOpen = d => S.test || DUNGEONS[d].days.includes(new Date().getDay());
 const dngRuns = () => (dailyCheck(), DNG_RUNS - (S.daily.dng || 0));
-const regionStars = r => REGIONS[r].pos.reduce((a, _, i) => a + (S.stars[REGIONS[r].from + i] || 0), 0);
+const regionStars = (r, off = 0) => REGIONS[r].pos.reduce((a, _, i) => a + (S.stars[REGIONS[r].from + off + i] || 0), 0);
 const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,34],[58,27],[26,22],[42,12],[74,7]];
 const STAGE_POS2 = [[78,92],[45,87],[18,77],[40,68],[76,62],[62,50],[28,47],[14,35],[42,29],[74,24],[56,13],[26,7]];
 const mirrored = p => p.map(([x, y]) => [100 - x, y]);

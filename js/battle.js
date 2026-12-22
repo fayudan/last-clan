@@ -100,7 +100,7 @@ function initBattle(title, mode) {
   return true;
 }
 function openBattleUI() {
-  B.speed = S.opts.speed || 1; $("bspeed").textContent = `x${B.speed}`; $("bauto").classList.remove("on");
+  B.speed = S.opts.speed || 1; $("bspeed").textContent = `x${B.speed}`; B.auto = !!S.opts.auto; $("bauto").classList.toggle("on", B.auto); $("bpause").hidden = true;
   $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" style="--c:${ELEM[ELEM_OF[u.kind]].col}" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}" alt=""><div class="nm">${HEROES[u.kind].name}<span></span></div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bheroes").classList.toggle("six", B.units.filter(u => u.isHero && u.side === "p").length > 3);
@@ -127,7 +127,7 @@ function formSheet(kind, arg) {
     }
     const ts = new Set(team), bonds = BONDS.filter(b => ts.has(b.a) && ts.has(b.b));
     return `<div class="stitle2">Formation</div>
-      <div class="fgrid${kind === "arena" ? " arena" : kind === "stage" ? " " + regionOf(arg).key : ""}"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div>
+      <div class="fgrid${kind === "arena" ? " arena" : kind === "stage" ? " " + regionOf(campOf(arg)).key : ""}"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div>
         <div class="ffoes${foes.length > 3 ? " many" : ""}">${foes.map(e => `<img src="${ART.portrait(e.art || e.kind)}" alt="${e.name}">`).join("")}</div></div>
       <div class="desc" style="margin:8px 0 12px">${fsel ? `Tap a square to move ${HEROES[fsel].name}` : "Tap a hero, then a square. Melee heroes reach only the enemy front row"}</div>
       <div class="fsup"><div>${TROOPS.sword.icon}<b>${pct(tb.atk)}</b><small>Attack</small></div><div>${TROOPS.shield.icon}<b>${pct(tb.hp)}</b><small>HP</small></div><div>${TROOPS.gun.icon}<b>${pct(tb.ki)}</b><small>Ki gain</small></div></div>
@@ -139,7 +139,7 @@ function formSheet(kind, arg) {
 function startBattle(n) {
   const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
   if (energy() < enCost(n)) return toast(`Not enough stamina (⚡${enCost(n)} needed)`);
-  if (!initBattle(`Camp ${n}`, "stage")) return;
+  if (!initBattle(campName(n), "stage")) return;
   S.en.v -= enCost(n); B.stage = n; save();
   addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
   const en = stageEnemies(n), cells = autoCells(en.map(e => e.kind));
@@ -171,7 +171,10 @@ function startExpedition() {
   expCheck(); const run = S.exp.run; if (!run || run.pick) return;
   const team = battleTeam(); if (!team.length) return toast("No available heroes in the team");
   const f = run.f + 1, bo = run.boons, n = k => bo[k] || 0;
+  // closing the game in the middle of a fight: one retry per run, the second time it is a defeat
+  if (run.open && (run.cuts = (run.cuts || 0) + 1) > 1) { const h = expEnd(); toast("The fight was left twice. " + h.replace(/<[^>]+>/g, " ")); render(); return save(); }
   if (!initBattle(`Expedition · ${f}/${EXP_FLOORS}`, "exp")) return;
+  run.open = true; save();
   B.boon = bo; B.expTeam = team;
   const tb = troopBonus(S.troops, true);
   addHeroes("p", team, heroStats, teamCells(team), { atk: tb.atk + 0.15 * n("atk"), hp: tb.hp + 0.2 * n("hp"), ki: tb.ki });
@@ -187,7 +190,7 @@ function expEnd() {
   for (const r in rw) S.res[r] += rw[r];
   let h = `<div>Floors cleared: <b>${f}/${EXP_FLOORS}</b> · Reward: ${costTxt(rw)}</div>`;
   if (f >= 4) h += `<div class="desc">${giveShards(Math.floor(f / 2))}</div>`;
-  if (f >= EXP_FLOORS) h += `<div style="text-align:left;margin-top:10px">${itemRow(dropItem(Math.min(STAGE_COUNT, S.stage), 0.3, 1))}</div>`;
+  if (f >= EXP_FLOORS) h += `<div style="text-align:left;margin-top:10px">${itemRow(dropItem(Math.min(STAGE_COUNT, S.stage) + S.night, 0.3, 1))}</div>`;
   return h;
 }
 function startArena(idx) {
@@ -199,7 +202,7 @@ function startArena(idx) {
   S.arena.tickets--; B.rival = idx;
   addHeroes("p", team, heroStats, teamCells(team), troopBonus(S.troops, true));
   const ec = autoCells(rv.heroes), cells = {}; rv.heroes.forEach((id, i) => cells[id] = ec[i]);
-  addHeroes("e", rv.heroes, id => ({ ...baseStats(id, rv.lv, rv.stars), ki: 0, stars: rv.stars }), cells, troopBonus(rv.troops, false));
+  addHeroes("e", rv.heroes, rivalStats(rv, idx), cells);
   openBattleUI();
 }
 function startWorldBoss() {
@@ -223,7 +226,7 @@ $("bheroes").addEventListener("click", e => {
 $("bskill").onclick = () => { if (B && B.cur) castSkill(B.cur); };
 // tap an enemy to attack it with the hero whose turn it is
 bc.addEventListener("pointerdown", e => {
-  if (!B || !B.cur || B.over || B.wait > 0 || B.timers.length) return;
+  if (!B || !B.cur || B.over || B.paused || B.wait > 0 || B.timers.length) return;
   const r = bc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   const near = foes(B.cur).filter(t => Math.hypot(t.x - x, t.y - 40 * usc(t) - y) < 60).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (!near) return;
@@ -232,7 +235,11 @@ bc.addEventListener("pointerdown", e => {
   act(B.cur, near);
 });
 $("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `x${B.speed}`; S.opts.speed = B.speed; };
-$("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; $("bauto").classList.toggle("on", B.auto); };
+$("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; S.opts.auto = B.auto; $("bauto").classList.toggle("on", B.auto); };
+const pause = on => { if (!B || B.over) return; B.paused = on; $("bpause").hidden = !on; };
+$("bstop").onclick = () => pause(true); $("bgo").onclick = () => pause(false);
+// leaving counts as a defeat (the weekly boss keeps the damage dealt)
+$("bquit").onclick = () => { if (!B || B.over) return; pause(false); B.over = true; B.win = false; endBattle(false); };
 
 function floatText(x, y, text, color, size = 14) { B.texts.push({ x: Math.min(B.W - 46, Math.max(46, x)), y, text, color, size, t: 0 }); }   // kept on screen
 function addFx(o) { B.fx.push(Object.assign({ t: 0 }, o)); }
@@ -562,7 +569,7 @@ function updUnit(u, dt) {
   } else if (u.anim < 0) u.facing = u.side === "p" ? 1 : -1;
 }
 function updateBattle(dt) {
-  if (!B) return;
+  if (!B || B.paused) return;
   const raw = dt;
   // hit stop freezes the fight for a blink; the battle-ending blow plays in slow motion
   if (B.hs > 0) { B.hs -= raw; dt = 0; }
@@ -618,7 +625,7 @@ function drawBattle() {
   if (B.cam) { const s = 1 + B.cam.k * Math.sin(Math.PI * B.cam.t / B.cam.dur); c.translate(B.cam.x, B.cam.y); c.scale(s, s); c.translate(-B.cam.x, -B.cam.y); }
   if (B.shake > 0) { const a = Math.min(1, B.shake / 0.3) * 9; c.translate((Math.random() - 0.5) * a + (B.shakeDir || 0) * a * 0.4, (Math.random() - 0.5) * a * 0.7); }
   const arena = B.mode === "arena";
-  const zone = regionOf(B.stage || 1).key, valley = zone === "valley";
+  const zone = regionOf(campOf(B.stage || 1)).key, valley = zone === "valley";
   const bg = ART.BG[arena ? "arena" : zone], painted = bg.complete && bg.naturalWidth > 0;
   if (painted) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; c.drawImage(bg, (W - bw) / 2, (H - bh) / 2, bw, bh); } else {
   const sky = c.createLinearGradient(0, 0, 0, B.gTop); sky.addColorStop(0, arena ? "#10141e" : valley ? "#0e1410" : "#1e1012"); sky.addColorStop(1, arena ? "#3a4a6a" : valley ? "#3a5a2a" : "#8a4a2a");
@@ -644,7 +651,7 @@ function drawBattle() {
     c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
     c.strokeStyle = `rgba(226,58,78,${0.55 + 0.45 * Math.sin(B.time * 6)})`; for (const t of validTargets(B.cur)) { c.beginPath(); c.ellipse(t.hx, t.hy, 30, 11, 0, 0, ART.TAU); c.stroke(); }
     c.font = "700 14px 'Zen Kaku Gothic New', sans-serif"; c.textAlign = "center"; 
-    const msg = `${HEROES[B.cur.kind].name}: tap a target`, mw = c.measureText(msg).width + 28; c.fillStyle = "#0f0e0ccc"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
+    const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : ""), msg = `${HEROES[B.cur.kind].name}: tap a target${tip || ""}`, mw = c.measureText(msg).width + 28; c.fillStyle = "#0f0e0ccc"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
   }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
@@ -783,7 +790,7 @@ function endBattle(win) {
     html = `<h2 class="rt">${win ? "Colossus destroyed" : "Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b> (${Math.round(dealt / B.bossMax * 100)}% of its HP)</div>
       <div class="desc">This week: ${(S.wboss.prog || 0).toFixed(1)} Colossus destroyed · tries left today: ${S.wboss.tries}</div><div class="desc" style="margin-top:6px">Claim rewards in Quests → Weekly Boss.</div>`;
   } else if (B.mode === "exp") {
-    const run = S.exp.run;
+    const run = S.exp.run; run.open = false;
     for (const u of B.units) if (u.side === "p" && u.isHero) run.hp[u.kind] = u.hp > 0 ? Math.min(1, u.hp / u.maxHp + 0.2) : 0.1;   // the living rest 20%, the fallen get up with 10%
     if (win) {
       run.f++; qAdd("win");
@@ -822,7 +829,7 @@ function endBattle(win) {
       <div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
     genRivals();
   } else {
-    const n = B.stage, replay = n < S.stage;
+    const n = B.stage, replay = campDone(n);
     if (win) {
       const rw = evBoost(stageReward(n, replay), true); for (const r in rw) S.res[r] += rw[r];
       const alive = B.units.filter(u => u.side === "p" && u.isHero && u.hp <= 0).length <= 1, stars = 1 + (alive ? 1 : 0) + (B.round <= STAR_ROUNDS ? 1 : 0), best = S.stars[n] || 0;
@@ -831,20 +838,20 @@ function endBattle(win) {
         <div class="desc">${alive ? "✅" : "❌"} At most one hero fell · ${B.round <= STAR_ROUNDS ? "✅" : "❌"} Won within ${STAR_ROUNDS} rounds${stars > best && best ? " · new best" : ""}</div>${rwChips(rw)}`;
       qAdd("win");
       const drops = [];
-      if (!replay) { drops.push(dropItem(n, 0)); if (isBossCamp(n)) drops.push(dropItem(n, 0.25, 1)); }
+      if (!replay) { drops.push(n > STAGE_COUNT ? dropItem(n, 0.3, 2) : dropItem(n, 0)); if (isBossCamp(n)) drops.push(dropItem(n, 0.25, 1)); }
       else if (Math.random() < 0.5) drops.push(dropItem(n, 0));
       if (drops.length) extra += `<div style="text-align:left;margin-top:10px">${drops.map(it => itemRow(it)).join("")}</div>`;
       extra += `<div class="desc" style="margin-top:6px">${giveShards(replay ? 1 : isBossCamp(n) ? 5 : 2)}</div>`;
       if (!replay) {
         extra += `<div class="desc" style="margin-top:6px">${giveBoost(isBossCamp(n) ? { 120: 1 } : { 30: 1 })}</div>`;
-        S.stage = n + 1;
+        if (n > STAGE_COUNT) S.night = campOf(n); else S.stage = n + 1;
         if (STORY_POST[n]) B.post = STORY_POST[n];
         const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
         if (unlock) { S.heroes[unlock] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(unlock);
           extra += `<div class="row" style="justify-content:center;margin:12px 0">${avatar(unlock)}<div style="text-align:left"><div class="name">${HEROES[unlock].name} joined the clan</div><div class="desc">${HEROES[unlock].bio}</div></div></div>`; }
         const nr = REGIONS.findIndex(r => r.from === n + 1);
         if (nr > 0) { S.region = nr; extra += `<div class="desc" style="color:#7dff8c">New region unlocked: ${REGIONS[nr].name}</div>`; }
-        if (n === STAGE_COUNT) extra += `<div class="desc">You cleared every camp</div>`;
+        if (n === STAGE_COUNT) extra += `<div class="desc" style="color:#7dff8c">You cleared every camp. Nightmare mode is open on the map</div>`;
       }
       html = `<h2 class="rt">Victory</h2>${extra}<div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
     } else { addEnergy(Math.floor(enCost(B.stage) / 2)); html = `<h2 class="rt">Defeat</h2><div class="desc">⚡${Math.floor(enCost(B.stage) / 2)} stamina refunded</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>${tipsHtml(B.stage) || `<div class="desc">Your clan is strong enough: save ults for the big attack and hit weak elements first.</div>`}`; }

@@ -1,7 +1,11 @@
 // =====================================================================
 //  ANA DÖNGÜ + BAŞLAT
 // =====================================================================
-function toast(msg) { const d = document.createElement("div"); d.className = "toast"; setHTML(d, msg); $("toasts").appendChild(d); setTimeout(() => d.remove(), 2600); }
+function toast(msg) {
+  // the same message again only restarts it, and at most 3 are on screen
+  const box = $("toasts"), same = [...box.children].find(x => x.msg === msg); if (same) same.remove(); while (box.children.length > 2) box.firstChild.remove();
+  const d = document.createElement("div"); d.className = "toast"; d.msg = msg; setHTML(d, msg); box.appendChild(d); setTimeout(() => d.remove(), 2600);
+}
 function intro() { if (S.seenIntro || S.story.intro) return; S.seenIntro = true; playStory("intro"); }
 
 let lastFrame = performance.now();

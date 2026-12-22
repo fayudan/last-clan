@@ -4,7 +4,7 @@
 function newState() {
   return { res: { scrap: 300, food: 200, crystal: 30 }, b: { hq: 2, scrap: 1, food: 1, reactor: 1, barracks: 1, dojo: 1, lab: 1 }, build: null, train: null, boost: { 5: 3, 30: 1, 120: 0 },
     troops: { sword: 10, gun: 0, shield: 0 }, tlv: { sword: 1, gun: 1, shield: 1 }, wounded: { sword: 0, gun: 0, shield: 0 }, form: { cell: {} }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
-    heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
+    heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, night: 0, hard: false, guide: 0, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
     inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4 }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20 }], itemSeq: 2,
     summon: { pity: 0, free: "", total: 0 }, stats: { wins: 0, ults: 0 }, ach: {},
     login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true }, story: {}, tower: { week: "", floor: 0, best: 0 }, exp: { date: "", runs: 1, best: 0, run: null }, en: { v: EN_MAX, t: Date.now() }, stars: {}, starChest: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
@@ -111,6 +111,14 @@ function arenaCheck() {
   if (S.arena.date !== today) { S.arena.date = today; S.arena.tickets = 5; }
   if (!S.arena.rivals.length) genRivals();
 }
+// a rival team has a share (k) of your own full team's HP and attack, so gear, research, troops and Ki gain count on both sides
+const ARENA_K = [0.7, 0.85, 1], rivalK = (rv, i) => rv.k || ARENA_K[i], rivalLevel = (rv, i) => clanLevel(teamPower(S.team) * rivalK(rv, i));
+function rivalStats(rv, i) {
+  const sum = (ids, f, k) => ids.reduce((s, id) => s + f(id)[k], 0), base = id => baseStats(id, rv.lv, rv.stars), tb = troopBonus(S.troops, true), k = rivalK(rv, i);
+  const hm = k * sum(S.team, heroStats, "hp") * (1 + tb.hp) / sum(rv.heroes, base, "hp"), am = k * sum(S.team, heroStats, "atk") * (1 + tb.atk) / sum(rv.heroes, base, "atk");
+  const ki = Math.round(((1 + sum(S.team, heroStats, "ki") / S.team.length / 100) * (1 + tb.ki) - 1) * 100);
+  return id => { const b = base(id); return { hp: Math.round(b.hp * hm), atk: Math.round(b.atk * am), ki, stars: rv.stars }; };
+}
 function genRivals() {
   const mine = battleTeam().length ? battleTeam() : Object.keys(S.heroes);
   const avgLv = Math.max(1, Math.round(mine.reduce((s, id) => s + S.heroes[id].lv, 0) / mine.length));
@@ -120,8 +128,7 @@ function genRivals() {
     const heroes = [...all].sort(() => Math.random() - 0.5).slice(0, Math.max(2, mine.length)), lv = Math.max(1, avgLv + d + Math.round(Math.random() * 2 - 1)), stars = clamp(avgSt + (d > 0 && Math.random() < 0.4 ? 1 : 0), 1, 5);
     const tot = Math.max(5, Math.round(troopTotal() * (0.7 + 0.25 * i))), troops = { sword: 0, gun: 0, shield: 0 };
     for (let k = 0; k < tot; k++) troops[rnd(["sword", "sword", "gun", "shield"])]++;
-    const power = Math.round(heroes.reduce((s, id) => { const st = baseStats(id, lv, stars); return s + unitPower(st.hp, st.atk); }, 0) + armyPower(troops));
-    return { name: clans[i], heroes, lv, stars, troops, power, rating: Math.max(800, S.arena.rating + d * 60 + Math.round(Math.random() * 40 - 20)) };
+    return { name: clans[i], heroes, lv, stars, troops, k: ARENA_K[i], rating: Math.max(800, S.arena.rating + d * 60 + Math.round(Math.random() * 40 - 20)) };
   });
 }
 
@@ -134,10 +141,10 @@ const expect = (n, i) => { let k = 1; while (k < EXPECT.length - 1 && n > EXPECT
 const CAMP_HP = [0.9, 1.2, 2.3, 4, 6.3, 7.5, 7.9, 8.3, 8.8, 12.8, 9.6, 10, 10.6, 11.3, 16.6, 12.5, 13.1, 13.8, 14.4, 21, 16.3, 17.5, 18.8, 28, 20.7, 21.3, 22, 22.7, 23.3, 33.6, 24.1, 24.2, 24.3, 24.4, 24.6, 34.5, 24.8, 24.9, 25, 25.1, 25.2, 35.5, 25.4, 25.6, 25.7, 25.8, 25.9, 36.4],
   CAMP_ATK = [0.6, 0.5, 0.54, 0.38, 0.34, 0.5, 0.68, 0.39, 0.45, 0.33, 0.52, 0.4, 0.48, 0.32, 0.37, 0.34, 0.34, 0.34, 0.36, 0.33, 0.54, 0.72, 0.78, 0.32, 0.34, 1.05, 0.47, 0.79, 0.49, 1.4, 0.46, 0.68, 0.74, 0.66, 0.53, 0.55, 0.56, 0.36, 0.54, 0.67, 0.62, 1.33, 0.64, 0.6, 0.37, 0.68, 0.62, 1.25];
 // one number for everything (heroes, stars, gear, troops, research): Clan Level n = the team power expected at Camp n. Heroes out gathering still count
-const clanLevel = () => { const p = teamPower(S.team); let l = 1; while (expect(l + 1, 4) <= p) l++; return l; };
+const clanLevel = (p = teamPower(S.team)) => { let l = 1; while (expect(l + 1, 4) <= p) l++; return l; };
 // what to upgrade to reach the Clan Level of Camp n: upgrades are tried on a copy of the save, free ones first, until the level is reached
 function campTips(n) {
-  if (clanLevel() >= n) return [];
+  n = needLevel(n); if (clanLevel() >= n) return [];
   const real = S, need = expect(n, 4), L = Math.ceil(expect(n, 1)), tips = [], lack = () => teamPower(S.team) < need;
   const tip = (icon, text, go) => { const t = { icon, text, go }; tips.push(t); return t; }, names = ids => ids.length >= S.team.length && ids.length > 2 ? "your whole team" : ids.slice(0, 3).map(i => HEROES[i].name).join(", ") + (ids.length > 3 ? ` and ${ids.length - 3} more` : "");
   try {
@@ -169,19 +176,21 @@ function campTips(n) {
   } finally { S = real; }
   return tips;
 }
-const tipsHtml = n => { const t = campTips(n); return t.length ? `<div class="tips"><b>${t.length > 4 ? "First steps to" : "To reach"} Clan Level ${n}</b>${t.slice(0, 4).map(x => `<button data-act="go" data-arg="${x.go}"><span>${x.icon}</span><span class="grow">${x.text}</span><i>Go</i></button>`).join("")}</div>` : ""; };
-function stageEnemies(n) {
+const tipsHtml = n => { const t = campTips(n); return t.length ? `<div class="tips"><b>${t.length > 4 ? "First steps to" : "To reach"} Clan Level ${needLevel(n)}</b>${t.slice(0, 4).map(x => `<button data-act="go" data-arg="${x.go}"><span>${x.icon}</span><span class="grow">${x.text}</span><i>Go</i></button>`).join("")}</div>` : ""; };
+function stageEnemies(num) {
+  const n = campOf(num);
   const r = mulberry(n * 977);
   const pool = n < 3 ? ["raider", "dog"] : n < 6 ? ["raider", "dog", "robot"] : n <= 12 ? ["raider", "dog", "robot", "sniper"] : n <= 24 ? ["toxic", "shade", "dog", "sniper", "toxic", "shade"] : n <= 36 ? ["frost", "frost", "shade", "sniper", "dog"] : ["ash", "ash", "robot", "shade", "frost"];
   const pick = () => pool[Math.floor(r() * pool.length)];
   const top = { 30: "oni", 36: "mirror", 42: "titan", 48: "emperor" }[n];
   const list = top ? [top, ...Array.from({ length: 4 }, pick)] : n > 24 ? Array.from({ length: 6 }, pick) : n === 24 ? ["violet", "shade", "shade", "toxic", "toxic"] : n % 5 === 0 ? [n > 12 ? "warlord" : "boss", ...Array.from({ length: n < 10 ? 2 : n < 15 ? 3 : 4 }, pick)]
                            : Array.from({ length: n === 1 ? 2 : n < 5 ? 3 : n < 8 ? 4 : n < 12 ? 5 : 6 }, pick);
-  const sum = k => list.reduce((t, e) => t + ENEMIES[e][k], 0), hm = expect(n, 3) * CAMP_HP[n - 1] / sum("hp"), am = expect(n, 2) * CAMP_ATK[n - 1] / sum("atk");
+  const sum = k => list.reduce((t, e) => t + ENEMIES[e][k], 0), hm = expect(needLevel(num), 3) * CAMP_HP[n - 1] / sum("hp"), am = expect(needLevel(num), 2) * CAMP_ATK[n - 1] / sum("atk");
   return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k === "titan" ? "colossus" : k, hp: Math.round(ENEMIES[k].hp * hm), atk: Math.round(ENEMIES[k].atk * am) }));
 }
 // a first win is worth an hour of production (two for a boss), a replay five minutes
 function stageReward(n, replay) {
+  if (n > STAGE_COUNT) { if (!replay) return { scrap: worth("scrap", 2, 0), food: worth("food", 2, 0), crystal: isBossCamp(n) ? 200 : 80 }; n = STAGE_COUNT; }
   const h = replay ? 0.08 : isBossCamp(n) ? 2 : 1, m = replay ? 0.4 : 1;
   return { scrap: worth("scrap", n < 4 ? 0 : h, Math.round(70 * n * m)), food: worth("food", n < 4 ? 0 : h, Math.round(50 * n * m)), crystal: replay ? 1 + Math.floor(n / 8) : (15 + 5 * n) * (isBossCamp(n) ? 2 : 1) };
 }
@@ -199,9 +208,23 @@ function fillNodes() { while (S.nodes.length < 4) S.nodes.push(newNode()); }
 // ---- kayıt ----
 const store = (() => { try { localStorage.setItem("_t", "1"); localStorage.removeItem("_t"); return localStorage; } catch { return null; } })();
 function save() { if (store) store.setItem(SAVE_KEY, JSON.stringify(S)); }
+const BAK_KEY = SAVE_KEY + ".bak";
+function readSave(raw) { try { const s = JSON.parse(raw); return s && s.res && s.heroes && s.heroes.miku && s.stage > 0 && Array.isArray(s.team) ? s : null; } catch { return null; } }
+// save code: the whole save as text, to keep or to move to another phone. Codes come from outside, so any text that could be markup is refused
+const saveCode = () => btoa(Array.from(new TextEncoder().encode(JSON.stringify(S)), b => String.fromCharCode(b)).join(""));
+function readCode(code) {
+  try {
+    const raw = new TextDecoder().decode(Uint8Array.from(atob(code.replace(/\s/g, "")), c => c.charCodeAt(0))), s = readSave(raw); let ok = !!s && !s.test;
+    JSON.parse(raw, function (k, v) { if (/[<>"&]/.test(k) || (typeof v === "string" && /[<>"&]/.test(v))) ok = false; return v; });
+    return ok && Object.keys(s.heroes).every(id => HEROES[id]) && s.team.every(id => s.heroes[id]) && RES_OK(s) ? raw : null;
+  } catch { return null; }
+}
+const RES_OK = s => Object.keys(RES).every(r => Number.isFinite(s.res[r]) && s.res[r] >= 0);
 function load() {
-  const raw = store && store.getItem(SAVE_KEY);
-  if (raw) { try { S = Object.assign(newState(), JSON.parse(raw)); } catch {} }
+  // the last good save is kept as a backup; a broken one is put aside and the backup opens instead
+  const raw = store && store.getItem(SAVE_KEY), s = readSave(raw), bak = raw && !s && readSave(store.getItem(BAK_KEY));
+  if (s) { S = Object.assign(newState(), s);}
+  else if (raw) { store.setItem(SAVE_KEY + ".broken", raw); S = Object.assign(newState(), bak || {}); setTimeout(() => toast(bak ? "Your save was damaged. The backup was restored" : "Your save was damaged and could not be opened"), 800); }
   for (const id in S.heroes) { const h = S.heroes[id]; h.eq = h.eq || {}; h.stars = h.stars || 1; h.shards = h.shards || 0; }
   for (const it of S.inv) it.name = SLOTS[it.slot].names[it.rarity];
   if (typeof S.troops === "number") S.troops = { sword: S.troops };
@@ -218,6 +241,7 @@ function load() {
   if (S.stage > 24 && S.region === 1 && !S.stars[25]) S.region = 2;
   dailyCheck();
   fillNodes();
+  if (s && !s.test) store.setItem(BAK_KEY, raw);   // only a save that opened without trouble becomes the backup
 }
 
 // ---- test mode: a maxed save on this device only. The real save waits under REAL_KEY until the player leaves ----
@@ -229,7 +253,7 @@ function maxState() {
     research: each(TECH, 10), tlv: each(s.tlv, 20), troops: { sword: 105, gun: 100, shield: 100 }, en: { v: 999, t: Date.now() }, story: Object.fromEntries(SCENES.map(x => [x[0], true])), inv: [], itemSeq: 0, team: Object.keys(HEROES).slice(0, TEAM_MAX),
     stats: { wins: 500, ults: 500 }, summon: { pity: 0, free: "", total: 30 }, exp: { date: today, runs: 99, best: 0, run: null } });
   for (let n = 1; n <= STAGE_COUNT; n++) s.stars[n] = 3;
-  Object.assign(s.arena, { date: today, tickets: 99, rating: 1600, wins: 10 }); Object.assign(s.wboss, { week: weekKey(), date: today, tries: 99 }); Object.assign(s.daily, { date: today, dng: -96 });
+  s.b.dojo = 65; Object.assign(s.arena, { date: today, tickets: 99, rating: 1600, wins: 10 }); Object.assign(s.wboss, { week: weekKey(), date: today, tries: 99 }); Object.assign(s.daily, { date: today, dng: -96 });
   for (const id in HEROES) { const eq = {}; for (const sl in SLOTS) { const real = S; S = s; const it = makeItem(sl, 3, STAGE_COUNT); S = real; s.inv.push(it); eq[sl] = it.id; } s.heroes[id] = { lv: 100, eq, stars: 5, shards: 0 }; }
   return s;
 }
@@ -269,12 +293,21 @@ function progress(key) {
   if (!t) return null;
   const now = Date.now(); return { frac: Math.min(1, (now - t.start) / (t.end - t.start)), left: (t.end - now) / 1000 };
 }
+// first steps for a new player: one goal at a time above the tabs. S.guide only moves forward; saves past Camp 6 skip it
+const GUIDE = [
+  ["Win your first battle", () => S.stage > 1, () => "stage:1"], ["Raise Miku to Lv 2", () => S.heroes.miku.lv > 1, () => "hsheet:miku"],
+  ["Give Miku a weapon", () => S.heroes.miku.eq.weapon, () => "slot:miku:weapon"], ["Upgrade the Scrap Workshop", () => S.build || S.b.scrap > 1, () => "bsheet:scrap"],
+  ["Train 5 troops", () => S.train || S.guideT, () => "tab:army"], ["Win Camp 2", () => S.stage > 2, () => "stage:2"],
+  ["Use your free summon", () => !freeSummon(), () => "shrine"], ["Claim your login gift", () => !loginReady(), () => "logintab"], ["Win Camp 3", () => S.stage > 3, () => "stage:3"],
+];
+function guideStep() { if (S.stage > 6) S.guide = GUIDE.length; if (S.train) S.guideT = true; while (S.guide < GUIDE.length && GUIDE[S.guide][1]()) S.guide++; return GUIDE[S.guide]; }
 const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 function live() {
   const chips = [...Object.keys(RES).map(r => `${RES[r].icon} ${fmt(S.res[r])}<small${netRate(r) < 0 ? ' style="color:var(--red)"' : ""}>${netRate(r) < 0 ? "" : "+"}${rateTxt(r)}</small>`),
     `⚡ ${energy()}/${EN_MAX}<small>${S.en.v >= EN_MAX ? "Stamina" : "+1 " + clock(enNext())}</small>`, `💪 ${clanLevel()}<small>Clan Level</small>`];
   // rebuild the bar only when its text changes, so the icon images are not recreated 4 times a second
   const top = chips.map(c => `<div class="chip">${c}</div>`).join(""); if (top !== live.top) { live.top = top; setHTML($("top"), top); }
+  const gs = guideStep(), gt = gs ? `${S.guide}:${gs[2]()}` : ""; if (gt !== live.guide) { live.guide = gt; $("guide").hidden = !gs; if (gs) setHTML($("guide"), `<button data-act="go" data-arg="${gs[2]()}"><small>Step ${S.guide + 1}/${GUIDE.length}</small><b>${gs[0]}</b><i>Go</i></button>`); }
   const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
   document.querySelectorAll("[data-fin]").forEach(b => {   // the crystal price falls with the time left
     const p = progress(b.dataset.fin), n = p && finishCost(p.left); if (!n || b.dataset.n === String(n)) return;

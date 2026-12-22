@@ -13,12 +13,13 @@
 <title>Last Clan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=4b68b9a5">
+<link rel="stylesheet" href="css/style.css?v=cc826a50">
 </head>
 <body>
 <div id="app">
   <div id="top"></div>
   <main id="view"></main>
+  <div id="guide" hidden></div>
   <nav id="tabs">
     <button data-act="tab" data-arg="base"><b>🏚️</b>Base</button>
     <button data-act="tab" data-arg="heroes"><b>🥷</b>Heroes</button>
@@ -30,10 +31,11 @@
 <div id="sheet" hidden><div id="sheetBox"></div></div>
 <div id="battle" hidden>
   <canvas id="bc"></canvas>
-  <div id="btop"><div class="t" id="btitle"></div><button class="b" id="bspeed">Speed x1</button><button class="b" id="bauto">Auto</button></div>
+  <div id="btop"><button class="b" id="bstop" aria-label="Pause">II</button><div class="t" id="btitle"></div><button class="b" id="bspeed">Speed x1</button><button class="b" id="bauto">Auto</button></div>
   <div id="banner"></div>
   <button class="b" id="bskill" hidden></button>
   <div id="bheroes"></div>
+  <div id="bpause" hidden><div><h2>Paused</h2><button class="b full" id="bgo">Continue</button><button class="b alt full" id="bquit">Leave the battle</button><p class="note">Leaving counts as a defeat</p></div></div>
   <div id="bresult" hidden></div>
 </div>
 <div id="story" hidden><div id="stTitle"></div><button class="b alt" id="stSkip">Skip</button>
@@ -41,16 +43,17 @@
 <button id="splash"><span class="strio"><img src="art/kagari-win-big.webp" alt=""><img src="art/iwao-win-big.webp" alt=""><img src="art/miku-win-big.webp" alt=""></span>
   <span class="slogo">Last Clan</span><span class="stap">Tap to start</span></button>
 <div id="toasts"></div>
+<div id="turn"><b>Last Clan</b>Turn your phone upright to play</div>
 
-<script src="js/art.js?v=4b68b9a5"></script>
-<script src="js/icons.js?v=4b68b9a5"></script>
-<script src="js/audio.js?v=4b68b9a5"></script>
-<script src="js/data.js?v=4b68b9a5"></script>
-<script src="js/state.js?v=4b68b9a5"></script>
-<script src="js/screens.js?v=4b68b9a5"></script>
-<script src="js/village.js?v=4b68b9a5"></script>
-<script src="js/skills.js?v=4b68b9a5"></script>
-<script src="js/battle.js?v=4b68b9a5"></script>
-<script src="js/main.js?v=4b68b9a5"></script>
+<script src="js/art.js?v=cc826a50"></script>
+<script src="js/icons.js?v=cc826a50"></script>
+<script src="js/audio.js?v=cc826a50"></script>
+<script src="js/data.js?v=cc826a50"></script>
+<script src="js/state.js?v=cc826a50"></script>
+<script src="js/screens.js?v=cc826a50"></script>
+<script src="js/village.js?v=cc826a50"></script>
+<script src="js/skills.js?v=cc826a50"></script>
+<script src="js/battle.js?v=cc826a50"></script>
+<script src="js/main.js?v=cc826a50"></script>
 </body>
 </html>

@@ -78,10 +78,10 @@ function researchHtml() {
 function arenaHtml() {
   arenaCheck();
   const A = S.arena, lg = league(A.rating);
-  let h = `<div class="stitle2">Arena</div><div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${lg[0]} League</div><div class="desc">${A.rating} points · ${A.wins} wins</div></div><div><b>${A.tickets}/5</b><small>tickets</small></div></div>
+  let h = `<div class="stitle2">Arena</div><div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${lg[0]} League</div><div class="desc">${A.rating} points · ${A.wins} wins · your Clan Level ${clanLevel()}</div></div><div><b>${A.tickets}/5</b><small>tickets</small></div></div>
     <p class="note">Each win pays 💠${ARENA_CRYSTAL} and hero shards. Tickets refill daily</p>`;
   A.rivals.forEach((r, i) => {
-    h += `<div class="card rival"><div class="grow"><div class="name">${r.name}</div><div class="desc">💪 ${fmt(r.power)} · Lv ${r.lv}</div><div class="row" style="gap:${r.heroes.length > 3 ? 4 : 8}px;margin-top:8px">${r.heroes.map(id => avatar(id, r.heroes.length > 3 ? 34 : 48)).join("")}</div></div>
+    h += `<div class="card rival"><div class="grow"><div class="name">${r.name}</div><div class="desc">Clan Level ${rivalLevel(r, i)}</div><div class="row" style="gap:${r.heroes.length > 3 ? 4 : 8}px;margin-top:8px">${r.heroes.map(id => avatar(id, r.heroes.length > 3 ? 34 : 48)).join("")}</div></div>
       <button class="b" data-act="arenaFight" data-arg="${i}" ${A.tickets && battleTeam().length ? "" : "disabled"}>Fight</button></div>`;
   });
   return h + `<button class="b alt full" data-act="arenaRefresh">New rivals</button>`;
@@ -123,7 +123,7 @@ const VIEWS = {
     const dqs = QUESTS.map(q => ({ q, p: Math.min(q.n, S.daily.prog[q.k] || 0), got: S.daily.claimed[q.k] })), achs = ACH.map(a => ({ a, p: Math.min(a.n, a.v()), got: S.ach[a.k] }));
     const tiers = WB_TIERS.map((t, i) => ({ t, i, ok: (W.prog || 0) >= t.prog, got: W.claimed[i] }));
     const dot = { daily: dqs.some(x => !x.got && x.p >= x.q.n) || (all && !S.daily.chest), login: ready, boss: tiers.some(x => x.ok && !x.got), goals: achs.some(x => !x.got && x.p >= x.a.n) };
-    const line = (text, rw, p, n, got, act, arg) => `<div class="qrow ${got ? "got" : ""}"><div class="grow"><div class="name">${text}</div>${got ? "" : `<div class="bar"><div class="fill" style="width:${Math.min(100, p / n * 100)}%"></div></div>`}<div class="desc">${rw}${got ? "" : `<span>${p}/${n}</span>`}</div></div>
+    const line = (text, rw, p, n, got, act, arg, u = "") => `<div class="qrow ${got ? "got" : ""}"><div class="grow"><div class="name">${text}</div>${got ? "" : `<div class="bar"><div class="fill" style="width:${Math.min(100, p / n * 100)}%"></div></div>`}<div class="desc">${rw}${got ? "" : `<span>${p}${u}/${n}${u}</span>`}</div></div>
       ${got ? "✅" : p >= n ? `<button class="b teal" data-act="${act}" data-arg="${arg}">Claim</button>` : ""}</div>`;
     const order = (x, n) => x.got ? 2 : x.p >= n ? 0 : 1;
     const h = `<div class="seg" style="margin:4px 0 16px">${[["daily", "Daily"], ["login", "Login"], ["boss", "Boss"], ["goals", "Goals"]].map(([k, t]) => `<button class="${qtab === k ? "on" : ""}" data-act="qtab" data-arg="${k}">${t}${dot[k] ? `<i class="qdot"></i>` : ""}</button>`).join("")}</div>`;
@@ -133,28 +133,28 @@ const VIEWS = {
     if (qtab === "boss") return h + `<div class="wbh"><img src="art/colossus.webp" alt=""><div><small>Weekly boss</small><b>Iron Colossus</b><span>❤️ ${fmt(cs.hp)}</span><span>⚔️ ${fmt(cs.atk)}</span></div></div>
       <p class="note">Deal as much damage as you can in 8 rounds. It adds up all week, and no troops are lost</p>
       <button class="b full" data-act="wboss" ${W.tries > 0 && battleTeam().length ? "" : "disabled"}>Fight · ${W.tries}/2 left today</button>
-      <h2>Weekly rewards</h2><div class="card">${tiers.map(({ t, i, got }) => line(t.prog < 1 ? "Destroy half of it" : t.prog === 1 ? "Destroy it once" : `Destroy it ${t.prog} times`, `<span>${costTxt(t.rw)}${t.shards ? ` ⭐${t.shards}` : ""}</span>`, Math.min(t.prog, Math.floor((W.prog || 0) * 10) / 10), t.prog, got, "wbclaim", i)).join("")}</div>`;
+      <h2>Weekly rewards</h2><div class="card">${tiers.map(({ t, i, got }) => line(t.prog < 1 ? "Destroy half of it" : t.prog === 1 ? "Destroy it once" : `Destroy it ${t.prog} times`, `<span>${costTxt(t.rw)}${t.shards ? ` ⭐${t.shards}` : ""}</span>`, Math.round(Math.min(t.prog, W.prog || 0) * 100), t.prog * 100, got, "wbclaim", i, "%")).join("")}</div>`;
     if (qtab === "goals") return h + `<div class="card">${achs.sort((x, y) => order(x, x.a.n) - order(y, y.a.n)).map(({ a, p, got }) => line(a.text, `<span>💠${a.rw}</span>`, p, a.n, got, "achclaim", a.k)).join("")}</div>`;
     return h + evCard() + `<h2>Daily quests <span class="lv">${Math.floor((mid - Date.now()) / 36e5)}h left</span></h2><div class="card">${dqs.sort((x, y) => order(x, x.q.n) - order(y, y.q.n)).map(({ q, p, got }) => line(q.text, `<span>${costTxt(q.rw)}</span>`, p, q.n, got, "claim", q.k)).join("")}</div>
       <div class="card"><div class="row"><div class="ico">🎁</div><div class="grow"><div class="name">Daily chest</div><div class="desc">Finish every quest: Rare gear, 💠30, ⭐3 and 3 speed-ups</div></div>${S.daily.chest ? "✅" : all ? `<button class="b teal" data-act="chest">Open</button>` : ""}</div></div>`;
   },
   map() {
-    const G = REGIONS[S.region] || REGIONS[0], rs = regionStars(S.region), ev = eventNow();
+    const G = REGIONS[S.region] || REGIONS[0], ev = eventNow(), off = S.hard ? STAGE_COUNT : 0, next = S.hard ? S.night + 1 : S.stage, rs = regionStars(S.region, off);
     const mode = (act, name, ok, sub, lock) => `<button class="mode ${ok ? "" : "lock"}" data-act="${act}"><img src="art/mode-${act}.webp" alt=""><b>${name}</b><small>${ok ? sub() : "🔒 Camp " + lock}</small></button>`;
     // camps keep clear of the bars floating over the top and bottom of the map
-    const my = y => (15 + (y - 7) * 0.8).toFixed(1), cur = S.stage - G.from, path = p => p.map(([x, y]) => x + "," + my(y)).join(" ");
-    let h = `<div class="mtop"><div><div class="seg">${REGIONS.map((g, i) => { const lockd = S.stage < g.from;
+    const my = y => (15 + (y - 7) * 0.8).toFixed(1), cur = next - G.from, path = p => p.map(([x, y]) => x + "," + my(y)).join(" ");
+    let h = `<div class="mtop"><div><div class="seg">${REGIONS.map((g, i) => { const lockd = next < g.from;
         return `<button class="${S.region === i ? "on" : ""}" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""} title="${g.name}">${lockd ? "🔒 " : ""}${g.short}</button>`; }).join("")}</div>
-      <div class="mstars"><b>★ ${rs}/36</b>${STAR_CHEST.map((c, i) => { const got = S.starChest[S.region + "-" + i], ok = rs >= c.need;
-        return `<button class="${got ? "got" : ok ? "ok" : ""}" data-act="starchest" data-arg="${S.region}-${i}" ${!got && ok ? "" : "disabled"}>${got ? "✅" : "🎁"} ${c.need}</button>`; }).join("")}</div>
+      <div class="mstars"><b>${S.hard ? "Nightmare " : ""}★ ${rs}/36</b>${S.hard ? "" : STAR_CHEST.map((c, i) => { const got = S.starChest[S.region + "-" + i], ok = rs >= c.need;
+        return `<button class="${got ? "got" : ok ? "ok" : ""}" data-act="starchest" data-arg="${S.region}-${i}" ${!got && ok ? "" : "disabled"}>${got ? "✅" : "🎁"} ${c.need}</button>`; }).join("")}${S.stage > STAGE_COUNT ? `<button class="ok" data-act="night">${S.hard ? "Normal" : "Nightmare"}</button>` : ""}</div>
       ${ev ? `<div class="mev">${ev.icon} <b>${ev.name}</b> ${ev.text}</div>` : ""}</div></div>
       <div id="map" class="${G.key}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${path(G.pos)}"/><polyline class="won" points="${path(G.pos.slice(0, Math.max(0, cur + 1)))}"/></svg>`;
     G.pos.forEach(([x, y], i) => {
-      const n = G.from + i, cls = n < S.stage ? "done" : n === S.stage ? "cur" : "lock";
-      h += `<button class="node pic ${cls}" style="left:${x}%;top:${my(y)}%" data-act="stage" data-arg="${n}"><img class="mi" src="art/m-${n < S.stage ? "done" : isBossCamp(n) ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span>${S.stars[n] ? `<span class="st">${campStars(S.stars[n])}</span>` : ""}</button>`;
+      const n = G.from + i, cls = n < next ? "done" : n === next ? "cur" : "lock";
+      h += `<button class="node pic ${cls}" style="left:${x}%;top:${my(y)}%" data-act="stage" data-arg="${n + off}"><img class="mi" src="art/m-${n < next ? "done" : isBossCamp(n) ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span>${S.stars[n + off] ? `<span class="st">${campStars(S.stars[n + off])}</span>` : ""}</button>`;
     });
     // Miku stands at the camp you are up to (the last camp once the region is cleared)
-    const at = Math.min(S.stage, G.from + G.pos.length - 1) - G.from;
+    const at = Math.min(next, G.from + G.pos.length - 1) - G.from;
     if (at >= 0) { const [x, y] = G.pos[at]; h += `<img class="mhero" src="art/c-miku.webp" alt="Miku" style="left:${x}%;top:${my(y)}%">`; }
     if (!S.region) for (const nd of S.nodes) {
       const who = Object.keys(S.gathers).find(id => S.gathers[id].nodeId === nd.id);
@@ -184,15 +184,15 @@ function evCard() {
 const enemyRows = en => `<div class="foes${en.length > 4 ? " many" : ""}">${en.map(e => `<div class="foe" style="--c:${elCol(e.kind)}"><img src="${ART.portrait(e.art || e.kind)}" alt=""><b>${e.name}</b><small>❤️ ${fmt(e.hp)}</small><small>⚔️ ${fmt(e.atk)}</small>${weakTo(e.kind) ? `<small class="wk">Weak: ${weakTo(e.kind)}</small>` : ""}</div>`).join("")}</div>
   ${[...new Set(en.filter(e => ETRAIT[e.kind]).map(e => `<div class="desc">${e.name}: ${ETRAIT[e.kind]}</div>`))].join("")}`;
 function stageSheet(n) {
-  if (n > S.stage) return toast("Clear the previous camp first");
+  if (!campOpen(n)) return toast("Clear the previous camp first");
   openSheet(() => {
-    const en = stageEnemies(n), replay = n < S.stage, rw = evBoost(stageReward(n, replay), true), team = battleTeam();
+    const en = stageEnemies(n), replay = campDone(n), rw = evBoost(stageReward(n, replay), true), team = battleTeam();
     const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
     const busy = S.team.filter(id => S.gathers[id]).map(id => HEROES[id].name);
-    const cl = clanLevel(), got = S.stars[n] || 0;
-    return `<div class="stitle2">Camp ${n}${isBossCamp(n) ? `<span class="tag team">Boss</span>` : ""}${replay ? `<span class="tag">Replay</span>` : ""}</div>
-      <div class="vsbar"><div><small>Clan Level</small><b style="color:${cl >= n ? "#7be08a" : "#ff8a8a"}">${cl}</b></div><div class="vsl"><i style="width:${Math.max(6, Math.min(100, cl / n * 100))}%"></i></div><div><small>Needed</small><b>${n}</b></div></div>
-      ${cl >= n ? `<div class="desc" style="margin:-4px 0 12px">Your clan is ready for this camp</div>` : tipsHtml(n)}
+    const cl = clanLevel(), nl = needLevel(n), got = S.stars[n] || 0;
+    return `<div class="stitle2">${campName(n)}${isBossCamp(n) ? `<span class="tag team">Boss</span>` : ""}${replay ? `<span class="tag">Replay</span>` : ""}</div>
+      <div class="vsbar"><div><small>Clan Level</small><b style="color:${cl >= nl ? "#7be08a" : "#ff8a8a"}">${cl}</b></div><div class="vsl"><i style="width:${Math.max(6, Math.min(100, cl / nl * 100))}%"></i></div><div><small>Needed</small><b>${nl}</b></div></div>
+      ${cl >= nl ? `<div class="desc" style="margin:-4px 0 12px">Your clan is ready for this camp</div>` : tipsHtml(n)}
       ${enemyRows(en)}${isBossCamp(n) ? `<div class="desc">Unleashes a big attack every 3rd round</div>` : ""}
       <div class="goals">${["Win the battle", "At most one hero falls", `Win within ${STAR_ROUNDS} rounds`].map((t, i) => `<div><span class="${got > i ? "on" : ""}">★</span>${t}</div>`).join("")}</div>
       ${rwChips(rw)}${unlock && !replay ? `<div class="fbond">${avatar(unlock, 40)}<div class="grow"><b>${HEROES[unlock].name} joins your clan</b><div class="desc">${HEROES[unlock].role}</div></div></div>` : ""}
@@ -218,7 +218,7 @@ function nodeSheet(id) {
 // ---- dokunma eylemleri ----
 const ACT = {
   // a tip leads to the screen where the upgrade is done (from the result screen, too)
-  go(arg) { const [a, b] = arg.split(":"); if (B) ACT.bdone(); closeSheet(); ACT[a](b); },
+  go(arg) { const [a, ...b] = arg.split(":"); if (B) ACT.bdone(); closeSheet(); ACT[a](b.join(":")); },
   tab(t) { S.tab = t; closeSheet(); render(); $("view").scrollTop = 0; toCamp(); },
   up(k) {
     const lv = S.b[k], cost = buildCost(k);
@@ -248,6 +248,7 @@ const ACT = {
     pay(c); t.end = Date.now(); SND.play("star"); tick(); save();
   },
   blist() { openSheet(() => `<div class="stitle2">Buildings</div>${Object.keys(BUILDINGS).map(buildingCard).join("")}`); },
+  logintab() { ACT.tab("quests"); ACT.qtab("login"); },
   qtab(k) { qtab = k; render(); $("view").scrollTop = 0; },
   bsheet(k) { openSheet(() => buildingCard(k) + (k === "lab" ? researchHtml() : "")); },
   lab() { openSheet(() => buildingCard("lab") + researchHtml()); },
@@ -297,12 +298,13 @@ const ACT = {
         <div class="desc">Boons: ${bo.length ? bo.map(k => BOONS[k].name + (run.boons[k] > 1 ? " x" + run.boons[k] : "")).join(" · ") : "none yet"}</div></div>`;
       if (run.pick) return h + `<div class="desc">Pick a boon:</div>` + run.pick.map(k => `<button class="b teal full" style="margin-top:8px" data-act="exppick" data-arg="${k}"><b>${BOONS[k].name}</b><br><small>${BOONS[k].text}</small></button>`).join("");
       const f = run.f + 1;
+      if (run.open) h += `<div class="desc" style="color:#ff8a8a">The last fight was cut off. ${run.cuts ? "Starting again ends the run" : "You can retry it once"}</div>`;
       return h + `<div class="name" style="margin-top:8px">Floor ${f}/${EXP_FLOORS}${f % 5 ? "" : " · Boss"}</div>${enemyRows(expEnemies(f))}
         <button class="b full" style="margin-top:10px" data-act="expfight">Fight</button>
         <button class="b alt full" style="margin-top:8px" data-act="expquit">Leave and take the rewards (${costTxt(expReward(run.f))})</button>`;
     });
   },
-  expstart() { expCheck(); if (S.exp.runs <= 0 || S.exp.run) return; S.exp.runs--; S.exp.run = { f: 0, boons: {}, hp: {}, pick: null }; refreshSheet(); render(); save(); },
+  expstart() { expCheck(); if (S.exp.runs <= 0 || S.exp.run) return; S.exp.runs--; S.exp.run = { base: expBase(), f: 0, boons: {}, hp: {}, pick: null }; refreshSheet(); render(); save(); },
   expfight() { const run = S.exp.run; if (run && !run.pick) formSheet("exp", run.f + 1); },
   exppick(k) {
     const run = S.exp.run; if (!run || !run.pick || !run.pick.includes(k)) return;
@@ -335,6 +337,7 @@ const ACT = {
     refreshSheet(); if (S.tab !== "base") render(); save();
   },
   stage(n) { stageSheet(+n); },
+  night() { if (S.stage <= STAGE_COUNT) return; S.hard = !S.hard; S.region = REGIONS.indexOf(regionOf(Math.min(STAGE_COUNT, S.hard ? S.night + 1 : STAGE_COUNT))); render(); toCamp(); save(); if (S.hard && !S.night) toast("Nightmare: every camp is back and stronger"); },
   region(i) { S.region = +i; render(); $("view").scrollTop = 0; toCamp(); },
   node(id) { nodeSheet(id); },
   close() { closeSheet(); },
@@ -472,14 +475,30 @@ const ACT = {
   settings() {
     taps = 0;
     openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}</span><i></i></button>`).join("")}</div>
+      ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>Back up or move your save</span></button>`}
       <button class="rst" data-act="resetask">Delete all progress</button>`);
   },
   resetask() {
     openSheet(() => `<div class="stitle2">Delete all progress?</div><p class="note">Your heroes, buildings and gear are gone for good. This cannot be undone</p>
       <div class="hact"><button class="b alt" data-act="settings">Keep playing</button><button class="b" data-act="reset">Delete</button></div>`);
   },
+  savecode() {
+    const code = saveCode();   // drawn once, so a redraw does not change the text under the player's finger
+    openSheet(() => `<div class="stitle2">Save code</div><p class="note">This code holds your whole save. Keep it somewhere safe, or paste it into Last Clan on another phone</p>
+      <textarea id="svout" class="svc" readonly aria-label="Your save code">${code}</textarea><button class="b teal full" data-act="codecopy">Copy code</button>
+      <h2 style="margin-top:20px">Load a code</h2><textarea id="svin" class="svc" placeholder="Paste a save code here" aria-label="Save code to load"></textarea>
+      <p class="note">Loading replaces the progress on this phone</p><button class="b full" data-act="codeload">Load and replace</button>`);
+  },
+  codecopy() {
+    const t = $("svout"), old = () => { t.select(); document.execCommand("copy"); toast("Code copied"); };
+    if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(() => toast("Code copied"), old); else old();
+  },
+  codeload() {
+    const raw = readCode($("svin").value); if (!raw) return toast("This is not a valid save code");
+    store.setItem(SAVE_KEY, raw); load(); V.walkers = []; SND.applyOpts(); S.tab = "base"; closeSheet(); render(); save(); toast("Save loaded");
+  },
   opt(k) { S.opts[k] = !S.opts[k]; SND.init(); SND.applyOpts(); refreshSheet(); save(); },
-  reset() { if (store) store.removeItem(SAVE_KEY); S = newState(); fillNodes(); closeSheet(); render(); intro(); },
+  reset() { if (store) { store.removeItem(SAVE_KEY); store.removeItem(BAK_KEY); } S = newState(); fillNodes(); closeSheet(); render(); intro(); },
   bdone() { SND.music("base"); const post = B && B.post, arena = B && B.mode === "arena", exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled) return; SND.play("click"); ACT[b.dataset.act](b.dataset.arg); });

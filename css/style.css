@@ -448,3 +448,20 @@
   .tips { display: grid; gap: 6px; margin: 0 0 12px; text-align: left; } .tips > b { font-size: 13px; color: var(--champ); }
   .tips button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(226, 194, 122, .28); background: rgba(226, 194, 122, .08); color: var(--t1); font-size: 13px; line-height: 1.3; text-align: left; }
   .tips button i { font-style: normal; font-weight: 700; color: var(--champ); } #bresult .tips { margin-top: 14px; }
+
+  /* the close button stays above cards and is big enough for a thumb */
+  #sheetBox > .x { position: relative; z-index: 3; min-width: 44px; min-height: 44px; margin: -6px -10px -4px 0; }
+  #sheetBox:has(.hpage, .sm) > .x { position: absolute; margin: 0; min-width: 0; min-height: 0; }
+  /* first steps */
+  #guide:not([hidden]) { display: block; padding: 8px 12px; background: #1b1612; border-top: 1px solid rgba(226, 194, 122, .38); position: relative; z-index: 2; } #guide + #tabs { border-top-color: rgba(226, 194, 122, .14); }
+  #guide button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--champ); background: rgba(226, 194, 122, .12); color: var(--t1); text-align: left; }
+  #guide small { color: var(--t2); font-size: 12px; white-space: nowrap; } #guide b { flex: 1; font-size: 14px; } #guide i { font-style: normal; font-weight: 700; color: var(--champ); }
+  /* pause */
+  #bpause:not([hidden]) { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, .7); }
+  #bpause > div { width: 100%; max-width: 320px; display: grid; gap: 12px; padding: 20px; border-radius: 14px; background: var(--s1); border: 1px solid var(--edge2); text-align: center; } #bpause h2, #bpause .note { margin: 0; text-align: center; } #bpause h2 { display: block; } #bstop { font-weight: 900; letter-spacing: 1px; }
+  #btop .t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .svc { display: block; width: 100%; height: 88px; margin: 0 0 12px; padding: 10px; border-radius: 10px; border: 1px solid var(--edge2); background: #0f0e0c; color: var(--t1); font: 16px/1.3 ui-monospace, monospace; resize: none; user-select: text; -webkit-user-select: text; word-break: break-all; }
+  /* a phone on its side: the game is made for upright phones (the width keeps an open keyboard from counting) */
+  #turn { display: none; }
+  @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) { #turn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; position: fixed; inset: 0; z-index: 99; background: #0f0e0c; color: var(--t2); } #turn b { font: 800 28px var(--disp); color: var(--champ); } }
+  @media (max-width: 359px) { #btop { gap: 6px; } #btop .t { font-size: 12px; padding: 6px 8px; } #btop .b { padding: 6px 8px; min-width: 40px; } }
