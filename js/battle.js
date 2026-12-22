@@ -15,12 +15,14 @@ addEventListener("resize", () => { sizeBattle(); if (S.tab === "base" && $("vill
 
 // Asker sınıfları: Kılıççı > Nişancı > Muhafız > Kılıççı (karşı sınıfa +%50 hasar)
 const CLASS = { troop: "sword", troopGun: "gun", troopShield: "shield", raider: "sword", dog: "sword", boss: "sword", robot: "shield", sniper: "gun",
-  toxic: "shield", shade: "gun", warlord: "sword", violet: "sword", colossus: "shield" };
+  toxic: "shield", shade: "gun", warlord: "sword", violet: "sword", colossus: "shield",
+  frost: "sword", ash: "shield", oni: "sword", mirror: "sword", titan: "shield", emperor: "sword" };
 const BEATS = { sword: "gun", gun: "shield", shield: "sword" };
 // elements: fire > ice > wind > fire, light and shadow beat each other, steel is neutral. Strong +30%, weak -20%
 const ELEM = { fire: { name: "Fire", col: "#ff8a4a" }, ice: { name: "Ice", col: "#7ad8ff" }, wind: { name: "Wind", col: "#8dffa8" }, light: { name: "Light", col: "#ffe27a" }, shadow: { name: "Shadow", col: "#c09aff" }, steel: { name: "Steel", col: "#c4ccd8" } };
 const ELEM_OF = { miku: "shadow", kagari: "fire", iwao: "steel", hotaru: "light", shiden: "shadow", renji: "wind", yuki: "ice", goro: "steel",
-  raider: "fire", dog: "wind", robot: "steel", sniper: "ice", boss: "fire", toxic: "wind", shade: "shadow", warlord: "shadow", violet: "shadow", colossus: "steel" };
+  raider: "fire", dog: "wind", robot: "steel", sniper: "ice", boss: "fire", toxic: "wind", shade: "shadow", warlord: "shadow", violet: "shadow", colossus: "steel",
+  frost: "ice", ash: "fire", oni: "ice", mirror: "shadow", titan: "steel", emperor: "fire" };
 const ELEM_BEATS = { fire: ["ice"], ice: ["wind"], wind: ["fire"], light: ["shadow"], shadow: ["light"], steel: [] };
 const elemMul = (a, b) => { const x = ELEM_OF[a], y = ELEM_OF[b]; return !x || !y ? 1 : ELEM_BEATS[x].includes(y) ? 1.3 : ELEM_BEATS[y].includes(x) ? 0.8 : 1; };
 const elTag = k => ELEM_OF[k] ? `<span class="el" style="--c:${ELEM[ELEM_OF[k]].col}">${ELEM[ELEM_OF[k]].name}</span>` : "";
@@ -28,10 +30,11 @@ const weakTo = k => Object.keys(ELEM_BEATS).filter(e => ELEM_BEATS[e].includes(E
 const isTroop = u => u.kind.startsWith("troop");
 // speed decides who acts next: 100 = once per round, faster units get extra turns over a fight
 const SPD = { miku: 115, kagari: 104, iwao: 86, hotaru: 98, shiden: 124, renji: 120, yuki: 108, goro: 90,
-  raider: 102, dog: 122, robot: 82, sniper: 94, boss: 100, toxic: 92, shade: 112, warlord: 100, violet: 110, colossus: 100 };
+  raider: 102, dog: 122, robot: 82, sniper: 94, boss: 100, toxic: 92, shade: 112, warlord: 100, violet: 110, colossus: 100,
+  frost: 104, ash: 92, oni: 98, mirror: 115, titan: 84, emperor: 104 };
 // enemy toughness: every hit chips 1 (2 with a weak element); at 0 the enemy is Broken: skips its next turn and takes +50% damage
 // (simulated: with these values camp win rates stay close to the old engine)
-const TOUGH = u => u.kind === "colossus" ? 16 : u.boss ? 8 : u.isHero ? 5 : 4;
+const TOUGH = u => u.kind === "colossus" ? 16 : u.kind === "titan" ? 12 : u.boss ? 8 : u.isHero ? 5 : 4;
 
 function makeUnit(kind, side, hp, atk, x, y, extra = {}) {
   return Object.assign({ kind, side, hp, maxHp: hp, atk, x, y, ...COMBAT[kind], range: COMBAT[kind].range * BS, cd: Math.random() * 0.6, anim: -1, facing: side === "p" ? 1 : -1, energy: 0, spd: SPD[kind] || 100, av: 0,
@@ -46,7 +49,7 @@ const findHero = (id, side) => B.units.find(x => x.kind === id && x.isHero && x.
 
 // ---- 3x3 grid per side. cell = col * 3 + row, col 0 = back, col 2 = front ----
 const FRONT_FIRST = [7, 6, 8, 3, 5, 4, 1, 0, 2], BACK_FIRST = [1, 0, 2, 4, 3, 5, 7, 6, 8];
-const WIDE = ["boss", "warlord", "violet"];
+const WIDE = ["boss", "warlord", "violet", "oni", "mirror", "titan", "emperor"];
 const isRanged = k => COMBAT[k].range > 60;
 const colOf = cell => Math.floor(cell / 3);
 function cellXY(side, cell) {
@@ -124,7 +127,7 @@ function formSheet(kind, arg) {
     }
     const ts = new Set(team), bonds = BONDS.filter(b => ts.has(b.a) && ts.has(b.b));
     return `<div class="stitle2">Formation</div>
-      <div class="fgrid${kind === "arena" ? " arena" : kind === "stage" && arg > 12 ? " valley" : ""}"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div>
+      <div class="fgrid${kind === "arena" ? " arena" : kind === "stage" ? " " + regionOf(arg).key : ""}"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div>
         <div class="ffoes${foes.length > 3 ? " many" : ""}">${foes.map(e => `<img src="${ART.portrait(e.art || e.kind)}" alt="${e.name}">`).join("")}</div></div>
       <div class="desc" style="margin:8px 0 12px">${fsel ? `Tap a square to move ${HEROES[fsel].name}` : "Tap a hero, then a square. Melee heroes reach only the enemy front row"}</div>
       <div class="fsup"><div>${TROOPS.sword.icon}<b>${pct(tb.atk)}</b><small>Attack</small></div><div>${TROOPS.shield.icon}<b>${pct(tb.hp)}</b><small>HP</small></div><div>${TROOPS.gun.icon}<b>${pct(tb.ki)}</b><small>Ki gain</small></div></div>
@@ -298,6 +301,8 @@ function onHit(src, t) {
   if (!src || t.hp <= 0) return;
   if (src.kind === "toxic") { t.poison = 2; t.pStack = Math.min(3, (t.pStack || 0) + 1); t.pDmg = Math.max(t.pDmg || 0, src.atk * 0.15); }
   if (src.kind === "shade" && t.isHero && Math.random() < 0.25) { t.silence = 2; floatText(t.x, t.y - 90 * usc(t), "Silenced", "#c09aff", 13); }
+  if (src.kind === "frost" && t.isHero && Math.random() < 0.25) { pushTurn(t, 20); floatText(t.x, t.y - 90 * usc(t), "Slowed", "#7ad8ff", 13); }
+  if (src.kind === "ash") burnOn(t, src.atk * 0.08, 1);
 }
 const burnOn = (t, dps, s) => { if (t.hp > 0) { t.burn = Math.max(t.burn, s); t.burnDps = Math.max(t.burnDps, dps); } };
 const lowestRatio = list => list.reduce((a, b) => (a.hp / a.maxHp <= b.hp / b.maxHp ? a : b), list[0]);
@@ -437,7 +442,8 @@ function pickTarget(u) {
   return best;
 }
 // the look of each fighter's plain melee hit
-const MELEE = { miku: { k: "cut", col: "#ffc93c", core: "#140d1c", a: -0.6 }, renji: { k: "cut", col: "#58c4ee", a: 0.4 }, iwao: { k: "bash", col: "#3fe0d0" }, goro: { k: "bash", col: "#ff9a3a" }, robot: { k: "bash", col: "#ffb02e" }, colossus: { k: "bash", col: "#ff6a3a" }, dog: { k: "cut", col: "#b46aff", a: 0.8, s: 0.8 }, toxic: { k: "cut", col: "#7ddc3a" }, warlord: { k: "cut", col: "#5fc03a", s: 1.3 }, violet: { k: "cut", col: "#a24aff", s: 1.15 }, boss: { k: "cut", col: "#ff3a3a", s: 1.35 } };
+const MELEE = { miku: { k: "cut", col: "#ffc93c", core: "#140d1c", a: -0.6 }, renji: { k: "cut", col: "#58c4ee", a: 0.4 }, iwao: { k: "bash", col: "#3fe0d0" }, goro: { k: "bash", col: "#ff9a3a" }, robot: { k: "bash", col: "#ffb02e" }, colossus: { k: "bash", col: "#ff6a3a" }, dog: { k: "cut", col: "#b46aff", a: 0.8, s: 0.8 }, toxic: { k: "cut", col: "#7ddc3a" }, warlord: { k: "cut", col: "#5fc03a", s: 1.3 }, violet: { k: "cut", col: "#a24aff", s: 1.15 }, boss: { k: "cut", col: "#ff3a3a", s: 1.35 },
+  frost: { k: "cut", col: "#7ad8ff" }, ash: { k: "cut", col: "#ff8a3a" }, oni: { k: "cut", col: "#7ad8ff", s: 1.35 }, mirror: { k: "cut", col: "#ff3a4a", core: "#140d1c", s: 1.2 }, titan: { k: "bash", col: "#ff6a3a" }, emperor: { k: "cut", col: "#ff8a3a", s: 1.4 } };
 const meleeFx = (u, t) => addFx({ ...(MELEE[u.kind] || { k: "cut", col: "#ff6a4a" }), x: t.x, y: t.y - 36 * usc(t), dir: u.facing, dur: 0.34 });
 const SHOT_HIT = { fire: ["fireBoom", 0.45], ice: ["iceBreak", 0.4], light: ["lightPop", 0.4], kunai: ["spark", 0.28, "#b07aff"], bullet: ["spark", 0.25, "#ffc93c"] };
 function strike(u) {
@@ -505,7 +511,7 @@ function turnStep() {
   act(u, aiTarget(u));
 }
 // camp bosses: enrage below half HP, warn one round ahead, then hit the whole team every 3rd round
-const BOSS_MOVE = { boss: "Crimson Massacre", warlord: "Venom Rain", violet: "Shadow Veil" };
+const BOSS_MOVE = { boss: "Crimson Massacre", warlord: "Venom Rain", violet: "Shadow Veil", oni: "Avalanche", mirror: "Black Reflection", titan: "Siege Stomp", emperor: "Rain of Ash" };
 function bossMove(u) {
   if (!u.enraged && u.hp < u.maxHp / 2) { u.enraged = true; u.atk *= 1.35; castLabel(u, "ENRAGED!"); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff3a3a", r: 60 }); B.shake = 0.3; }
   if (B.round % 3 === 2 && u.warned !== B.round) { u.warned = B.round; floatText(u.x, u.y - 100 * usc(u), "Charging a big attack...", "#ff8a8a", 13); }
@@ -515,7 +521,10 @@ function bossMove(u) {
   for (const f of pSide()) {
     dmg(u, f, u.atk * 0.55, "#ff5a5a"); meleeFx(u, f);
     if (u.kind === "warlord") { f.burn = 2; f.burnDps = u.atk * 0.12; }
+    if (u.kind === "oni") pushTurn(f, 20);
+    if (u.kind === "emperor") { burnOn(f, u.atk * 0.12, 2); f.silence = 2; }
   }
+  if (u.kind === "mirror") { u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.08); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.6, col: "#ff3a4a", r: 50 }); }
   if (u.kind === "violet") { for (const f of pSide()) f.silence = 2; B.st.e.shield = 2; for (const e of eSide()) addFx({ k: "ring", x: e.x, y: e.y, dur: 0.6, col: "#b46aff", r: 40 }); }
   return true;
 }
@@ -609,8 +618,8 @@ function drawBattle() {
   if (B.cam) { const s = 1 + B.cam.k * Math.sin(Math.PI * B.cam.t / B.cam.dur); c.translate(B.cam.x, B.cam.y); c.scale(s, s); c.translate(-B.cam.x, -B.cam.y); }
   if (B.shake > 0) { const a = Math.min(1, B.shake / 0.3) * 9; c.translate((Math.random() - 0.5) * a + (B.shakeDir || 0) * a * 0.4, (Math.random() - 0.5) * a * 0.7); }
   const arena = B.mode === "arena";
-  const valley = B.stage > 12;
-  const bg = ART.BG[arena ? "arena" : valley ? "valley" : "waste"], painted = bg.complete && bg.naturalWidth > 0;
+  const zone = regionOf(B.stage || 1).key, valley = zone === "valley";
+  const bg = ART.BG[arena ? "arena" : zone], painted = bg.complete && bg.naturalWidth > 0;
   if (painted) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; c.drawImage(bg, (W - bw) / 2, (H - bh) / 2, bw, bh); } else {
   const sky = c.createLinearGradient(0, 0, 0, B.gTop); sky.addColorStop(0, arena ? "#10141e" : valley ? "#0e1410" : "#1e1012"); sky.addColorStop(1, arena ? "#3a4a6a" : valley ? "#3a5a2a" : "#8a4a2a");
   c.fillStyle = sky; c.fillRect(-10, -10, W + 20, B.gTop + 10);
@@ -627,7 +636,7 @@ function drawBattle() {
   if (valley) { for (let i = 0; i < 4; i++) { const mx = ((B.time * 12 + i * 260) % (W + 400)) - 200, my = B.gTop + 20 + i * (B.gBot - B.gTop) / 4;
     const mg = c.createRadialGradient(mx, my, 10, mx, my, 160); mg.addColorStop(0, "#d8fff422"); mg.addColorStop(1, "#d8fff400"); c.fillStyle = mg; c.fillRect(mx - 160, my - 160, 320, 320); } }
   if (!painted) c.fillStyle = valley ? "#26301e" : "#3a2c20"; if (!painted) for (const d of B.debris) { c.beginPath(); c.ellipse(d.x * W, B.gTop + d.y * (H - B.gTop - 120), d.r * 2, d.r, 0, 0, ART.TAU); c.fill(); }
-  { const col = arena ? "#ffc8dc" : valley ? "#b8ffe8" : "#ffd08a"; c.save(); c.globalCompositeOperation = "lighter";
+  { const col = arena ? "#ffc8dc" : valley ? "#b8ffe8" : zone === "snow" ? "#e8f6ff" : "#ffd08a"; c.save(); c.globalCompositeOperation = "lighter";
     for (const m of B.amb) { c.globalAlpha = 0.35 + 0.35 * Math.sin(B.time * 2 + m.ph); ART.glowDot(c, m.x, m.y, m.r, col); } c.restore(); }
   if (B.dim) { const d = B.dim; c.fillStyle = `rgba(4,5,10,${0.6 * Math.max(0, Math.min(1, d.t / 0.25, (d.dur - d.t) / 0.4))})`; c.fillRect(-20, -20, W + 40, H + 40); }
   for (const sd of ["p", "e"]) for (let i = 0; i < 9; i++) { const [x, y] = cellXY(sd, i); c.fillStyle = "#ffffff0a"; c.strokeStyle = "#ffffff1c"; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, 28, 10, 0, 0, ART.TAU); c.fill(); c.stroke(); }
@@ -768,7 +777,7 @@ function endBattle(win) {
   const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses(win);
   let html;
   if (B.mode === "boss") {
-    if (!S.story.colossus_after) B.post = "colossus_after";
+    if (!S.story.colossus_after) B.post = ["colossus_after"];
     const boss = B.units.find(u => u.kind === "colossus"), dealt = Math.round(B.bossMax - Math.max(0, boss.hp));
     S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt); S.wboss.prog = (S.wboss.prog || 0) + dealt / B.bossMax;
     html = `<h2 class="rt">${win ? "Colossus destroyed" : "Event battle over"}</h2><div>Damage dealt: <b>${fmt(dealt)}</b> (${Math.round(dealt / B.bossMax * 100)}% of its HP)</div>
@@ -822,10 +831,10 @@ function endBattle(win) {
         <div class="desc">${alive ? "✅" : "❌"} At most one hero fell · ${B.round <= STAR_ROUNDS ? "✅" : "❌"} Won within ${STAR_ROUNDS} rounds${stars > best && best ? " · new best" : ""}</div>${rwChips(rw)}`;
       qAdd("win");
       const drops = [];
-      if (!replay) { drops.push(dropItem(n, 0)); if (n % 5 === 0) drops.push(dropItem(n, 0.25, 1)); }
+      if (!replay) { drops.push(dropItem(n, 0)); if (isBossCamp(n)) drops.push(dropItem(n, 0.25, 1)); }
       else if (Math.random() < 0.5) drops.push(dropItem(n, 0));
       if (drops.length) extra += `<div style="text-align:left;margin-top:10px">${drops.map(it => itemRow(it)).join("")}</div>`;
-      extra += `<div class="desc" style="margin-top:6px">${giveShards(replay ? 1 : n % 5 === 0 ? 5 : 2)}</div>`;
+      extra += `<div class="desc" style="margin-top:6px">${giveShards(replay ? 1 : isBossCamp(n) ? 5 : 2)}</div>`;
       if (!replay) {
         extra += `<div class="desc" style="margin-top:6px">${giveBoost(isBossCamp(n) ? { 120: 1 } : { 30: 1 })}</div>`;
         S.stage = n + 1;
@@ -833,9 +842,9 @@ function endBattle(win) {
         const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
         if (unlock) { S.heroes[unlock] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(unlock);
           extra += `<div class="row" style="justify-content:center;margin:12px 0">${avatar(unlock)}<div style="text-align:left"><div class="name">${HEROES[unlock].name} joined the clan</div><div class="desc">${HEROES[unlock].bio}</div></div></div>`; }
-        if (n === 12) S.region = 1;
-        if (n === 12) extra += `<div class="desc" style="color:#7dff8c">New region unlocked: The Poison Valley</div>`;
-        if (n === STAGE_COUNT) extra += `<div class="desc">You cleared every camp! (More coming soon)</div>`;
+        const nr = REGIONS.findIndex(r => r.from === n + 1);
+        if (nr > 0) { S.region = nr; extra += `<div class="desc" style="color:#7dff8c">New region unlocked: ${REGIONS[nr].name}</div>`; }
+        if (n === STAGE_COUNT) extra += `<div class="desc">You cleared every camp</div>`;
       }
       html = `<h2 class="rt">Victory</h2>${extra}<div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`;
     } else { addEnergy(Math.floor(enCost(B.stage) / 2)); html = `<h2 class="rt">Defeat</h2><div class="desc">⚡${Math.floor(enCost(B.stage) / 2)} stamina refunded</div><div class="desc">Power up your heroes, train troops that counter the enemy, and use ults when Ki is full.</div><div class="desc" style="margin-top:6px">Troops lost: ${lost}</div>`; }

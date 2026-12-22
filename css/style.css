@@ -76,6 +76,7 @@
   #map { background: #14120f; border: 1px solid rgba(255,255,255,.09); border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
   #map::before { content: ""; position: absolute; inset: 0; background: url(../art/map-waste.jpg) center / cover; filter: saturate(.92) brightness(.92); }
   #map.valley::before { background-image: url(../art/map-valley.jpg); }
+  #map.snow::before { background-image: url(../art/map-snow.jpg); } #map.ash::before { background-image: url(../art/map-ash.jpg); }
   #map::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(12,14,22,.5)); }
   #map > * { position: absolute; z-index: 1; }
   .node img.mi { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 3px 2px #000c); pointer-events: none; }
@@ -336,7 +337,7 @@
   .foe > img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; } .foe b { display: block; margin: 6px 4px 2px; font-size: 12px; line-height: 1.2; min-height: 2.4em; } .foe small { display: block; font-size: 12px; line-height: 1.5; color: var(--t1); } .foe .wk { color: var(--champ); font-size: 11px; }
   .goals { margin: 12px 0; font-size: 13px; } .goals div { display: flex; align-items: center; gap: 8px; line-height: 1.7; } .goals span { font-size: 17px; color: #ffffff26; } .goals .on { color: var(--gold); }
   #sheetBox:has(.fgrid) { max-height: 94%; }
-  .fgrid { display: flex; gap: 12px; padding: 12px; border-radius: 16px; border: 1px solid var(--edge); background: linear-gradient(#0f0e0c73, #0f0e0c59), url(../art/bg-waste.jpg) center 80% / cover; } .fgrid.arena { background-image: linear-gradient(#0f0e0c73, #0f0e0c59), url(../art/bg-arena.jpg); } .fgrid.valley { background-image: linear-gradient(#0f0e0c73, #0f0e0c59), url(../art/bg-valley.jpg); }
+  .fgrid { display: flex; gap: 12px; padding: 12px; border-radius: 16px; border: 1px solid var(--edge); background: linear-gradient(#0f0e0c73, #0f0e0c59), url(../art/bg-waste.jpg) center 80% / cover; } .fgrid.arena { background-image: linear-gradient(#0f0e0c73, #0f0e0c59), url(../art/bg-arena.jpg); } .fgrid.valley { background-image: linear-gradient(#0f0e0c73, #0f0e0c59), url(../art/bg-valley.jpg); } .fgrid.snow { background-image: linear-gradient(#0f0e0c73, #0f0e0c59), url(../art/bg-snow.jpg); } .fgrid.ash { background-image: linear-gradient(#0f0e0c73, #0f0e0c59), url(../art/bg-ash.jpg); }
   .fside { flex: 1; } .fcols, .fcells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .fcols span { text-align: center; font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px #000; margin-bottom: 4px; }
   .fcells button { height: 72px; padding: 0; border: 1px solid #ffffff40; border-radius: 12px; background: #0f0e0c40; } .fcells .on { border: 2px solid var(--champ); background: #f1d28a33; } .fcells .free { border-style: dashed; border-color: #f1d28a99; } .fcells img { display: block; height: 64px; max-width: 100%; object-fit: contain; margin: 0 auto; filter: drop-shadow(0 4px 3px #0008); }
   .ffoes { display: flex; flex-direction: column; justify-content: center; gap: 8px; width: 56px; } .ffoes img { width: 56px; height: 56px; border-radius: 12px; border: 2px solid #e8483a; background: #2a1620; }

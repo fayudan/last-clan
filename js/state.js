@@ -85,7 +85,7 @@ function showLine() {
   // the speaker stands over the scene; while the narrator talks, the last one steps back into the dark
   const pic = who && `art/${who}${HEROES[who] ? "-big" : ""}.webp`;
   if (pic && $("stPic").getAttribute("src") !== pic) { $("stPic").src = pic; $("stPic").style.animation = "none"; $("stPic").offsetWidth; $("stPic").style.animation = ""; }
-  if (pic) $("stPic").hidden = false; $("story").classList.toggle("villain", !!who && !HEROES[who]);
+  if (pic) $("stPic").hidden = false; $("story").classList.toggle("villain", !!who && !HEROES[who] && who !== "takeru");
   $("stName").textContent = who ? (SPEAKERS[who] || HEROES[who].name) : "";
   $("stBox").classList.toggle("narr", !who);
   clearInterval(ST.typing); ST.full = text; let n = 0; $("stText").textContent = "";
@@ -126,18 +126,20 @@ function genRivals() {
 }
 
 // camp strength, fitted with real auto battles (araclar/kamp-ayar.js): the team you should have by then wins ~70% (the first four are easier)
-const CAMP_MUL = [1.8, 1.4, 2.8, 3, 3.9, 4, 5.8, 4.1, 5.5, 5.9, 5.9, 3.6, 5.6, 4.7, 8.9, 9.1, 8.5, 8.6, 9.2, 14, 17, 18, 20, 16];
+const CAMP_MUL = [1.8, 1.4, 2.8, 3, 3.9, 4, 5.8, 4.1, 5.5, 5.9, 5.9, 3.6, 5.6, 4.7, 8.9, 9.1, 8.5, 8.6, 9.2, 14, 17, 18, 20, 16,
+  16.5, 21, 18.5, 24, 25, 36, 19.5, 21.5, 28, 29, 23, 26, 29, 24, 38, 37, 46, 62, 34, 39, 32, 37, 36, 68];   // 25+: picked from a win-rate table, not the raw fit (it can run away where one round decides a fight)
 function stageEnemies(n) {
   const r = mulberry(n * 977);
-  const pool = n < 3 ? ["raider", "dog"] : n < 6 ? ["raider", "dog", "robot"] : n <= 12 ? ["raider", "dog", "robot", "sniper"] : ["toxic", "shade", "dog", "sniper", "toxic", "shade"];
+  const pool = n < 3 ? ["raider", "dog"] : n < 6 ? ["raider", "dog", "robot"] : n <= 12 ? ["raider", "dog", "robot", "sniper"] : n <= 24 ? ["toxic", "shade", "dog", "sniper", "toxic", "shade"] : n <= 36 ? ["frost", "frost", "shade", "sniper", "dog"] : ["ash", "ash", "robot", "shade", "frost"];
   const pick = () => pool[Math.floor(r() * pool.length)];
-  const list = n === 24 ? ["violet", "shade", "shade", "toxic", "toxic"] : n % 5 === 0 ? [n > 12 ? "warlord" : "boss", ...Array.from({ length: n < 10 ? 2 : n < 15 ? 3 : 4 }, pick)]
+  const top = { 30: "oni", 36: "mirror", 42: "titan", 48: "emperor" }[n];
+  const list = top ? [top, ...Array.from({ length: 4 }, pick)] : n > 24 ? Array.from({ length: 6 }, pick) : n === 24 ? ["violet", "shade", "shade", "toxic", "toxic"] : n % 5 === 0 ? [n > 12 ? "warlord" : "boss", ...Array.from({ length: n < 10 ? 2 : n < 15 ? 3 : 4 }, pick)]
                            : Array.from({ length: n === 1 ? 2 : n < 5 ? 3 : n < 8 ? 4 : n < 12 ? 5 : 6 }, pick);
   const hs = Math.pow(1.3, Math.min(n, 12) - 1) * Math.pow(1.09, Math.max(0, n - 12)), as = Math.pow(1.2, Math.min(n, 12) - 1) * Math.pow(1.06, Math.max(0, n - 12));
   // turn-based heroes fight without troops: scale later camps down (fitted by simulating ~75% wins at hero level ≈ camp number)
   const tb = (n <= 8 ? 1 : n <= 12 ? 0.72 : 0.34 * Math.pow(0.94, n - 15)) * (n > 8 && (n % 5 === 0 || n === 24) ? 0.9 : 1);
   const m = CAMP_MUL[n - 1] || 1, hm = Math.pow(m, 0.6) * (n < 5 ? 0.7 : 0.6), am = Math.pow(m, 1.4);   // less HP, harder hits: six a side must not drag on
-  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k, hp: Math.round(ENEMIES[k].hp * hs * tb * hm * (isBossCamp(n) ? (n === 10 ? 1 : 1.15) : 1)), atk: Math.round(ENEMIES[k].atk * as * tb * am * (isBossCamp(n) ? (n === 10 ? 0.88 : 1) : 1.3)) }));
+  return list.map(k => ({ kind: k, name: k === "boss" && n === 10 ? "Scarlet Fang" : ENEMIES[k].name, art: k === "boss" && n === 10 ? "fang" : k === "titan" ? "colossus" : k, hp: Math.round(ENEMIES[k].hp * hs * tb * hm * (isBossCamp(n) ? (n === 10 ? 1 : 1.15) : 1)), atk: Math.round(ENEMIES[k].atk * as * tb * am * (isBossCamp(n) ? (n === 10 ? 0.88 : 1) : 1.3)) }));
 }
 const stagePower = n => Math.round(stageEnemies(n).reduce((s, e) => s + unitPower(e.hp, e.atk), 0));
 // a first win is worth an hour of production (two for a boss), a replay five minutes
@@ -173,6 +175,9 @@ function load() {
   S.summon = Object.assign({ pity: 0, free: "", total: 0 }, S.summon); const ns = newState();
   for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {}; S.en = S.en || { v: EN_MAX, t: Date.now() }; S.stars = S.stars || {}; S.starChest = S.starChest || {}; S.tower = S.tower || { week: "", floor: 0, best: 0 }; S.exp = S.exp || newState().exp;
   S.arena = Object.assign(newState().arena, S.arena);
+  // camps won before a scene existed: the scene waits in the Story list; a save that had finished Camp 24 opens on the new region
+  for (const [k, , n] of SCENES) if (n && n < S.stage) S.story[k] = true;
+  if (S.stage > 24 && S.region === 1 && !S.stars[25]) S.region = 2;
   dailyCheck();
   fillNodes();
 }
@@ -182,7 +187,7 @@ const REAL_KEY = SAVE_KEY + ".real", inTest = () => !!(store && store.getItem(RE
 const CODE_HASH = 1862980287, codeOk = w => [...w.trim().toLowerCase()].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) | 0, 7) === CODE_HASH;
 function maxState() {
   const s = newState(), today = new Date().toDateString(), each = (o, v) => Object.fromEntries(Object.keys(o).map(k => [k, v]));
-  Object.assign(s, { test: true, seenIntro: true, res: { scrap: 9e8, food: 9e8, crystal: 99999 }, b: each(s.b, 20), boost: { 5: 99, 30: 99, 120: 99 }, stage: STAGE_COUNT + 1, region: 1,
+  Object.assign(s, { test: true, seenIntro: true, res: { scrap: 9e8, food: 9e8, crystal: 99999 }, b: each(s.b, 20), boost: { 5: 99, 30: 99, 120: 99 }, stage: STAGE_COUNT + 1, region: 3,
     research: each(TECH, 10), tlv: each(s.tlv, 20), troops: { sword: 105, gun: 100, shield: 100 }, en: { v: 999, t: Date.now() }, story: Object.fromEntries(SCENES.map(x => [x[0], true])), inv: [], itemSeq: 0, team: Object.keys(HEROES).slice(0, TEAM_MAX),
     stats: { wins: 500, ults: 500 }, summon: { pity: 0, free: "", total: 30 }, exp: { date: today, runs: 99, best: 0, run: null } });
   for (let n = 1; n <= STAGE_COUNT; n++) s.stars[n] = 3;

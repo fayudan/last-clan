@@ -144,14 +144,14 @@ const VIEWS = {
     // camps keep clear of the bars floating over the top and bottom of the map
     const my = y => (15 + (y - 7) * 0.8).toFixed(1), cur = S.stage - G.from, path = p => p.map(([x, y]) => x + "," + my(y)).join(" ");
     let h = `<div class="mtop"><div><div class="seg">${REGIONS.map((g, i) => { const lockd = S.stage < g.from;
-        return `<button class="${S.region === i ? "on" : ""}" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""}>${lockd ? "🔒 " : ""}${g.name}</button>`; }).join("")}</div>
+        return `<button class="${S.region === i ? "on" : ""}" data-act="region" data-arg="${i}" ${lockd ? "disabled" : ""} title="${g.name}">${lockd ? "🔒 " : ""}${g.short}</button>`; }).join("")}</div>
       <div class="mstars"><b>★ ${rs}/36</b>${STAR_CHEST.map((c, i) => { const got = S.starChest[S.region + "-" + i], ok = rs >= c.need;
         return `<button class="${got ? "got" : ok ? "ok" : ""}" data-act="starchest" data-arg="${S.region}-${i}" ${!got && ok ? "" : "disabled"}>${got ? "✅" : "🎁"} ${c.need}</button>`; }).join("")}</div>
       ${ev ? `<div class="mev">${ev.icon} <b>${ev.name}</b> ${ev.text}</div>` : ""}</div></div>
-      <div id="map" class="${S.region ? "valley" : ""}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${path(G.pos)}"/><polyline class="won" points="${path(G.pos.slice(0, Math.max(0, cur + 1)))}"/></svg>`;
+      <div id="map" class="${G.key}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${path(G.pos)}"/><polyline class="won" points="${path(G.pos.slice(0, Math.max(0, cur + 1)))}"/></svg>`;
     G.pos.forEach(([x, y], i) => {
       const n = G.from + i, cls = n < S.stage ? "done" : n === S.stage ? "cur" : "lock";
-      h += `<button class="node pic ${cls}" style="left:${x}%;top:${my(y)}%" data-act="stage" data-arg="${n}"><img class="mi" src="art/m-${n < S.stage ? "done" : n % 5 === 0 || n === 24 ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span>${S.stars[n] ? `<span class="st">${campStars(S.stars[n])}</span>` : ""}</button>`;
+      h += `<button class="node pic ${cls}" style="left:${x}%;top:${my(y)}%" data-act="stage" data-arg="${n}"><img class="mi" src="art/m-${n < S.stage ? "done" : isBossCamp(n) ? "boss" : "camp"}.webp" alt=""><span class="n">Camp ${n}</span>${S.stars[n] ? `<span class="st">${campStars(S.stars[n])}</span>` : ""}</button>`;
     });
     // Miku stands at the camp you are up to (the last camp once the region is cleared)
     const at = Math.min(S.stage, G.from + G.pos.length - 1) - G.from;
@@ -360,8 +360,8 @@ const ACT = {
     if (kind === "dungeon") return startDungeon(n);
     if (kind === "exp") return startExpedition();
     if (kind === "boss") return S.story.colossus ? startWorldBoss() : playStory("colossus", startWorldBoss);
-    const pre = STORY_PRE[n];
-    if (pre && !S.story[pre] && n === S.stage) playStory(pre, () => startBattle(n)); else startBattle(n);
+    const pre = n === S.stage ? (STORY_PRE[n] || []).filter(k => !S.story[k]) : [];
+    if (pre.length) playScenes(pre, () => startBattle(n)); else startBattle(n);
   },
   fcell(i) {
     i = +i; const cells = teamCells(battleTeam()), at = Object.keys(cells).find(id => cells[id] === i);
@@ -430,8 +430,8 @@ const ACT = {
   },
   storylist() {
     const seen = SCENES.filter(([k]) => S.story[k]).length;
-    openSheet(() => `<div class="stitle2">Story <span class="lv">${seen}/${SCENES.length} scenes</span></div><div class="scn">${SCENES.map(([k, bg, at, who]) => { const ok = S.story[k];
-      return `<button style="--bg:url(../art/bg-${bg}.jpg)" ${ok ? `data-act="replay" data-arg="${k}"` : "disabled"}>${ok ? `<img src="art/${who}${HEROES[who] ? "-big" : ""}.webp" alt="" loading="lazy">` : ""}<small>${at}</small><b>${ok ? STORY[k].title : "Not seen yet"}</b></button>`; }).join("")}</div>`);
+    openSheet(() => `<div class="stitle2">Story <span class="lv">${seen}/${SCENES.length} scenes</span></div><div class="scn">${SCENES.map(sc => { const [k, bg, , who] = sc, ok = S.story[k];
+      return `<button style="--bg:url(../art/bg-${bg}.jpg)" ${ok ? `data-act="replay" data-arg="${k}"` : "disabled"}>${ok ? `<img src="art/${who}${HEROES[who] ? "-big" : ""}.webp" alt="" loading="lazy">` : ""}<small>${sceneAt(sc)}</small><b>${ok ? STORY[k].title : "Not seen yet"}</b></button>`; }).join("")}</div>`);
   },
   replay(k) { closeSheet(); playStory(k); },
   login() {
@@ -477,7 +477,7 @@ const ACT = {
   },
   opt(k) { S.opts[k] = !S.opts[k]; SND.init(); SND.applyOpts(); refreshSheet(); save(); },
   reset() { if (store) store.removeItem(SAVE_KEY); S = newState(); fillNodes(); closeSheet(); render(); intro(); },
-  bdone() { SND.music("base"); const post = B && B.post, arena = B && B.mode === "arena", exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playStory(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
+  bdone() { SND.music("base"); const post = B && B.post, arena = B && B.mode === "arena", exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled) return; SND.play("click"); ACT[b.dataset.act](b.dataset.arg); });
 

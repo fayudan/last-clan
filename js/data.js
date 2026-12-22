@@ -46,12 +46,15 @@ const QUESTS = [
   { k: "ult",    text: "Use 3 ults in battle",          n: 3,  rw: { crystal: 10 } },
 ];
 
-// ---- Hikâye ---- (konuşan: kahraman adı, "boss" ya da null = anlatıcı)
-const SPEAKERS = { boss: "Crimson Mask", fang: "Scarlet Fang", warlord: "Venom Warlord", violet: "Violet Shadow", colossus: "Iron Colossus" };
+// ---- Hikâye ---- (konuşan: kahraman adı, düşman ya da null = anlatıcı)
+// The secret: the Kurogane seal is the lock on the Ashen Emperor's tomb. The Violet Shadow is Takeru, Miku's older brother: the seal chose her as heir,
+// so he opened the clan's gate to the Emperor's men. He is captured at Camp 24 and closes the tomb from inside at Camp 48.
+const SPEAKERS = { boss: "Crimson Mask", fang: "Scarlet Fang", warlord: "Venom Warlord", violet: "Violet Shadow", colossus: "Iron Colossus", takeru: "Takeru", oni: "White Oni", mirror: "Miku's Shadow", emperor: "Ashen Emperor" };
 const STORY = {
   intro: { title: "Ash and Pride", lines: [
     [null, "Ten years after the Great Collapse. The cities are ash, the sky the color of rust."],
     ["miku", "The Kurogane Clan... Once, anyone in these lands trembled at our name."],
+    ["miku", "Then one night the gate stood open, and everyone I loved burned. My parents. My brother Takeru."],
     ["miku", "Now only I remain. But a Kurogane never kneels."],
     ["kagari", "Trying to carry the whole world alone again, Miku?"],
     ["miku", "Kagari. What is the noble heir of Akagane doing in these ruins?"],
@@ -63,7 +66,7 @@ const STORY = {
   iwao: { title: "The Sworn Shield", lines: [
     [null, "In the raiders' camp, a giant of a man bound in chains..."],
     ["kagari", "Iwao?! I thought you were dead!"],
-    ["iwao", "My lord. My oath to Akagane still stands."],
+    ["iwao", "I held the bridge so you could run, my lord. They needed forty men to take me."],
     ["miku", "So this giant is your bodyguard. Not much of a talker, is he?"],
     ["iwao", "Words make no shield, daughter of Kurogane. I do."],
     ["miku", "Hm. I like that. Welcome, big guy."],
@@ -72,8 +75,8 @@ const STORY = {
     [null, "Hundreds of tiny lights appear in the dark. Fireflies... or drones?"],
     ["hotaru", "Wait! You have wounded. I can help."],
     ["miku", "Who are you? How did you survive out here alone?"],
-    ["hotaru", "Hotaru. My drones close wounds, and I look after myself. Long story."],
-    ["hotaru", "You're Miku, aren't you? The last ninja of Kurogane. I've heard your story."],
+    ["hotaru", "Hotaru. My drones close wounds, and I look after myself. The rest is a long story."],
+    ["hotaru", "You're Miku, aren't you? The last ninja of Kurogane. I've heard yours."],
     ["miku", "My story isn't over yet. Join us, and we'll write the ending together."],
     ["hotaru", "I was hoping you'd say that."],
   ] },
@@ -84,16 +87,60 @@ const STORY = {
     ["kagari", "Miku, don't let your rage blind you. We strike together."],
     ["boss", "Come then. I'll scatter your ashes to the wind!"],
   ] },
-  boss5_after: { title: "A Name", lines: [
-    ["boss", "I was... only a pawn. The one who gave the order... the Violet Shadow..."],
-    ["miku", "The Violet Shadow? Who is that? Talk!"],
-    [null, "The Crimson Mask breathed his last. But a name was enough to hunt."],
+  boss5_after: { title: "The Open Gate", lines: [
+    ["boss", "Heh... You think we broke in that night? Nobody can break the Kurogane gate."],
+    ["miku", "What are you saying?"],
+    ["boss", "It was open, girl. Someone opened it for us... from the inside. Ask... the Violet Shadow..."],
+    [null, "The Crimson Mask breathed his last. He left a name to hunt, and a question that would not let Miku sleep."],
+  ] },
+  shiden: { title: "Violet Lightning", lines: [
+    [null, "Among the rubble, a figure in a violet cloak raises his hands."],
+    ["shiden", "I don't want to fight. I... came to join your side."],
+    ["miku", "That cloak. That lightning. You're one of the Violet Shadow's men!"],
+    ["shiden", "I was. They call me Shiden. I know what happened that night, Miku."],
+    ["miku", "Then tell me who opened the gate."],
+    ["shiden", "If I say it now, you won't believe me, and you'll kill me. Let me earn it first."],
+    ["kagari", "We don't have to trust him. But we need what he knows."],
+    ["miku", "I'll be watching you, Shiden. One wrong move..."],
+    ["shiden", "...and you kill me. I know. Maybe I deserve it."],
+  ] },
+  goro8: { title: "Scrap King", lines: [
+    [null, "Behind the camp, a mountain of scrap. On top of it, a man is shouting at a raider robot."],
+    ["goro", "That arm is MINE! I built it, you walking toaster!"],
+    [null, "One rocket punch later, the robot is part of the mountain."],
+    ["goro", "Oh. An audience. Name's Goro. If it has bolts, I can fix it or break it."],
+    ["iwao", "Loud."],
+    ["goro", "Big! I like you too. Look, these raider machines? Not raider work. Every plate has an old imperial stamp."],
+    ["kagari", "Imperial? There hasn't been an empire here for three hundred years."],
+    ["goro", "Tell that to the robot. Light the Summon shrine if you need me. I'll hear it. I hear everything over my own voice."],
+  ] },
+  boss10: { title: "The Second Mask", lines: [
+    ["shiden", "I know this camp well. The Crimson Mask's brother runs it. Stronger, crueler."],
+    ["fang", "You killed my brother, Kurogane girl. I'll take your face for my wall."],
+    ["iwao", "I'll stand in front."],
+    ["hotaru", "And I've got your backs. Nobody falls today."],
+    ["miku", "For Kurogane. Forward!"],
   ] },
   boss10_after: { title: "Ash and Iron", lines: [
-    ["fang", "Laugh while you can... The Violet Shadow already knows your name."],
-    ["shiden", "He isn't lying. Every camp we burn, the fortress hears about it."],
-    ["miku", "Good. Let him hear. Let him lose sleep the way I did."],
-    [null, "Scarlet Fang's camp is silent. Only two camps of the Wastelands remain."],
+    ["fang", "At least I fought for my brother. Would yours... do the same?"],
+    ["miku", "My brother died that night."],
+    ["fang", "Hah... hahaha... Is that what he told you?"],
+    [null, "Scarlet Fang says nothing more. Shiden looks away, and only Hotaru notices."],
+    ["miku", "Every one of them dies laughing at me. Let's move. Two camps left in the Wastelands."],
+  ] },
+  end12: { title: "To the North", lines: [
+    [null, "The last camp of the Wastelands has fallen. In its strongroom lies a bolt of black iron as long as a spear."],
+    ["miku", "The bolt of our gate. It isn't broken. It isn't even scratched. Someone lifted it out."],
+    ["kagari", "Only a Kurogane could have been standing on that side of the door."],
+    ["miku", "...Then the Violet Shadow will tell me which one."],
+    ["shiden", "His fortress lies north, beyond the Poison Valley."],
+    [null, "The road north begins in the Poison Valley... (Map → The Poison Valley)"],
+  ] },
+  valley13: { title: "The Poison Valley", lines: [
+    [null, "Green mist crawls between dead trees. Somewhere in it, something growls."],
+    ["shiden", "Breathe through your masks. This mist eats lungs."],
+    ["hotaru", "My drones can filter it around us. For a while, anyway."],
+    ["miku", "Then we move fast. The Violet Shadow is waiting at the end of this valley."],
   ] },
   boss15: { title: "Green Teeth", lines: [
     [null, "A hulking figure in a green oni mask blocks the path, bubbling vials hanging from his belt."],
@@ -108,16 +155,235 @@ const STORY = {
     ["kagari", "He ran. Cowards with armies are the most dangerous kind."],
     ["miku", "Then we'll be ready for his whole army. The bridge, then."],
   ] },
+  renji16: { title: "A Friendly Wind", lines: [
+    [null, "The mist parts for a moment. Someone is sitting on a dead branch, eating a rice ball."],
+    ["renji", "Four shadow ninjas behind you. Well. There were four."],
+    ["miku", "You killed them without a sound?"],
+    ["renji", "I laughed a little. Renji, wandering swordsman. I follow the wind, and lately it all blows north."],
+    ["renji", "Free warning: the fortress up there stands on burnt ground. Old burnt ground. You might recognize it."],
+    ["miku", "Wait. What do you mean?"],
+    ["renji", "Call me at the Summon shrine if the wind turns bad!"],
+    [null, "The branch is empty. Only a few grains of rice remain."],
+  ] },
+  truth18: { title: "What Shiden Saw", lines: [
+    [null, "Night. The fire is low. Shiden sits down across from Miku and puts his blade on the ground between them."],
+    ["shiden", "I was nine. The Violet Shadow's men raised me. That night they gave me a lantern and told me to signal when the gate opened."],
+    ["shiden", "So I watched the gate. I saw who lifted the bolt. He wore your crest, Miku. On his back, like a son of the house."],
+    ["miku", "A Kurogane burned Kurogane? You're lying."],
+    ["shiden", "I raised the lantern. That part is mine, and I have carried it for ten years. The face, you have to see for yourself."],
+    [null, "Miku picks up his blade. For a long moment, nobody breathes. Then she hands it back to him, handle first."],
+    ["miku", "You were nine. He wasn't. Walk in front of me tomorrow, Shiden. Not because I doubt you. Because you know the way."],
+  ] },
+  hotaru19: { title: "The Long Story", lines: [
+    ["miku", "You said it was a long story. We have until sunrise."],
+    ["hotaru", "I was a field medic. For the other side. I patched up raiders and never asked where the burns came from."],
+    ["hotaru", "One day they brought in a village instead of soldiers. I took my drones and walked out."],
+    ["hotaru", "A dying woman there told me a girl had escaped the Kurogane fire. I've been looking for you ever since."],
+    ["miku", "Why?"],
+    ["hotaru", "Because I wanted to save one person from that night. Just one."],
+    ["miku", "...You're a little late. But you're here."],
+  ] },
+  boss20: { title: "The Venom Warlord", lines: [
+    ["shiden", "The Venom Warlord guards the only bridge to the fortress."],
+    ["iwao", "Then the bridge is ours."],
+    ["warlord", "You should turn back, girl. He asked me to frighten you, not to kill you. I never understood why."],
+    ["kagari", "Poison burns too. Let's light the way open."],
+  ] },
   boss20_after: { title: "The Bridge Falls", lines: [
     ["warlord", "Impossible... The mist... should have..."],
     ["hotaru", "My drones have been cleaning the air for days. Your poison stopped working on us."],
     ["shiden", "Past this bridge there is nothing but the fortress. And him."],
     ["miku", "Four more camps. Then it ends where it began."],
   ] },
+  home22: { title: "Burnt Ground", lines: [
+    [null, "Under the black walls of the fortress, Miku stops. There is a stump here, and a child's height marked on it with a knife."],
+    ["miku", "This was our cherry tree. This is our courtyard. He built his fortress on top of my home."],
+    ["kagari", "Two rows of marks. Whose is the taller one?"],
+    ["miku", "Takeru's. He always let me stand on my toes."],
+    [null, "Next to the taller row, a new mark. The cut is fresh."],
+    ["shiden", "Miku..."],
+    ["miku", "Don't. Not one word. Let's go inside."],
+  ] },
+  boss24: { title: "The Violet Shadow", lines: [
+    [null, "At the top of the black fortress, a figure in violet waits, lightning crawling over his blade."],
+    ["violet", "So the last Kurogane finally comes home. You've grown. You don't need to stand on your toes anymore."],
+    ["miku", "Take off the mask."],
+    ["violet", "Take it from me."],
+    ["shiden", "I finally chose the right side. You taught me what the wrong one looks like."],
+    ["kagari", "Together, Miku. Like we swore."],
+  ] },
+  end24: { title: "Under the Mask", lines: [
+    [null, "The mask cracks in two and falls. Golden hair. Amber eyes. A face from a grave Miku dug herself."],
+    ["takeru", "Hello, little sister."],
+    ["miku", "I buried you. I buried an empty coat and cried over it for ten years."],
+    ["takeru", "I was the eldest. I bled for that clan. And the seal chose you, a child who couldn't even lift the sword."],
+    ["takeru", "A voice under the mountain promised me the seal if I opened the gate. I thought they would only take it. I didn't know about the fire."],
+    ["miku", "You knew by morning. And you put on the mask anyway."],
+    [null, "Her blade stops a finger from his throat. It stays there for a long time."],
+    ["miku", "Tie him up. Death is too easy. He is going to help me fix this."],
+    ["takeru", "You can't. I was only keeping his chains warm. Now that I've lost... he is waking up."],
+    [null, "Far to the north, under the ice, something opens one ember eye. The road goes on. (Map → The Frozen North)"],
+  ] },
+  north25: { title: "The Lock", lines: [
+    [null, "Snow. The mark on Miku's hand has been burning since the fortress fell."],
+    ["miku", "Talk, Takeru. Who is waking up?"],
+    ["takeru", "The Ashen Emperor. Three hundred years ago he tried to burn the world and rule what was left. Our ancestors locked him under his own throne."],
+    ["takeru", "The Kurogane seal isn't a treasure, Miku. It's the lock. When our clan died, it cracked. That was the Great Collapse."],
+    ["kagari", "The cities, the sky, all of it... because one gate was opened."],
+    ["takeru", "Yes. Because I opened it."],
+    ["miku", "Then where do we mend a broken lock?"],
+    ["takeru", "Where it was forged. The ice clan, at the end of the Frozen North. If any of them are left."],
+  ] },
+  yuki26: { title: "The Last Snow", lines: [
+    [null, "An ice needle lands between Miku's feet. Another one points at Takeru's heart."],
+    ["yuki", "Leave the one in chains. The rest of you may go home."],
+    ["miku", "He's my prisoner. Get in line."],
+    ["yuki", "...That mark on your hand. You carry the seal. My grandmother made it."],
+    ["yuki", "I am Yuki. My clan guarded the forge until our own captain sold it to the voice under the ice. Now he wears a white mask."],
+    ["shiden", "A traitor from the inside. It seems he only knows one trick."],
+    ["yuki", "I will show you the way. When you need my needles in a fight, call me at the Summon shrine."],
+  ] },
+  whisper28: { title: "The Whisper", lines: [
+    [null, "Miku wakes up standing in the snow, her sword drawn. She does not remember getting up."],
+    ["mirror", "You were so close. One small cut, and he would have paid for everything."],
+    ["miku", "Who's there?"],
+    ["mirror", "The only one who was with you all those ten years. When you were hungry. When you hated. I kept you warm."],
+    ["kagari", "Miku? Who are you talking to? Why are you standing over Takeru's tent?"],
+    ["miku", "...Nobody. Go back to sleep."],
+    [null, "The mark on her hand has turned from red to black."],
+  ] },
+  boss30: { title: "White Oni", lines: [
+    [null, "A frozen gate. In front of it, a general in white armor, and a hundred soldiers under the snow behind him."],
+    ["oni", "Little Yuki brought guests. Your grandmother begged too, at the end."],
+    ["yuki", "She did not beg. She was counting how many of you she had already hit."],
+    ["oni", "The Emperor pays his debts. What does your clan pay you, last one?"],
+    ["iwao", "I have met many men who sold their oath. All of them were hollow when you hit them."],
+    ["miku", "Then let's hear how this one sounds."],
+  ] },
+  boss30_after: { title: "The Cold Forge", lines: [
+    ["oni", "Mend it if you like... The lock was never the weak part. It is the one who carries it..."],
+    [null, "Behind the gate the old forge stands dark. Yuki puts her hand on the anvil and closes her eyes."],
+    ["yuki", "I can hold the crack together. But the seal has fed on ten years of hate. Something is living in it now."],
+    ["hotaru", "Something with Miku's voice. I heard her talking in her sleep. Two voices, one mouth."],
+    ["yuki", "At the top of the glacier there is a mirror lake. The seal shows its bearer there as she is. Then one of them walks back down."],
+  ] },
+  renji32: { title: "Bad Wind", lines: [
+    ["renji", "Found you! You people are terrible at being followed. Everyone can do it."],
+    ["miku", "Renji. You're not laughing."],
+    ["renji", "No. The wind turned. There's an army coming out of the ground in the old capital. Empty armor, marching. Thousands."],
+    ["shiden", "The imperial army. The one that vanished with him."],
+    ["renji", "They aren't attacking anyone yet. They're just building a road. It leads straight to your shelter, Miku."],
+    ["miku", "Then we finish this climb, and we meet them on that road."],
+  ] },
+  takeru34: { title: "Two Rows of Marks", lines: [
+    [null, "The last camp before the lake. Miku throws a blanket at the prisoner without looking at him."],
+    ["takeru", "I went back every year, you know. To that tree. I cut your mark where I thought you'd be."],
+    ["miku", "Were you ever right?"],
+    ["takeru", "Never. You were always taller."],
+    ["miku", "I don't forgive you."],
+    ["takeru", "I know. I didn't ask. I only want to be useful once, before the end."],
+    [null, "She doesn't answer. But that night, she loosens the chain by one link."],
+  ] },
+  boss36: { title: "Mirror Lake", lines: [
+    [null, "The ice is black and perfectly still. Miku looks down. The one looking back at her has white hair, and smiles first."],
+    ["mirror", "Finally, face to face. Give me the hand with the seal. I'll do what you're too soft to do."],
+    ["miku", "Kill Takeru?"],
+    ["mirror", "Takeru. Shiden. The healer who patched up raiders. Everyone who was on the wrong side of that night."],
+    ["kagari", "Miku! We're here. All of us."],
+    ["mirror", "They will leave you too, last one. They always do."],
+    ["miku", "Then I'd better not be last. Everyone, with me!"],
+  ] },
+  end36: { title: "Not the Last", lines: [
+    [null, "The shadow kneels on the ice. Miku lowers her sword and sits down in front of her."],
+    ["mirror", "What are you waiting for? Finish it. That's how we survive."],
+    ["miku", "It is. You got a little girl through ten winters. I never thanked you."],
+    ["mirror", "...I'm so tired of being angry."],
+    ["miku", "I know. Come home. I'll carry it from here, and I won't be carrying it alone."],
+    [null, "Two hands touch the ice from both sides. The black drains out of the seal, and for the first time it shines gold."],
+    ["yuki", "The lock is whole. Now somebody has to go and close the door."],
+    [null, "South, over the old capital, the sky begins to glow. (Map → The Ashen Throne)"],
+  ] },
+  ash37: { title: "The Empty Army", lines: [
+    [null, "The old capital. It is snowing here too, but the flakes are warm and grey."],
+    ["hotaru", "It's ash. All of it. My drones say this city has been burning for three hundred years."],
+    ["iwao", "Armor on the road. Standing. Nobody inside."],
+    ["takeru", "They gave him their names so they would live forever. This is what he made of the promise."],
+    ["miku", "Then we'll do them a favor. Forward."],
+  ] },
+  goro39: { title: "Road Block", lines: [
+    [null, "The imperial road is blocked by a wall of scrap forty feet high. Someone on top of it is singing, badly."],
+    ["goro", "Took you long enough! Nobody marches on my favorite shelter. I've been stacking since Tuesday."],
+    ["kagari", "You stopped an army with garbage?"],
+    ["goro", "Scrap! It's called scrap! And bad news: they woke up the big one. Not the rusty Colossus you play with. A new one, right out of the box."],
+    ["iwao", "How big?"],
+    ["goro", "You know how you feel next to normal people? Like that. But for you."],
+  ] },
+  oath41: { title: "The Oath", lines: [
+    [null, "The night before the palace gates. Kagari lights a small flame in his palm, the way he did ten years ago."],
+    ["kagari", "I never told you why I swore that oath. Akagane saw the smoke that night. My father said it wasn't our war."],
+    ["miku", "...You were a boy, Kagari."],
+    ["kagari", "I was the heir. So I ran toward the fire alone, and I found you. I swore that nobody would ever watch you burn again."],
+    ["miku", "Then hear mine. When this is over, there will be no last Kurogane and no lost Akagane. One gate. Open to both."],
+    ["iwao", "And one shield."],
+    ["kagari", "I thought you were asleep!"],
+  ] },
+  boss42: { title: "Fresh out of the Box", lines: [
+    [null, "The palace gate opens by itself. It is not a gate. It is a pair of feet."],
+    ["colossus", "UNIT TWO ONLINE. ORDER RECEIVED THREE HUNDRED YEARS AGO. ORDER STILL VALID."],
+    ["goro", "Look at those joints! No rust at all! Can I keep the head?"],
+    ["shiden", "Stay out of its shadow and hit the knees."],
+    ["miku", "You heard them. Knees first. The head goes to Goro."],
+  ] },
+  boss42_after: { title: "His Voice", lines: [
+    [null, "The machine falls and the whole street jumps. Out of its broken chest comes a voice that isn't a machine's."],
+    ["emperor", "The key, brought to my door. By the same hand that turned it once. Well done, Takeru."],
+    ["takeru", "I'm not yours anymore."],
+    ["emperor", "You opened one gate out of envy. You will open the next one out of love. It makes no difference to a gate."],
+    ["miku", "Don't listen to him. That's how he gets in."],
+  ] },
+  takeru45: { title: "What a Lock Needs", lines: [
+    ["yuki", "There is something I should have told you at the forge. The first time, the tomb was not closed from the outside."],
+    ["miku", "What does that mean?"],
+    ["yuki", "Someone of Kurogane blood stayed in there with him. A lock needs someone to turn it. From inside."],
+    [null, "Nobody speaks. Miku looks at the golden mark on her hand, and then she laughs."],
+    ["miku", "So that's why it chooses someone. Good. At least I know the plan now."],
+    [null, "Takeru looks at the same mark. He doesn't laugh. And he doesn't say anything, either."],
+  ] },
+  boss48: { title: "The Ashen Emperor", lines: [
+    [null, "The throne hall has no roof. On the throne sits a man of cracked gold, and the ash falls upward around him."],
+    ["emperor", "Every clan ends. I only asked yours to go first. Kneel, last Kurogane, and I will let you be the last forever."],
+    ["miku", "You keep calling me that. Count again."],
+    ["kagari", "Akagane is here."],
+    ["iwao", "The shield is here."],
+    ["hotaru", "One healer. Formerly on the wrong side."],
+    ["shiden", "One lantern boy. Same."],
+    ["miku", "And a Kurogane never kneels. Let's end this!"],
+  ] },
+  end48: { title: "The Gate", lines: [
+    [null, "The Emperor falls back through the floor of his own throne, into the dark. The tomb door hangs open behind him."],
+    ["miku", "Kagari. Take care of the shelter. Someone has to turn the lock from—"],
+    [null, "A hand catches her wrist. The seal slides from her skin to his like it was always meant to know them both."],
+    ["takeru", "You used to stand on your toes to reach me. Let me do the reaching this time."],
+    ["miku", "Takeru, no. No! I haven't forgiven you yet! You don't get to leave before that!"],
+    ["takeru", "Then stay angry with me a little longer. I opened a gate once, Miku. Let me be the one who closes it."],
+    [null, "The door shuts without a sound. A golden seal burns on the stone, and goes out. Over the capital, the ash stops falling."],
+  ] },
+  epilogue: { title: "The First Clan", lines: [
+    [null, "Spring. Where the black fortress stood there is a courtyard again, and a gate of black iron. It is open."],
+    ["goro", "Hinges by me. Guaranteed three hundred years. Four if you oil them."],
+    ["yuki", "You cannot count."],
+    ["renji", "Smell that? The wind smells like rice. I think I'll stay until lunch. Or a year."],
+    ["hotaru", "Forty new people at the gate this morning. Three of them asked if this is where the last clan lives."],
+    ["miku", "What did you tell them?"],
+    ["kagari", "That they were three hundred names too late. It's the first one now."],
+    [null, "By the gate, a young cherry tree. On its trunk are two rows of marks. The taller one is already far above Miku's head."],
+    ["miku", "...You win, big brother. I forgive you."],
+    [null, "The Endless Tower, the Expedition and the weekly Colossus are still waiting. Thank you for playing."],
+  ] },
   colossus: { title: "Iron Colossus", lines: [
     [null, "The ground shakes. Something enormous walks out of the old factory ruins, red eyes burning."],
     ["colossus", "TARGETS DETECTED. CLAN SIGNATURE: KUROGANE. ORDER: ERASE."],
-    ["shiden", "A war machine from before the fall. The Violet Shadow woke it up to hunt us."],
+    ["shiden", "A war machine from before the fall. The Violet Shadow found it, but he never built it. Someone much older did."],
     ["iwao", "It is made of iron. So is my will."],
     ["miku", "We don't need to beat it in one day. Hit it hard, pull back, and come back stronger."],
   ] },
@@ -126,61 +392,21 @@ const STORY = {
     ["hotaru", "It's repairing itself. It will be back next week."],
     ["kagari", "So will we. Every week, a little stronger."],
   ] },
-  shiden: { title: "Violet Lightning", lines: [
-    [null, "Among the rubble, a figure in a violet cloak raises his hands."],
-    ["shiden", "I don't want to fight. I... came to join your side."],
-    ["miku", "That cloak. That lightning. You're one of the Violet Shadow's men!"],
-    ["shiden", "I was. They call me Shiden. I know what happened that night, Miku. All of it."],
-    ["kagari", "We don't have to trust him. But we need what he knows."],
-    ["miku", "I'll be watching you, Shiden. One wrong move..."],
-    ["shiden", "...and you kill me. I know. Maybe I deserve it."],
-  ] },
-  boss10: { title: "The Second Mask", lines: [
-    ["shiden", "I know this camp well. The Crimson Mask's brother runs it. Stronger, crueler."],
-    ["fang", "You killed my brother, Kurogane girl. I'll take your face for my wall."],
-    ["iwao", "I'll stand in front."],
-    ["hotaru", "And I've got your backs. Nobody falls today."],
-    ["miku", "For Kurogane. Forward!"],
-  ] },
-  end12: { title: "To the North", lines: [
-    [null, "The last camp of the Wastelands has fallen."],
-    ["shiden", "The Violet Shadow's fortress lies north, beyond the Poison Valley."],
-    ["miku", "Then we go north. My clan's story will either end there or begin again."],
-    [null, "The road north begins in the Poison Valley... (Map → The Poison Valley)"],
-  ] },
-  valley13: { title: "The Poison Valley", lines: [
-    [null, "Green mist crawls between dead trees. Somewhere in it, something growls."],
-    ["shiden", "Breathe through your masks. This mist eats lungs."],
-    ["hotaru", "My drones can filter it around us. For a while, anyway."],
-    ["miku", "Then we move fast. The Violet Shadow is waiting at the end of this valley."],
-  ] },
-  boss20: { title: "The Venom Warlord", lines: [
-    ["shiden", "The Venom Warlord guards the only bridge to the fortress."],
-    ["iwao", "Then the bridge is ours."],
-    ["kagari", "Poison burns too. Let's light the way open."],
-  ] },
-  boss24: { title: "The Violet Shadow", lines: [
-    [null, "At the top of the black fortress, a figure in violet waits, lightning crawling over his blade."],
-    ["violet", "So the last Kurogane finally comes home... to die where her clan did."],
-    ["miku", "You burned my clan. Tonight I return the favor."],
-    ["violet", "Shiden. Traitor. I will deal with you after her."],
-    ["shiden", "Not this time. I finally chose the right side."],
-    ["kagari", "Together, Miku. Like we swore."],
-  ] },
-  end24: { title: "Dawn", lines: [
-    [null, "The Violet Shadow falls. For the first time in ten years, the mist begins to thin."],
-    ["miku", "Kurogane... it's done. But I'm not the last anymore, am I?"],
-    ["kagari", "You never were. You have us."],
-    ["hotaru", "And a whole shelter waiting for us to come home."],
-    [null, "To be continued..."],
-  ] },
 };
-// scenes in the order they happen: [key, background, when it plays, who is on the card]
-const SCENES = [["intro", "village", "Prologue", "miku"], ["iwao", "waste", "Camp 2", "iwao"], ["hotaru", "waste", "Camp 4", "hotaru"], ["boss5", "waste", "Camp 5", "boss"], ["boss5_after", "waste", "Camp 5", "miku"], ["shiden", "waste", "Camp 6", "shiden"],
-  ["boss10", "waste", "Camp 10", "fang"], ["boss10_after", "waste", "Camp 10", "miku"], ["end12", "waste", "Camp 12", "kagari"], ["valley13", "valley", "Camp 13", "shiden"], ["boss15", "valley", "Camp 15", "warlord"], ["boss15_after", "valley", "Camp 15", "iwao"],
-  ["boss20", "valley", "Camp 20", "warlord"], ["boss20_after", "valley", "Camp 20", "hotaru"], ["boss24", "arena", "Camp 24", "violet"], ["end24", "arena", "Camp 24", "miku"], ["colossus", "waste", "Weekly boss", "colossus"], ["colossus_after", "waste", "Weekly boss", "hotaru"]];
-const STORY_PRE = { 5: "boss5", 10: "boss10", 13: "valley13", 15: "boss15", 20: "boss20", 24: "boss24" };                                        // savaştan önce
-const STORY_POST = { 2: "iwao", 4: "hotaru", 5: "boss5_after", 6: "shiden", 10: "boss10_after", 12: "end12", 15: "boss15_after", 20: "boss20_after", 24: "end24" }; // ilk zaferden sonra
+// scenes in the order they happen: [key, background, camp, who is on the card, "pre" = before the fight]. Camp 0 = prologue or weekly boss
+const SCENES = [["intro", "village", 0, "miku"], ["iwao", "waste", 2, "iwao"], ["hotaru", "waste", 4, "hotaru"], ["boss5", "waste", 5, "boss", "pre"], ["boss5_after", "waste", 5, "miku"], ["shiden", "waste", 6, "shiden"], ["goro8", "waste", 8, "goro"],
+  ["boss10", "waste", 10, "fang", "pre"], ["boss10_after", "waste", 10, "miku"], ["end12", "waste", 12, "kagari"],
+  ["valley13", "valley", 13, "shiden", "pre"], ["boss15", "valley", 15, "warlord", "pre"], ["boss15_after", "valley", 15, "iwao"], ["renji16", "valley", 16, "renji"], ["truth18", "valley", 18, "shiden"], ["hotaru19", "valley", 19, "hotaru"],
+  ["boss20", "valley", 20, "warlord", "pre"], ["boss20_after", "valley", 20, "hotaru"], ["home22", "arena", 22, "miku"], ["boss24", "arena", 24, "violet", "pre"], ["end24", "arena", 24, "takeru"],
+  ["north25", "snow", 25, "takeru", "pre"], ["yuki26", "snow", 26, "yuki"], ["whisper28", "snow", 28, "mirror"], ["boss30", "snow", 30, "oni", "pre"], ["boss30_after", "snow", 30, "yuki"], ["renji32", "snow", 32, "renji"], ["takeru34", "snow", 34, "takeru"],
+  ["boss36", "snow", 36, "mirror", "pre"], ["end36", "snow", 36, "miku"],
+  ["ash37", "ash", 37, "iwao", "pre"], ["goro39", "ash", 39, "goro"], ["oath41", "ash", 41, "kagari"], ["boss42", "ash", 42, "colossus", "pre"], ["boss42_after", "ash", 42, "emperor"], ["takeru45", "ash", 45, "yuki"],
+  ["boss48", "ash", 48, "emperor", "pre"], ["end48", "ash", 48, "takeru"], ["epilogue", "arena", 48, "miku"],
+  ["colossus", "waste", 0, "colossus"], ["colossus_after", "waste", 0, "hotaru"]];
+const sceneAt = ([k, , n]) => n ? `Camp ${n}` : k === "intro" ? "Prologue" : "Weekly boss";
+const STORY_PRE = {}, STORY_POST = {};   // before the fight / after the first win: camp -> scenes, played in a row
+for (const [k, , n, , pre] of SCENES) if (n) ((pre ? STORY_PRE : STORY_POST)[n] = (pre ? STORY_PRE : STORY_POST)[n] || []).push(k);
+const playScenes = ([k, ...rest], then) => playStory(k, rest.length ? () => playScenes(rest, then) : then);
 
 // team bonds: both heroes in the team get fx; with both Ki full, their ults fire together as a Link Ult (+20% damage)
 const BONDS = [
@@ -289,6 +515,8 @@ const ACH = [
   { k: "camp5",  text: "Clear Camp 5",            v: () => S.stage - 1, n: 5,  rw: 50 },
   { k: "camp12", text: "Clear the Wastelands",    v: () => S.stage - 1, n: 12, rw: 150 },
   { k: "camp24", text: "Defeat the Violet Shadow", v: () => S.stage - 1, n: 24, rw: 500 },
+  { k: "camp36", text: "Face the shadow at Mirror Lake", v: () => S.stage - 1, n: 36, rw: 700 },
+  { k: "camp48", text: "Defeat the Ashen Emperor", v: () => S.stage - 1, n: 48, rw: 1000 },
   { k: "win50",  text: "Win 50 battles",          v: () => S.stats.wins, n: 50, rw: 100 },
   { k: "ult100", text: "Use 100 ults",            v: () => S.stats.ults, n: 100, rw: 100 },
   { k: "arena10", text: "Win 10 arena battles",   v: () => S.arena.wins, n: 10, rw: 100 },
@@ -354,9 +582,12 @@ const ENEMIES = {
   sniper: { name: "Sniper", hp: 55, atk: 18 }, boss: { name: "Crimson Mask", hp: 320, atk: 20 },
   toxic: { name: "Toxic Mutant", hp: 150, atk: 14 }, shade: { name: "Shadow Ninja", hp: 70, atk: 20 }, warlord: { name: "Venom Warlord", hp: 360, atk: 24 },
   violet: { name: "Violet Shadow", hp: 600, atk: 30 },
+  frost: { name: "Frost Raider", hp: 110, atk: 17 }, ash: { name: "Ash Soldier", hp: 140, atk: 16 },
+  oni: { name: "White Oni", hp: 420, atk: 26 }, mirror: { name: "Miku's Shadow", hp: 480, atk: 30 }, titan: { name: "Iron Colossus II", hp: 640, atk: 24 }, emperor: { name: "Ashen Emperor", hp: 680, atk: 32 },
 };
 // what some enemies do besides hitting (shown on the camp sheet)
-const ETRAIT = { toxic: "poisons on hit", shade: "may silence a hero (no ult)", violet: "big attack silences your team", warlord: "big attack burns", boss: "enrages below half HP" };
+const ETRAIT = { toxic: "poisons on hit", shade: "may silence a hero (no ult)", violet: "big attack silences your team", warlord: "big attack burns", boss: "enrages below half HP",
+  frost: "may slow a hero", ash: "burns on hit", oni: "big attack slows your team", mirror: "big attack heals her", titan: "very tough", emperor: "big attack burns and silences" };
 // Savaş hareket ayarları: menzil (px), hız (px/sn), saldırı aralığı (sn)
 const COMBAT = {
   miku: { range: 42, speed: 85, int: 0.9 }, kagari: { range: 140, speed: 70, int: 1.1, proj: "fire" }, iwao: { range: 44, speed: 60, int: 1.3 },
@@ -367,11 +598,12 @@ const COMBAT = {
   sniper: { range: 190, speed: 55, int: 1.6, proj: "bullet" }, boss: { range: 60, speed: 55, int: 1.4 },
   toxic: { range: 44, speed: 55, int: 1.4 }, shade: { range: 140, speed: 85, int: 1.0, proj: "kunai" }, warlord: { range: 60, speed: 55, int: 1.3 },
   violet: { range: 50, speed: 80, int: 0.9 }, colossus: { range: 80, speed: 28, int: 1.5 },
+  frost: { range: 46, speed: 65, int: 1.2 }, ash: { range: 44, speed: 60, int: 1.2 }, oni: { range: 60, speed: 55, int: 1.3 }, mirror: { range: 50, speed: 85, int: 0.9 }, titan: { range: 60, speed: 28, int: 1.5 }, emperor: { range: 60, speed: 50, int: 1.3 },
 };
-const STAGE_COUNT = 24;
+const STAGE_COUNT = 48, BOSS_CAMPS = [5, 10, 15, 20, 24, 30, 36, 42, 48];
 // stamina: camp fights cost it, it refills over time (rewards may push it past the max)
 const EN_MAX = 60, EN_REGEN = 300, EN_BUY = { gain: 30, cost: 40, perDay: 2 };
-const isBossCamp = n => n % 5 === 0 || n === STAGE_COUNT;
+const isBossCamp = n => BOSS_CAMPS.includes(n);
 const enCost = n => isBossCamp(n) ? 10 : 6;
 function energy() {
   const now = Date.now();
@@ -385,10 +617,11 @@ function addEnergy(n) { energy(); S.en.v += n; }
 // (normal camps hit 30% harder; simulated: ~90% wins at hero level = camp, most camps lost 2 levels below)
 const STAR_ROUNDS = 15, STAR_CHEST = [{ need: 12, rw: { crystal: 40 }, shards: 3 }, { need: 24, rw: { crystal: 80 }, shards: 6 }, { need: 36, rw: { crystal: 150 }, shards: 12 }];
 const campStars = k => "★".repeat(k) + "☆".repeat(3 - k);
-// endless tower: opens after Camp 10, climbs from camp-5 strength, +5% per floor past the last camp, resets every week
+// endless tower: opens after Camp 10, climbs from camp-5 strength to Camp 24, then +5% per floor, resets every week
 const TOWER_UNLOCK = 10;
-const towerCamp = f => { const c = Math.min(STAGE_COUNT, f + 4); return f % 5 ? c : Math.min(STAGE_COUNT, Math.ceil(c / 5) * 5); };
-const towerMul = f => Math.pow(1.05, Math.max(0, f + 4 - STAGE_COUNT));
+const TOWER_TOP = 24;
+const towerCamp = f => { const c = Math.min(TOWER_TOP, f + 4); return f % 5 ? c : Math.min(TOWER_TOP, Math.ceil(c / 5) * 5); };
+const towerMul = f => Math.pow(1.05, Math.max(0, f + 4 - TOWER_TOP));
 const towerCost = f => f % 5 ? 6 : 10;
 const towerReward = f => ({ crystal: f % 5 ? 8 : 40, ...(f % 2 ? { scrap: worth("scrap", f % 5 ? 0.15 : 0.5, 200) } : { food: worth("food", f % 5 ? 0.15 : 0.5, 160) }) });
 function towerEnemies(f) { const m = towerMul(f); return stageEnemies(towerCamp(f)).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) })); }
@@ -418,7 +651,7 @@ const BOONS = {
 // floor 1 is 6 camps below your next camp, floor 10 is 3 above it; floors 5 and 10 are boss camps; every floor adds +6% on top, past the last camp +12% more a floor
 const expRaw = f => Math.max(1, S.stage - 7 + f);
 function expEnemies(f) {
-  const raw = expRaw(f), n = f % 5 ? Math.min(STAGE_COUNT, raw) : raw >= STAGE_COUNT ? STAGE_COUNT : Math.max(5, Math.floor(raw / 5) * 5), m = Math.pow(1.12, Math.max(0, raw - STAGE_COUNT)) * (1 + 0.06 * f);
+  const raw = expRaw(f), n = f % 5 ? Math.min(STAGE_COUNT, raw) : Math.max(5, ...BOSS_CAMPS.filter(b => b <= raw)), m = Math.pow(1.12, Math.max(0, raw - STAGE_COUNT)) * (1 + 0.06 * f);
   return stageEnemies(n).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) }));
 }
 const expReward = f => evBoost({ crystal: 10 * f, scrap: worth("scrap", 0.15 * f, 100 * f), food: worth("food", 0.15 * f, 80 * f) }, false);
@@ -435,7 +668,11 @@ const dngRuns = () => (dailyCheck(), DNG_RUNS - (S.daily.dng || 0));
 const regionStars = r => REGIONS[r].pos.reduce((a, _, i) => a + (S.stars[REGIONS[r].from + i] || 0), 0);
 const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,34],[58,27],[26,22],[42,12],[74,7]];
 const STAGE_POS2 = [[78,92],[45,87],[18,77],[40,68],[76,62],[62,50],[28,47],[14,35],[42,29],[74,24],[56,13],[26,7]];
-const REGIONS = [{ name: "The Wastelands", from: 1, pos: STAGE_POS, note: "Attack the red camps, send heroes to gather from the green spots." },
-                 { name: "The Poison Valley", from: 13, pos: STAGE_POS2, note: "Toxic mist, mutants and the Violet Shadow's ninjas. His fortress waits at the end." }];
+const mirrored = p => p.map(([x, y]) => [100 - x, y]);
+const REGIONS = [{ name: "The Wastelands", key: "waste", short: "Wastelands", from: 1, pos: STAGE_POS, note: "Attack the red camps, send heroes to gather from the green spots." },
+                 { name: "The Poison Valley", key: "valley", short: "Valley", from: 13, pos: STAGE_POS2, note: "Toxic mist, mutants and the Violet Shadow's ninjas. His fortress waits at the end." },
+                 { name: "The Frozen North", key: "snow", short: "North", from: 25, pos: mirrored(STAGE_POS), note: "The ice clan forged the seal here. Something in it has started to whisper." },
+                 { name: "The Ashen Throne", key: "ash", short: "Throne", from: 37, pos: mirrored(STAGE_POS2), note: "The old capital, still burning. The Ashen Emperor waits on his throne." }];
+const regionOf = n => REGIONS.filter(r => r.from <= n).pop() || REGIONS[0];
 const GATHER_TIME = 120, MAX_OFFLINE = 8 * 3600, SAVE_KEY = "sonKlan.v1";
 
