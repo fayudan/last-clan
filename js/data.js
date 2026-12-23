@@ -36,6 +36,33 @@ const SLOTS = {
   charm:  { name: "Charm",  icon: "📿", names: ["Scrap Necklace", "Ki Core", "Clan Seal", "Phoenix Feather"] },
 };
 
+// ---- Artifacts ---- one per hero, found in Summon. A copy of an owned one raises it: level l needs l more copies, up to ART_MAX.
+// `of`: only this hero can wear it. v = effect at level 1 and what each level adds. Every artifact also gives ART_BASE HP and attack per level
+const ART_MAX = 5, ART_BASE = 0.01, ART_CHANCE = 0.1, ART_PITY = 10, ART_SPARE = 30;
+const ARTS = {
+  miku: { of: "miku", name: "Broken Heirloom", v: [0.04, 0.01], txt: x => `Below half HP, Miku takes ${x}% less damage`, lore: "Her father's blade. It snapped the night the gate stood open." },
+  kagari: { of: "kagari", name: "Phoenix Fan", v: [0.1, 0.03], txt: x => `Kagari deals ${x}% more damage to burning enemies`, lore: "An Akagane heirloom that is always warm." },
+  iwao: { of: "iwao", name: "Cracked Bastion", v: [0.2, 0.05], txt: x => `Iwao returns ${x}% of the damage he takes`, lore: "It broke once. He did not." },
+  hotaru: { of: "hotaru", name: "Firefly Lantern", v: [8, 2], txt: x => `Allies healed by Hotaru also gain ${x} Ki`, lore: "Her first drone still sleeps inside." },
+  shiden: { of: "shiden", name: "Traitor's Kunai", v: [0.2, 0.05], txt: x => `Shiden deals ${x}% more damage to stunned and frozen enemies`, lore: "Forged by the Violet Shadow, turned against him." },
+  renji: { of: "renji", name: "Wayfarer's Chime", v: [0.4, 0.1], txt: x => `Every 2nd basic attack of Renji strikes again for ${x}% damage`, lore: "It rings just before the wind turns." },
+  yuki: { of: "yuki", name: "Frozen Blossom", v: [0.15, 0.04], txt: x => `While Yuki stands, frozen enemies shatter for ${x}% more damage`, lore: "The last flower of her village. It never melts." },
+  goro: { of: "goro", name: "Backup Rocket Arm", v: [0.2, 0.05], txt: x => `Once per battle Goro gets back up with ${x}% HP`, lore: "Always carry a spare." },
+  oni: { name: "Oni Mask", v: [0.04, 0.01], txt: x => `+${x}% attack`, lore: "It grins wider before a fight." },
+  jade: { name: "Jade Shell", v: [0.05, 0.0125], txt: x => `+${x}% HP`, lore: "Older than the Great Collapse." },
+  orb: { name: "Dragon Orb", v: [0.08, 0.02], txt: x => `+${x}% Ki gain`, lore: "The dragon has not let go yet." },
+  tabi: { name: "Winged Tabi", v: [3, 1], txt: x => `+${x} speed`, lore: "No one heard them coming." },
+  blood: { name: "Blood Vial", v: [0.1, 0.025], txt: x => `Heals the wearer for ${x}% of the damage dealt`, lore: "Best not to ask whose." },
+  ward: { name: "Paper Ward", v: [0.06, 0.015], txt: x => `Starts each battle with a barrier worth ${x}% of max HP`, lore: "Written in a hand nobody knows." },
+};
+const artVal = (k, lv) => ARTS[k].v[0] + ARTS[k].v[1] * (lv - 1), artTxt = (k, lv) => { const v = artVal(k, lv); return ARTS[k].txt(+(v < 2 ? v * 100 : v).toFixed(1)); };
+const artFits = (k, id) => !ARTS[k].of || ARTS[k].of === id;
+// a hero's stats with an artifact [key, level] on
+function withArt(st, a) {
+  if (!a) return st; const [k, lv] = a, b = ART_BASE * lv, v = artVal(k, lv);
+  return { ...st, hp: Math.round(st.hp * (1 + b + (k === "jade" ? v : 0))), atk: Math.round(st.atk * (1 + b + (k === "oni" ? v : 0)) * 10) / 10, ki: (st.ki || 0) + (k === "orb" ? v * 100 : 0), art: a };
+}
+
 // ---- Günlük görevler ----
 const QUESTS = [
   { k: "win",    text: "Win 3 battles",                  n: 3,  rw: { crystal: 15 } },
@@ -502,9 +529,9 @@ const starTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
 
 // Arena
 const league = r => r < 1100 ? ["Bronze", "🥉"] : r < 1300 ? ["Silver", "🥈"] : r < 1600 ? ["Gold", "🥇"] : ["Diamond", "💎"];
-// online 1v1: every hero is open to everyone at the same level. Gear made for 1v1 later goes into pvpStats, which only the server reads
+// online 1v1: every hero is open to everyone at the same level. Artifacts are the only edge: the server reads them from the player's save
 // keep: what the server sends about every unit after each move, in this order
-const PVP = { team: 4, lv: 30, stars: 3, speed: 1.5, keep: ["hp", "energy", "av", "burn", "burnDps", "poison", "pStack", "pDmg", "stun", "silence", "broken", "tough", "atk", "dealt"] }, pvpStats = id => ({ ...baseStats(id, PVP.lv, PVP.stars), ki: 0, stars: PVP.stars });
+const PVP = { team: 4, lv: 30, stars: 3, speed: 1.5, keep: ["hp", "energy", "av", "burn", "burnDps", "poison", "pStack", "pDmg", "stun", "silence", "broken", "tough", "atk", "dealt"], more: ["ward", "cnt", "risen"] }, pvpStats = (id, a) => withArt({ ...baseStats(id, PVP.lv, PVP.stars), ki: 0, stars: PVP.stars }, a);
 // names in the style players pick for themselves
 function rivalName() {
   const first = "Kaan Mert Emir Arda Ege Deniz Defne Elif Zeynep Baran Yusuf Selin Alp Berk Ceren Leo Max Noah Mia Lena Luca Nico Ivan Kenji Haru Sora Aiko Ren Yuna Mina Omar Lina Sam Alex Mateo Diego Ana Felix Nora Theo".split(" ");
@@ -557,8 +584,16 @@ function colossusStats() {
 // Ki Tapınağı (çağırma)
 const SUMMON_COST = 60, SUMMON10_COST = 540, PITY = 30;
 const freeSummon = () => S.summon.free !== new Date().toDateString();
+// an artifact from Summon: only ones a hero of the clan can wear
+function gainArt() {
+  S.summon.ap = 0; const A = S.art, k = rnd(Object.keys(ARTS).filter(k => !ARTS[k].of || S.heroes[ARTS[k].of]));
+  if (!A.lv[k]) { A.lv[k] = 1; A.n[k] = 0; return { art: k, sub: "New artifact", fresh: true }; }
+  if (A.lv[k] >= ART_MAX) { S.res.crystal += ART_SPARE; return { art: k, sub: `Max · 💠${ART_SPARE}` }; }
+  if (++A.n[k] >= A.lv[k]) { A.n[k] = 0; A.lv[k]++; return { art: k, sub: `Now Lv ${A.lv[k]}`, fresh: true }; }
+  return { art: k, sub: `Copy ${A.n[k]}/${A.lv[k]}` };
+}
 function summonOnce() {
-  S.summon.pity++; S.summon.total++;
+  S.summon.pity++; S.summon.total++; S.summon.ap = (S.summon.ap || 0) + 1;
   const r = Math.random();
   if (r < 0.04 || S.summon.pity >= PITY) {
     S.summon.pity = 0;
@@ -566,8 +601,9 @@ function summonOnce() {
     if (!S.heroes[id]) { S.heroes[id] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(id); return { hero: id, isNew: true }; }
     S.heroes[id].shards += 25; return { hero: id, n: 25 };
   }
-  if (r < 0.30) { const id = rnd(Object.keys(S.heroes)); S.heroes[id].shards += 3; return { hero: id, n: 3 }; }
-  if (r < 0.60) { const it = dropItem(Math.max(1, S.stage - 1), 0.15); return { item: it }; }
+  if (r < 0.04 + ART_CHANCE || S.summon.ap >= ART_PITY) return gainArt();
+  if (r < 0.36) { const id = rnd(Object.keys(S.heroes)); S.heroes[id].shards += 3; return { hero: id, n: 3 }; }
+  if (r < 0.62) { const it = dropItem(Math.max(1, S.stage - 1), 0.15); return { item: it }; }
   const k = rnd(["scrap", "food", "crystal"]), amt = k === "crystal" ? 15 : worth(k, 0.5, 250);
   S.res[k] += amt; return { res: k, n: amt };
 }
@@ -576,15 +612,15 @@ function summonHtml(results) {
     <button class="b" data-act="summon" data-arg="10" ${needAttr({ crystal: SUMMON10_COST })}>Summon x10<br>💠${SUMMON10_COST}</button></div>`;
   if (results) {
     const star = results.find(x => x.isNew);
-    const card = (x, i) => { const [pic, name, sub, col] = x.item ? [SLOTS[x.item.slot].icon, x.item.name, RARITY[x.item.rarity].name, RARITY[x.item.rarity].color]
+    const card = (x, i) => { const [pic, name, sub, col] = x.art ? [artPic(x.art, 48), ARTS[x.art].name, x.sub, x.fresh ? "#ff9a6b" : "#d8a48a"] : x.item ? [SLOTS[x.item.slot].icon, x.item.name, RARITY[x.item.rarity].name, RARITY[x.item.rarity].color]
       : x.hero ? [`<img src="${ART.portrait(x.hero)}" alt="">`, HEROES[x.hero].name, x.isNew ? "New hero" : `Shards x${x.n}`, x.isNew || x.n > 3 ? "#f1d28a" : "#b08cff"] : [RES[x.res].icon, RES[x.res].name, "+" + fmt(x.n), "#8b93a7"];
       return `<div class="scard" style="--c:${col};animation-delay:${(star ? 0.7 : 0.25) + i * 0.09}s"><div>${pic}</div><b>${name}</b><small>${sub}</small></div>`; };
     return `<div class="sm open">${star ? `<div class="snew"><img src="art/${star.hero}-big.webp" alt=""><div><small>New hero</small><b>${HEROES[star.hero].name}</b></div></div>` : ""}
       <div class="sgrid ${results.length > 1 ? "" : "one"}">${results.map(card).join("")}</div><div class="sfoot">${buy}<button class="b alt full" style="margin-top:8px" data-act="shrine">Done</button></div></div>`;
   }
-  return `<div class="sm"><div class="stitle"><b>Ki Shrine</b><small>Call wandering ninjas to your clan</small></div>
+  return `<div class="sm"><div class="stitle"><b>Ki Shrine</b><small>Call wandering ninjas and lost artifacts</small></div>
     <div class="sfoot"><div class="spool">${SUMMON_HEROES.map(id => `<div class="${S.heroes[id] ? "" : "un"}">${avatar(id, 56)}<small>${S.heroes[id] ? HEROES[id].name : "???"}</small></div>`).join("")}</div>
-    <div class="row"><small>Hero chance 4%</small><small style="margin-left:auto">Guaranteed in ${PITY - S.summon.pity}</small></div><div class="bar"><div class="fill" style="width:${S.summon.pity / PITY * 100}%"></div></div>
+    <div class="row"><small>Hero 4% · Artifact ${ART_CHANCE * 100}%, 1 in every ${ART_PITY} for sure</small><small style="margin-left:auto">Hero in ${PITY - S.summon.pity}</small></div><div class="bar"><div class="fill" style="width:${S.summon.pity / PITY * 100}%"></div></div>
     ${freeSummon() ? `<button class="b teal full" style="margin-top:12px" data-act="summon" data-arg="free">Free daily summon</button>` : ""}${buy}</div></div>`;
 }
 

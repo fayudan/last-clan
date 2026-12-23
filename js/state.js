@@ -6,7 +6,7 @@ function newState() {
     troops: { sword: 10, gun: 0, shield: 0 }, tlv: { sword: 1, gun: 1, shield: 1 }, wounded: { sword: 0, gun: 0, shield: 0 }, form: { cell: {} }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
     heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, night: 0, hard: false, guide: 0, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
     inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4 }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20 }], itemSeq: 2,
-    summon: { pity: 0, free: "", total: 0 }, stats: { wins: 0, ults: 0 }, ach: {},
+    summon: { pity: 0, free: "", total: 0, ap: ART_PITY - 1 }, art: { lv: {}, n: {}, on: {} }, stats: { wins: 0, ults: 0 }, ach: {},
     login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true }, story: {}, tower: { week: "", floor: 0, best: 0 }, exp: { date: "", runs: 1, best: 0, run: null }, en: { v: EN_MAX, t: Date.now() }, stars: {}, starChest: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
 }
 let S = newState();
@@ -29,7 +29,21 @@ function heroStats(id) {
   const o = S.heroes[id], stars = o.stars || 1;
   let { hp, atk } = baseStats(id, o.lv, stars), ki = 5 * techLv("kiflow");
   for (const sl in o.eq || {}) { const it = itemById(o.eq[sl]); if (it) { hp += it.hp || 0; atk += it.atk || 0; ki += it.ki || 0; } }
-  return { hp: Math.round(hp * (1 + 0.05 * techLv("body"))), atk: Math.round(atk * (1 + 0.04 * techLv("discipline"))), ki, stars };
+  return withArt({ hp: Math.round(hp * (1 + 0.05 * techLv("body"))), atk: Math.round(atk * (1 + 0.04 * techLv("discipline"))), ki, stars }, artOf(id));
+}
+
+// ---- artifacts ----
+const artOf = id => { const k = S.art.on[id]; return k ? [k, S.art.lv[k]] : null; }, artOwner = k => Object.keys(S.art.on).find(id => S.art.on[id] === k);
+const artPic = (k, s) => `<img src="art/a-${k}.webp" alt="" width="${s}" height="${s}">`;
+function wearArt(id, k) { const o = artOwner(k); if (o) delete S.art.on[o]; S.art.on[id] = k; }
+// the best artifact nobody wears: the hero's own first, then the highest level
+const artFree = id => Object.keys(S.art.lv).filter(k => artFits(k, id) && !artOwner(k)).sort((a, b) => !!ARTS[b].of - !!ARTS[a].of || S.art.lv[b] - S.art.lv[a])[0];
+// keeps only what the rules allow: saves and save codes come from outside
+function cleanArt(a) {
+  const out = { lv: {}, n: {}, on: {} }; if (!a || typeof a !== "object") return out;
+  for (const k in ARTS) { const l = a.lv && a.lv[k]; if (Number.isInteger(l) && l > 0) { out.lv[k] = Math.min(ART_MAX, l); const n = a.n && a.n[k]; out.n[k] = Number.isInteger(n) && n >= 0 && n < out.lv[k] ? n : 0; } }
+  for (const id in HEROES) { const k = a.on && a.on[id]; if (typeof k === "string" && Object.hasOwn(out.lv, k) && artFits(k, id) && !Object.values(out.on).includes(k)) out.on[id] = k; }
+  return out;
 }
 
 // ---- ekipman yardımcıları ----
@@ -157,6 +171,8 @@ function campTips(n) {
       if (best && (!cur || itemPower(best) > itemPower(cur))) { if (cur) used.delete(cur.id); used.add(best.id); S.heroes[id].eq[sl] = best.id; if (!geared.includes(id)) geared.push(id); }
     }
     if (geared.length) tip("🎒", `Equip better gear on ${names(geared)}`, "hsheet:" + geared[0]);
+    const bare = S.team.filter(i => !S.art.on[i] && artFree(i)), worn = []; for (const i of bare) { const k = artFree(i); if (k) { wearArt(i, k); worn.push(i); } }
+    if (worn.length) tip("📿", `Give an artifact to ${names(worn)}`, "artsheet:" + worn[0]);
     const star = S.team.filter(i => S.heroes[i].stars < 5 && S.heroes[i].shards >= STAR_SHARDS[S.heroes[i].stars - 1]);
     if (star.length && lack()) { for (const i of star) S.heroes[i].stars++; tip("⭐", `Star up ${names(star)}`, "hsheet:" + star[0]); }
     const room = troopCap() - troopTotal() - (S.train ? S.train.n : 0), hurt = healable();
@@ -233,7 +249,7 @@ function load() {
   if (!S.team.includes("miku")) S.team = ["miku", ...S.team].slice(0, TEAM_MAX);
   // saves from when teams had 3 places: fill the new ones with the strongest heroes left
   if (!S.six) { S.six = true; S.arena = Object.assign(newState().arena, S.arena, { rivals: [] }); for (const id of Object.keys(S.heroes).sort((a, b) => S.heroes[b].lv - S.heroes[a].lv)) if (S.team.length < TEAM_MAX && !S.team.includes(id)) S.team.push(id); }
-  S.summon = Object.assign({ pity: 0, free: "", total: 0 }, S.summon); const ns = newState();
+  S.summon = Object.assign({ pity: 0, free: "", total: 0, ap: ART_PITY - 1 }, S.summon); S.art = cleanArt(S.art); const ns = newState();
   for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {}; S.en = S.en || { v: EN_MAX, t: Date.now() }; S.stars = S.stars || {}; S.starChest = S.starChest || {}; S.tower = S.tower || { week: "", floor: 0, best: 0 }; S.exp = S.exp || newState().exp;
   S.arena = Object.assign(newState().arena, S.arena);
   // camps won before a scene existed: the scene waits in the Story list; a save that had finished Camp 24 opens on the new region
@@ -255,6 +271,7 @@ function maxState() {
   for (let n = 1; n <= STAGE_COUNT; n++) s.stars[n] = 3;
   s.b.dojo = 65; Object.assign(s.arena, { date: today, tickets: 99, rating: 1600, wins: 10 }); Object.assign(s.wboss, { week: weekKey(), date: today, tries: 99 }); Object.assign(s.daily, { date: today, dng: -96 });
   for (const id in HEROES) { const eq = {}; for (const sl in SLOTS) { const real = S; S = s; const it = makeItem(sl, 3, STAGE_COUNT); S = real; s.inv.push(it); eq[sl] = it.id; } s.heroes[id] = { lv: 100, eq, stars: 5, shards: 0 }; }
+  for (const k in ARTS) { s.art.lv[k] = ART_MAX; s.art.n[k] = 0; if (ARTS[k].of) s.art.on[k] = k; }
   return s;
 }
 function testMode(on) {

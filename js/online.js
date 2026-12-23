@@ -97,7 +97,8 @@ const ONLINE = (() => {
     return seg + `<div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${esc(acc ? acc.name : "")}</div><div class="desc">${me ? `${lg[0]} League · ${me.wins} won, ${me.losses} lost` : "Loading…"}</div></div><div><b>${me ? me.rating : "–"}</b><small>rating</small></div></div>
       <div class="fgrid arena"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div></div>
       <div class="ppick">${Object.keys(HEROES).map(id => `<button class="${P.team.includes(id) ? "on" : ""}" data-act="ppick" data-arg="${id}" aria-pressed="${P.team.includes(id)}">${avatar(id, 48)}<small>${HEROES[id].name}</small></button>`).join("")}</div>
-      <p class="note">${sel ? `Tap a square to move ${HEROES[sel].name}` : `Pick ${PVP.team} heroes. In 1v1 every hero is open and has the same level for both players`}</p>
+      <p class="note">${sel ? `Tap a square to move ${HEROES[sel].name}` : `Pick ${PVP.team} heroes. Every hero is open at the same level. Artifacts give a small edge`}</p>
+      <div class="ppick parts">${P.team.map(id => { const a = artOf(id); return `<button class="${a ? "on" : ""}" data-act="artsheet" data-arg="${id}" aria-label="Artifact of ${HEROES[id].name}">${a ? artPic(a[0], 40) : `<i>+</i>`}<small>${a ? `Lv ${a[1]}` : "Artifact"}</small></button>`; }).join("")}</div>
       <button class="b full" data-act="pfind" ${P.team.length === PVP.team ? "" : "disabled"}>Find a rival</button><div style="margin-top:8px"><button class="b alt full" data-act="pfriend" ${P.team.length === PVP.team ? "" : "disabled"}>Play a friend</button></div>
       <p class="note" style="margin-top:12px">Your first ${WIN_PAID} wins against a found rival pay 💠${WIN_CRYSTAL} each day</p>
       ${top && top.top.length ? `<h2>Ranking</h2><ol class="ptop">${top.top.map((r, i) => `<li class="${r.you ? "you" : ""}"><i>${i + 1}</i><span>${esc(r.name)}</span><b>${r.rating}</b></li>`).join("")}</ol>` : ""}`;
@@ -105,8 +106,9 @@ const ONLINE = (() => {
 
   // ---- finding a rival ----
   function leaveLine() { if (!line) return; clearInterval(line.t); const w = line.ws; line = null; if (w) { w.onclose = null; w.close(); } unpanel(); }
-  function enter(want, code) {
-    leaveLine(); const P = mine(), ws = new WebSocket(SERVER.replace("http", "ws") + "/play"), l = line = { ws, at: Date.now() };
+  async function enter(want, code) {
+    leaveLine(); await push();   // the server reads the artifacts from the newest save
+    const P = mine(), ws = new WebSocket(SERVER.replace("http", "ws") + "/play"), l = line = { ws, at: Date.now() };
     const fail = t => { if (line !== l) return; leaveLine(); toast(t); };
     if (want === "rank") {
       panel(`<h2>Looking for a rival</h2><b class="nclock" id="nclock">0:00</b><i class="nspin"></i><p class="note">Keep the game open</p><button class="b alt full" id="ncancel">Cancel</button>`);
@@ -141,7 +143,7 @@ const ONLINE = (() => {
     // puts the server's truth on the field: both phones and the referee agree after every move
     function show(s) {
       if (s.round > B.round) floatText(B.W / 2, B.gTop - 20, `Round ${s.round}`, "#eef0f6", 16);
-      s.u.forEach((v, i) => { const u = U[i], was = { hp: u.hp, stun: u.stun, ice: u.frozen, broken: u.broken, burn: u.burn }; PVP.keep.forEach((k, j) => { u[k] = v[j]; }); u.frozen = !!v[PVP.keep.length]; u.overdrive = !!v[PVP.keep.length + 1]; if (u.hp <= 0) return void (u.hp = 0);
+      s.u.forEach((v, i) => { const u = U[i], was = { hp: u.hp, stun: u.stun, ice: u.frozen, broken: u.broken, burn: u.burn }; PVP.keep.forEach((k, j) => { u[k] = v[j]; }); u.frozen = !!v[PVP.keep.length]; u.overdrive = !!v[PVP.keep.length + 1]; PVP.more.forEach((k, j) => { u[k] = v[PVP.keep.length + 2 + j]; }); if (u.hp <= 0) return void (u.hp = 0);
         if (was.burn > 0 && was.hp - u.hp >= 1) floatText(u.x, u.y - 66, "-" + Math.round(was.hp - u.hp), "#ff8a3d", 13);
         if (was.stun > u.stun) floatText(u.x, u.y - 84 * usc(u), was.ice ? "Frozen" : "Stunned", was.ice ? "#bdefff" : "#ffc93c", 13);
         if (was.broken && !u.broken) floatText(u.x, u.y - 84 * usc(u), "Recovered", "#e8f4ff", 13); });
@@ -153,7 +155,7 @@ const ONLINE = (() => {
       if (!game) {
         leaveLine(); closeSheet(); if (!initBattle(esc(foe.name), "pvp")) return ws.close(); game = B;
         B.net = { step, send, quit, cur: null, info, hit: (t, d) => { const i = hits.findIndex(h => h[0] === U.indexOf(t)); return i < 0 ? d : hits.splice(i, 1)[0][1]; }, pick: t => U[picks.shift()] || t };
-        U = m.units.map(x => { const u = unitAt(x.kind, x.side === you ? "p" : "e", x.hp, 1, x.cell, { isHero: true, spd: x.spd, kiMul: x.kiMul, healMul: x.healMul }); B.units.push(u); return u; });
+        U = m.units.map(x => { const u = unitAt(x.kind, x.side === you ? "p" : "e", x.hp, 1, x.cell, { isHero: true, spd: x.spd, kiMul: x.kiMul, healMul: x.healMul, rel: x.rel, rv: x.rv }); B.units.push(u); return u; });
         openBattleUI(); B.auto = false; B.speed = PVP.speed; U.forEach((u, i) => { u.tMax = m.units[i].tMax; });
       } else if (B !== game) return ws.close();
       B.timers = []; B.projs = []; B.wait = 0; B.aim = null; show(m.s);

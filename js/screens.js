@@ -45,9 +45,10 @@ function heroPage(id) {
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), capped = own.lv >= heroCap();
   const need = STAR_SHARDS[own.stars - 1], sc = own.stars < 5 && starCost(own.stars);
   return `<div class="hpage" style="--c:${elCol(id)}">${stage}<div class="hpanel">
-    <div class="hstats"><div><small>Level</small><b>${own.lv}<i>/${heroCap()}</i></b></div><div><small>HP</small><b>${st.hp}</b></div><div><small>Attack</small><b>${st.atk}</b></div><div><small>Speed</small><b>${SPD[id]}</b></div>${st.ki ? `<div><small>Ki gain</small><b>+${st.ki}%</b></div>` : ""}</div>
+    <div class="hstats"><div><small>Level</small><b>${own.lv}<i>/${heroCap()}</i></b></div><div><small>HP</small><b>${st.hp}</b></div><div><small>Attack</small><b>${Math.round(st.atk)}</b></div><div><small>Speed</small><b>${SPD[id]}</b></div>${st.ki ? `<div><small>Ki gain</small><b>+${st.ki}%</b></div>` : ""}</div>
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
-      return `<button class="slot" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}</div>
+      return `<button class="slot" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}${artSlot(id)}</div>
+    ${artOf(id) ? `<button class="aline" data-act="artsheet" data-arg="${id}">${artTxt(...artOf(id))}</button>` : ""}
     ${S.gathers[id] ? bar("g:" + id, "Gathering:") : ""}
     ${sc ? `<div class="row hstar"><div class="grow"><div class="desc">⭐ Shards ${own.shards}/${need}</div><div class="bar"><div class="fill" style="width:${Math.min(100, own.shards / need * 100)}%"></div></div></div>
       <button class="b ${own.shards < need ? "alt" : "teal"}" data-act="star" data-arg="${id}" ${needAttr(sc, own.shards < need)}>Star up ${costTxt(sc)}</button></div>` : `<div class="desc hstar">⭐ Max stars</div>`}
@@ -55,6 +56,19 @@ function heroPage(id) {
     ${id === "miku" ? "" : `<button class="b alt" data-act="team" data-arg="${id}">${inTeam ? "Remove from team" : "Add to team"}</button>`}</div></div></div>`;
 }
 
+const artSlot = id => { const a = artOf(id); return `<button class="slot art ${a ? "on" : ""}" data-act="artsheet" data-arg="${id}">${a ? artPic(a[0], 24) : "📿"}<small>${a ? `${ARTS[a[0]].name}` : "+ Artifact"}</small></button>`; };
+// one artifact: picture, level, effect and how close the next level is
+function artRow(k, button = "") {
+  const lv = S.art.lv[k], o = artOwner(k), A = ARTS[k];
+  return `<div class="arow ${lv ? "" : "un"}">${artPic(k, 56)}<div class="grow"><b>${A.name}</b><small>${lv ? `Lv ${lv}${lv < ART_MAX ? ` · copies ${S.art.n[k]}/${lv}` : " · max"}` : "Not found yet"}${A.of ? ` · ${HEROES[A.of].name} only` : ""}${o ? ` · worn by ${HEROES[o].name}` : ""}</small>
+    <p>${artTxt(k, lv || 1)}<br>+${Math.round(ART_BASE * 100 * (lv || 1))}% HP and attack</p>${lv && lv < ART_MAX ? `<p class="nx">Lv ${lv + 1}: ${artTxt(k, lv + 1)}</p>` : ""}</div>${button}</div>`;
+}
+function artsHtml(id) {
+  const own = Object.keys(S.art.lv).length, on = id && S.art.on[id], keys = Object.keys(ARTS).filter(k => !id || artFits(k, id)).sort((a, b) => (b === on) - (a === on) || !!S.art.lv[b] - !!S.art.lv[a]);
+  return `<div class="stitle2">${id ? `${HEROES[id].name} · Artifact` : `Artifacts ${own}/${Object.keys(ARTS).length}`}</div><p class="note">${id ? "A hero wears one artifact. It also works in Online 1v1" : "Found in Summon. Extra copies raise their level. Each hero wears one"}</p>
+    ${keys.map(k => artRow(k, !id ? "" : k === on ? `<button class="b alt" data-act="artoff" data-arg="${id}">Remove</button>` : S.art.lv[k] ? `<button class="b teal" data-act="artwear" data-arg="${id}:${k}">Wear</button>` : "")).join("")}
+    ${own < Object.keys(ARTS).length ? `<button class="b full" style="margin-top:12px" data-act="shrine">Go to Summon</button>` : ""}`;
+}
 function heroInfo(id) {
   const d = HEROES[id];
   const bonds = BONDS.filter(b => b.a === id || b.b === id).map(b => `<div>🤝 <b>${HEROES[b.a === id ? b.b : b.a].name}</b>: ${b.text} · Link Ult <i>${b.link}</i> (both Ki full)</div>`).join("");
@@ -96,7 +110,7 @@ const VIEWS = {
       <div class="vhud"><button class="b alt" data-act="blist">Buildings</button><button class="b alt" data-act="lab">Research</button><span class="grow">${S.rq ? `🔬 ${TECH[S.rq.key].name}` : ""}</span><button class="b alt" data-act="settings" aria-label="Settings">⚙️</button></div></div>`;
   },
   heroes() {
-    return `<div class="btns" style="margin:0 0 8px"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " · free" : ""}</button></div>
+    return `<div class="btns" style="margin:0 0 8px;display:grid;grid-template-columns:1fr 1fr"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="arts">📿 Artifacts</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " · free" : ""}</button></div>
       <h2>Heroes <span class="lv">Team ${S.team.length}/${TEAM_MAX}</span></h2><div class="hgrid">${Object.keys(HEROES).sort((a, b) => S.team.includes(b) - S.team.includes(a) || !!S.heroes[b] - !!S.heroes[a]).map(heroTile).join("")}</div>`;
   },
   army() {
@@ -460,6 +474,11 @@ const ACT = {
     const a = ACH.find(x => x.k === k); if (!a || S.ach[k] || a.v() < a.n) return;
     S.ach[k] = true; S.res.crystal += a.rw; SND.play("coin"); toast(`🏆 ${a.text}: 💠${a.rw}`); render(); save();
   },
+  arts() { openSheet(() => artsHtml()); },
+  // opened from a hero page or from the 1v1 team, where heroes outside the clan can wear one too
+  artsheet(id) { const pvp = $("sheetBox").querySelector(".ppick"); openSheet(() => artsHtml(id) + (pvp ? `<button class="b alt full" style="margin-top:8px" data-act="arena">Back to Arena</button>` : ""), !pvp && S.heroes[id] ? id : null); },
+  artwear(arg) { const [id, k] = arg.split(":"); if (!S.art.lv[k] || !artFits(k, id)) return; wearArt(id, k); SND.play("coin"); refreshSheet(); render(); save(); },
+  artoff(id) { delete S.art.on[id]; refreshSheet(); render(); save(); },
   shrine() { openSheet(() => summonHtml()); },
   summon(arg) {
     const n = arg === "10" ? 10 : 1, cost = arg === "free" ? 0 : n === 10 ? SUMMON10_COST : SUMMON_COST;

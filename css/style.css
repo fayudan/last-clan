@@ -489,3 +489,10 @@
   #turn { display: none; }
   @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) { #turn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; position: fixed; inset: 0; z-index: 99; background: #0f0e0c; color: var(--t2); } #turn b { font: 800 28px var(--disp); color: var(--champ); } }
   @media (max-width: 359px) { #btop { gap: 6px; } #btop .t { font-size: 12px; padding: 6px 8px; } #btop .b { padding: 6px 8px; min-width: 40px; } }
+  /* artifacts */
+  .slot.art.on { border-color: #ff9a6b88; } .slot.art img { display: block; margin: 0 auto; height: 24px; width: 24px; } .slot.art small { color: #ffb893; }
+  .aline { display: block; width: 100%; min-height: 32px; margin-top: 8px; padding: 6px 10px; border: 0; border-radius: 8px; background: #ff9a6b1a; color: #ffcdb3; font-size: 12px; line-height: 1.4; text-align: left; }
+  .arow { display: flex; align-items: center; gap: 12px; padding: 12px; margin-top: 8px; border: 1px solid var(--edge); border-radius: 12px; background: var(--s1); } .arow > img { flex: none; } .arow .grow { min-width: 0; }
+  .arow b { display: block; font-size: 15px; } .arow small { display: block; margin-top: 2px; font-size: 12px; color: var(--t2); } .arow p { margin: 6px 0 0; font-size: 13px; line-height: 1.4; } .arow .nx { margin-top: 4px; font-size: 12px; color: var(--t2); } .arow .b { flex: none; padding: 0 12px; min-height: 44px; }
+  .arow.un > img { filter: brightness(.3) saturate(.4); } .arow.un p { color: var(--t2); }
+  .ppick.parts { margin-top: 0; } .parts img { display: block; margin: 0 auto; } .parts i { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto; border: 1px dashed var(--edge2); border-radius: 10px; font-style: normal; font-size: 20px; }
