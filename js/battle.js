@@ -100,16 +100,16 @@ function initBattle(title, mode) {
   return true;
 }
 function openBattleUI() {
-  B.speed = S.opts.speed || 1; $("bspeed").textContent = `x${B.speed}`; B.auto = !!S.opts.auto; $("bauto").classList.toggle("on", B.auto); $("bpause").hidden = true;
+  B.speed = S.opts.speed || 1; $("bspeed").textContent = `x${B.speed}`; B.auto = !!S.opts.auto; $("bauto").classList.toggle("on", B.auto); $("bpause").hidden = true; $("battle").classList.toggle("net", B.mode === "pvp"); $("bturn").textContent = "";
   $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" style="--c:${ELEM[ELEM_OF[u.kind]].col}" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}" alt=""><div class="nm">${HEROES[u.kind].name}<span></span></div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bheroes").classList.toggle("six", B.units.filter(u => u.isHero && u.side === "p").length > 3);
   if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
   $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
-  floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA" : "FIGHT", "#ffd76a", 22);
+  floatText(B.W / 2, B.H * 0.32, B.mode === "arena" || B.mode === "pvp" ? "ARENA" : "FIGHT", "#ffd76a", 22);
   B.clock = 0; B.roundAt = 100;
   // first turns come at half a cycle; ties go to our side, then the front column
-  for (const u of B.units) { u.av = 5000 / u.spd + (u.side === "e" ? 0.3 : 0) + (8 - u.cell) * 0.01; if (u.side === "e") u.tough = u.tMax = TOUGH(u); }
+  for (const u of B.units) { u.av = 5000 / u.spd + (u.side === "e" ? 0.3 : 0) + (8 - u.cell) * 0.01; if (u.side === "e" || B.mode === "pvp") u.tough = u.tMax = TOUGH(u); }
   newRound();
 }
 
@@ -221,26 +221,29 @@ $("bheroes").addEventListener("click", e => {
   const u = findHero(b.dataset.ult, "p"); if (!u) return;
   if (u.energy < 100) return toast(`${HEROES[u.kind].name}'s Ki is not full yet`);
   if (u.silence > 0) return toast(`${HEROES[u.kind].name} is silenced`);
+  if (B.net && !B.cur) return;
   if (KIT[u.kind].aim) { B.aim = B.aim === u ? null : u; return toast(B.aim ? "Tap an enemy to aim the ult" : "Ult cancelled"); }
+  if (B.net) return B.net.send("ult", u);
   castUlt(u);
 });
-$("bskill").onclick = () => { if (B && B.cur) castSkill(B.cur); };
+$("bskill").onclick = () => { if (B && B.cur) B.net ? B.net.send("skill", B.cur) : castSkill(B.cur); };
 // tap an enemy to attack it with the hero whose turn it is
 bc.addEventListener("pointerdown", e => {
   if (!B || !B.cur || B.over || B.paused || B.wait > 0 || B.timers.length) return;
   const r = bc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   const near = foes(B.cur).filter(t => Math.hypot(t.x - x, t.y - 40 * usc(t) - y) < 60).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (!near) return;
-  if (B.aim) { const a = B.aim; B.aim = null; if (a.hp > 0) castUlt(a, near); return; }
+  if (B.aim) { const a = B.aim; B.aim = null; if (a.hp > 0) B.net ? B.net.send("ult", a, near) : castUlt(a, near); return; }
   if (!validTargets(B.cur).includes(near)) return toast(B.st[near.side].taunt > 0 ? "Iwao is taunting: hit him first" : "Melee heroes must hit the front column first");
+  if (B.net) return B.net.send("act", B.cur, near);
   act(B.cur, near);
 });
 $("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `x${B.speed}`; S.opts.speed = B.speed; };
 $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; S.opts.auto = B.auto; $("bauto").classList.toggle("on", B.auto); };
-const pause = on => { if (!B || B.over) return; B.paused = on; $("bpause").hidden = !on; };
+const pause = on => { if (!B || B.over) return; B.paused = on && !B.net; $("bpause").hidden = !on; if (on) $("bpause").querySelector("h2").textContent = B.net ? "Leave the match?" : "Paused"; };
 $("bstop").onclick = () => pause(true); $("bgo").onclick = () => pause(false);
 // leaving counts as a defeat (the weekly boss keeps the damage dealt)
-$("bquit").onclick = () => { if (!B || B.over) return; pause(false); B.over = true; B.win = false; B.left = true; endBattle(false); };
+$("bquit").onclick = () => { if (!B || B.over) return; pause(false); if (B.net) return B.net.quit(); B.over = true; B.win = false; B.left = true; endBattle(false); };
 
 function floatText(x, y, text, color, size = 14) { B.texts.push({ x: Math.min(B.W - 46, Math.max(46, x)), y, text, color, size, t: 0 }); }   // kept on screen
 function addFx(o) { B.fx.push(Object.assign({ t: 0 }, o)); }
@@ -273,6 +276,7 @@ function dmg(src, t, amount, color) {
   if (t.kind === "iwao" && ts.taunt > 0) d *= 0.2;
   if (t.kind === "miku" && t.isHero) d *= 0.85;   // Kurogane Heir
   d = Math.max(1, Math.round(d * (0.9 + Math.random() * 0.2)));
+  if (B.net) d = B.net.hit(t, d);   // online the server rolls the damage, the phones only show it
   if (src && src.side !== t.side) src.dealt = (src.dealt || 0) + Math.min(d, t.hp);   // picks the MVP
   t.hp = Math.max(0, t.hp - d); t.flash = 0.15; t.hurtT = 0.35; t.sq = 1; t.lagT = 0; B.lastHit = t;
   if (t.isHero) t.energy = Math.min(100, t.energy + 10 * t.kiMul);
@@ -474,7 +478,7 @@ function aiTarget(u) {
   const v = validTargets(u); let t = v.reduce((a, b) => (a.hp <= b.hp ? a : b), v[0]);
   const iwao = t && t.kind === "kagari" && findHero("iwao", t.side);   // Sworn Shield
   if (iwao && Math.random() < 0.5) t = iwao;
-  return t;
+  return B.net ? B.net.pick(t) : t;
 }
 // ---- timeline: every unit waits `av` ticks (10000 / speed) between turns; a round is 100 ticks ----
 function nextActor() {
@@ -489,7 +493,7 @@ function nextActor() {
 const FACES = {}, faceImg = k => FACES[k] || (FACES[k] = Object.assign(new Image(), { src: `art/${k}-face.webp` }));
 function drawFace(c, u, x, y, s) { const im = faceImg(u.art || u.kind); if (im.complete && im.naturalWidth) c.drawImage(im, x, y, s, s); }
 function turnQueue(n) {   // who acts next, without touching the real timeline
-  const alive = B.units.filter(u => u.hp > 0), av = new Map(alive.map(u => [u, u.av])), out = [B.cur, B.extra].filter(Boolean);
+  const alive = B.units.filter(u => u.hp > 0), av = new Map(alive.map(u => [u, u.av])), out = [B.cur || B.net && B.net.cur, B.extra].filter(Boolean);
   while (out.length < n && alive.length) { const u = alive.reduce((a, b) => av.get(b) < av.get(a) ? b : a), d = av.get(u); for (const x of alive) av.set(x, av.get(x) - d); av.set(u, 10000 / u.spd); out.push(u); }
   return out;
 }
@@ -505,6 +509,7 @@ function newRound() {
   if (B.round > 1) floatText(B.W / 2, B.gTop - 20, `Round ${B.round}`, "#eef0f6", 16);
 }
 function turnStep() {
+  if (B.net && B.net.step) return B.net.step();   // a phone in an online match waits for the server
   if (B.cur) { if (B.auto && !autoSkill(B.cur)) act(B.cur, aiTarget(B.cur)); return; }   // waiting for the player's tap
   // an ult does not use the turn (again); a weak-element hit earns one more (extra), which cannot earn another
   const u = B.again || B.extra || nextActor();
@@ -513,7 +518,7 @@ function turnStep() {
   B.phase = u.side;
   if (u.broken) { u.broken = 0; u.tough = u.tMax; floatText(u.x, u.y - 84 * usc(u), "Recovered", "#e8f4ff", 13); B.wait = 0.5; return; }
   if (u.stun > 0) { u.stun--; floatText(u.x, u.y - 84 * usc(u), u.frozen ? "Frozen" : "Stunned", u.frozen ? "#bdefff" : "#ffc93c", 13); u.frozen = false; B.wait = 0.5; return; }
-  if (u.side === "p" && !B.auto) { B.cur = u; return; }
+  if (B.net || u.side === "p" && !B.auto) { B.cur = u; return; }
   if (u.isHero && u.energy >= 100 && castUlt(u)) { B.again = u; return; }
   if (autoSkill(u)) return;
   if (u.boss && bossMove(u)) return;
@@ -600,10 +605,10 @@ function updateBattle(dt) {
   B.fx = B.fx.filter(f => (f.t += dt) < f.dur);
   B.parts = B.parts.filter(p => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g ?? 160) * dt; return p.t < p.life; });
   B.texts = B.texts.filter(x => (x.t += dt) < 1);
-  if (!B.over) {
+  if (!B.over && !(B.net && B.net.step)) {
     const win = !eSide().length, lose = !pSide().length || B.round > B.maxRounds;
     if (win || lose) { B.over = true; B.win = win; B.endT = 0; B.slow = 0.9; if (B.lastHit) camPunch(B.lastHit.x, B.lastHit.y - 40, 0.12, 1.1); SND.play(win ? "win" : "lose"); if (!win && B.round > B.maxRounds) floatText(B.W / 2, B.H * 0.32, "OUT OF ROUNDS", "#ff6b5b", 28); }
-  } else if ((B.endT += dt / B.speed) > 1.1 && $("bresult").hidden) endBattle(B.win);
+  } else if (B.over && (B.endT += dt / B.speed) > 1.1 && $("bresult").hidden) endBattle(B.win);
   for (const el of document.querySelectorAll("#bheroes .hb")) {
     const u = B.units.find(x => x.isHero && x.side === "p" && x.kind === el.dataset.ult);
     el.querySelector(".hp .fill").style.width = (u.hp / u.maxHp * 100) + "%";
@@ -615,6 +620,7 @@ function updateBattle(dt) {
   }
   const sk = $("bskill"), su = B.cur && !B.auto && !B.over && !B.timers.length && B.wait <= 0 ? B.cur : null; sk.hidden = !su;
   if (su) { const txt = `${HEROES[su.kind].skills[0][0]} · ${SKILL_KI} Ki`; if (sk.textContent !== txt) { sk.textContent = txt; sk.style.setProperty("--c", ELEM[ELEM_OF[su.kind]].col); } sk.disabled = !skillReady(su); }
+  if (B.net && B.net.info) { const [t, c] = B.net.info(), el = $("bturn"); if (el.innerHTML !== t) el.innerHTML = t; if (el.className !== c) el.className = c; return setHTML($("btitle"), `vs ${B.title} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`); }
   setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`);
 }
 
@@ -626,7 +632,7 @@ function drawBattle() {
   c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
   if (B.cam) { const s = 1 + B.cam.k * Math.sin(Math.PI * B.cam.t / B.cam.dur); c.translate(B.cam.x, B.cam.y); c.scale(s, s); c.translate(-B.cam.x, -B.cam.y); }
   if (B.shake > 0) { const a = Math.min(1, B.shake / 0.3) * 9; c.translate((Math.random() - 0.5) * a + (B.shakeDir || 0) * a * 0.4, (Math.random() - 0.5) * a * 0.7); }
-  const arena = B.mode === "arena";
+  const arena = B.mode === "arena" || B.mode === "pvp";
   const zone = regionOf(campOf(B.stage || 1)).key, valley = zone === "valley";
   const bg = ART.BG[arena ? "arena" : zone], painted = bg.complete && bg.naturalWidth > 0;
   if (painted) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; c.drawImage(bg, (W - bw) / 2, (H - bh) / 2, bw, bh); } else {
@@ -782,12 +788,13 @@ function showResult(win, html) {
   setHTML($("bresult"), `<div class="bres ${win ? "win" : "lose"}"><div class="rteam${team.length > 3 ? " six" : ""}">${team.map(u => `<img src="art/${u.kind}-${win ? "win" : "hurt"}-big.webp" alt="">`).join("")}</div><div class="rbody">${html}</div></div>`);
   $("bresult").hidden = false; save();
   // the balance tools run without js/finale.js
-  if (typeof FINALE !== "undefined" && !B.left) { const mvp = team.reduce((a, u) => (u.dealt || 0) > (a.dealt || 0) ? u : a); FINALE.play(win, mvp.kind, mvp.dealt || 0, B.mode === "boss"); }
+  if (typeof FINALE !== "undefined" && !B.left) { const mvp = team.reduce((a, u) => (u.dealt || 0) > (a.dealt || 0) ? u : a); FINALE.play(win, mvp.kind, mvp.dealt || 0, B.mode === "boss" || B.mode === "pvp" && B.net.end.win === "draw"); }
 }
 function endBattle(win) {
   const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses(win);
   let html;
-  if (B.mode === "boss") {
+  if (B.mode === "pvp") html = ONLINE.result();
+  else if (B.mode === "boss") {
     if (!S.story.colossus_after) B.post = ["colossus_after"];
     const boss = B.units.find(u => u.kind === "colossus"), dealt = Math.round(B.bossMax - Math.max(0, boss.hp));
     S.wboss.dmg += dealt; S.wboss.best = Math.max(S.wboss.best, dealt); S.wboss.prog = (S.wboss.prog || 0) + dealt / B.bossMax;

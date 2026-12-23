@@ -30,7 +30,9 @@ setHTML($("tabs"), $("tabs").innerHTML);
 load();
 SND.music("base");
 render();
-$("splash").onclick = e => { const el = e.currentTarget; el.onclick = null; el.classList.add("out"); setTimeout(() => { el.remove(); intro(); }, 450); };
+// the splash stays until the server answers and the player has a name
+const enterGame = () => { const el = $("splash"); el.onclick = null; el.classList.add("out"); setTimeout(() => { el.remove(); intro(); }, 450); };
+$("splash").onclick = () => { if (ONLINE.start(enterGame)) enterGame(); };
 setInterval(tick, 250);
 setInterval(save, 5000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });

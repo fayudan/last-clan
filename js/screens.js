@@ -78,7 +78,7 @@ function researchHtml() {
 function arenaHtml() {
   arenaCheck();
   const A = S.arena, lg = league(A.rating);
-  let h = `<div class="stitle2">Arena</div><div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${lg[0]} League</div><div class="desc">${A.rating} points · ${A.wins} wins · your Clan Level ${clanLevel()}</div></div><div><b>${A.tickets}/5</b><small>tickets</small></div></div>
+  let h = `<div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${lg[0]} League</div><div class="desc">${A.rating} points · ${A.wins} wins · your Clan Level ${clanLevel()}</div></div><div><b>${A.tickets}/5</b><small>tickets</small></div></div>
     <p class="note">Each win pays 💠${ARENA_CRYSTAL} and hero shards. Tickets refill daily</p>`;
   A.rivals.forEach((r, i) => {
     h += `<div class="card rival"><div class="grow"><div class="name">${r.name}</div><div class="desc">Clan Level ${rivalLevel(r, i)}</div><div class="row" style="gap:${r.heroes.length > 3 ? 4 : 8}px;margin-top:8px">${r.heroes.map(id => avatar(id, r.heroes.length > 3 ? 34 : 48)).join("")}</div></div>
@@ -315,7 +315,7 @@ const ACT = {
   },
   expquit() { if (!S.exp.run) return; const h = expEnd(); closeSheet(); setTimeout(() => toast(h.replace(/<[^>]+>/g, " ")), 50); render(); save(); },
   towerfight() { towerCheck(); formSheet("tower", S.tower.floor + 1); },
-  arena() { if (S.stage <= ARENA_UNLOCK) return toast(`Arena unlocks after Camp ${ARENA_UNLOCK}`); openSheet(arenaHtml); },
+  arena() { if (S.stage <= ARENA_UNLOCK) return toast(`Arena unlocks after Camp ${ARENA_UNLOCK}`); ONLINE.open(); },
   arenaFight(i) { formSheet("arena", +i); },
   arenaRefresh() { genRivals(); refreshSheet(); save(); },
   hsheet(id) { openSheet(() => heroPage(id)); },
@@ -475,7 +475,7 @@ const ACT = {
   settings() {
     taps = 0;
     openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}</span><i></i></button>`).join("")}</div>
-      ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>Back up or move your save</span></button>`}
+      ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>Move to another phone</span></button>`}
       <button class="rst" data-act="resetask">Delete all progress</button>`);
   },
   resetask() {
@@ -483,23 +483,23 @@ const ACT = {
       <div class="hact"><button class="b alt" data-act="settings">Keep playing</button><button class="b" data-act="reset">Delete</button></div>`);
   },
   savecode() {
-    const code = saveCode();   // drawn once, so a redraw does not change the text under the player's finger
-    openSheet(() => `<div class="stitle2">Save code</div><p class="note">This code holds your whole save. Keep it somewhere safe, or paste it into Last Clan on another phone</p>
-      <textarea id="svout" class="svc" readonly aria-label="Your save code">${code}</textarea><button class="b teal full" data-act="codecopy">Copy code</button>
-      <h2 style="margin-top:20px">Load a code</h2><textarea id="svin" class="svc" placeholder="Paste a save code here" aria-label="Save code to load"></textarea>
+    const code = ONLINE.code;
+    openSheet(() => `<div class="stitle2">Move to another phone</div><p class="note">Your progress is saved online. This code opens your clan on another phone. Anyone who has it can play as you, so do not share it</p>
+      <textarea id="svout" class="svc" readonly aria-label="Your account code">${code}</textarea><button class="b teal full" data-act="codecopy">Copy code</button>
+      <h2 style="margin-top:20px">Use a code</h2><textarea id="svin" class="svc" placeholder="Paste an account code or an old save code" aria-label="Code to use"></textarea>
       <p class="note">Loading replaces the progress on this phone</p><button class="b full" data-act="codeload">Load and replace</button>`);
   },
   codecopy() {
     const t = $("svout"), old = () => { t.select(); document.execCommand("copy"); toast("Code copied"); };
     if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(() => toast("Code copied"), old); else old();
   },
-  codeload() {
-    const raw = readCode($("svin").value); if (!raw) return toast("This is not a valid save code");
+  async codeload() {
+    const v = $("svin").value, raw = readCode(v); if (!raw) { const e = await ONLINE.useCode(v); return toast(e || `Welcome back, ${ONLINE.name}`); }
     store.setItem(SAVE_KEY, raw); load(); V.walkers = []; SND.applyOpts(); S.tab = "base"; closeSheet(); render(); save(); toast("Save loaded");
   },
   opt(k) { S.opts[k] = !S.opts[k]; SND.init(); SND.applyOpts(); refreshSheet(); save(); },
   reset() { if (store) { store.removeItem(SAVE_KEY); store.removeItem(BAK_KEY); } S = newState(); fillNodes(); closeSheet(); render(); intro(); },
-  bdone() { SND.music("base"); const post = B && B.post, arena = B && B.mode === "arena", exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
+  bdone() { SND.music("base"); const post = B && B.post, arena = B && (B.mode === "arena" || B.mode === "pvp"), exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled) return; SND.play("click"); ACT[b.dataset.act](b.dataset.arg); });
 

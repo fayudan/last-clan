@@ -503,6 +503,9 @@ const starTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
 // Arena
 const RIVAL_CLANS = ["Black Fox Clan", "Rust Gears", "Night Ravens", "Ash Knights", "Neon Serpents", "Iron Lotus", "Silent Avalanche", "Crimson Mist"];
 const league = r => r < 1100 ? ["Bronze", "🥉"] : r < 1300 ? ["Silver", "🥈"] : r < 1600 ? ["Gold", "🥇"] : ["Diamond", "💎"];
+// online 1v1: every hero is open to everyone at the same level. Gear made for 1v1 later goes into pvpStats, which only the server reads
+// keep: what the server sends about every unit after each move, in this order
+const PVP = { team: 4, lv: 30, stars: 3, speed: 1.5, keep: ["hp", "energy", "av", "burn", "burnDps", "poison", "pStack", "pDmg", "stun", "silence", "broken", "tough", "atk", "dealt"] }, pvpStats = id => ({ ...baseStats(id, PVP.lv, PVP.stars), ki: 0, stars: PVP.stars });
 const ARENA_UNLOCK = 3, ARENA_CRYSTAL = 15;
 
 // ---- Etkinlikler: giriş ödülü, başarımlar, haftalık boss ----
