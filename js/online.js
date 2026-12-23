@@ -98,7 +98,7 @@ const ONLINE = (() => {
       <div class="fgrid arena"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div></div>
       <div class="ppick">${Object.keys(HEROES).map(id => `<button class="${P.team.includes(id) ? "on" : ""}" data-act="ppick" data-arg="${id}" aria-pressed="${P.team.includes(id)}">${avatar(id, 48)}<small>${HEROES[id].name}</small></button>`).join("")}</div>
       <p class="note">${sel ? `Tap a square to move ${HEROES[sel].name}` : `Pick ${PVP.team} heroes. In 1v1 every hero is open and has the same level for both players`}</p>
-      <button class="b full" data-act="pfind" ${P.team.length === PVP.team ? "" : "disabled"}>Find a rival</button><div class="hact" style="margin-top:8px"><button class="b alt" data-act="pfriend" ${P.team.length === PVP.team ? "" : "disabled"}>Play a friend</button><button class="b alt" data-act="pbot" ${P.team.length === PVP.team ? "" : "disabled"}>Train with a bot</button></div>
+      <button class="b full" data-act="pfind" ${P.team.length === PVP.team ? "" : "disabled"}>Find a rival</button><div style="margin-top:8px"><button class="b alt full" data-act="pfriend" ${P.team.length === PVP.team ? "" : "disabled"}>Play a friend</button></div>
       <p class="note" style="margin-top:12px">Your first ${WIN_PAID} wins against a found rival pay 💠${WIN_CRYSTAL} each day</p>
       ${top && top.top.length ? `<h2>Ranking</h2><ol class="ptop">${top.top.map((r, i) => `<li class="${r.you ? "you" : ""}"><i>${i + 1}</i><span>${esc(r.name)}</span><b>${r.rating}</b></li>`).join("")}</ol>` : ""}`;
   }
@@ -109,9 +109,8 @@ const ONLINE = (() => {
     leaveLine(); const P = mine(), ws = new WebSocket(SERVER.replace("http", "ws") + "/play"), l = line = { ws, at: Date.now() };
     const fail = t => { if (line !== l) return; leaveLine(); toast(t); };
     if (want === "rank") {
-      panel(`<h2>Looking for a rival</h2><b class="nclock" id="nclock">0:00</b><i class="nspin"></i><p class="note" id="nmsg">Keep the game open</p><button class="b full" id="nbot" hidden>Train with a bot</button><button class="b alt full" id="ncancel">Cancel</button>`);
-      l.t = setInterval(() => { const s = (Date.now() - l.at) / 1000; $("nclock").textContent = clock(s); if (s > 20 && $("nbot").hidden) { $("nbot").hidden = false; $("nmsg").textContent = "Nobody is waiting right now. You can keep looking or fight a bot. Bot matches do not change your rating"; } }, 250);
-      $("nbot").onclick = () => enter("bot");
+      panel(`<h2>Looking for a rival</h2><b class="nclock" id="nclock">0:00</b><i class="nspin"></i><p class="note">Keep the game open</p><button class="b alt full" id="ncancel">Cancel</button>`);
+      l.t = setInterval(() => { const s = (Date.now() - l.at) / 1000; $("nclock").textContent = clock(s); }, 250);
     } else panel(`<h2>${want === "host" ? "Your friend code" : "Joining"}</h2><b class="nclock" id="nclock">…</b><i class="nspin"></i><p class="note">${want === "host" ? "Your friend opens Arena, Play a friend, and types this code" : "One moment"}</p><button class="b alt full" id="ncancel">Cancel</button>`);
     $("ncancel").onclick = leaveLine;
     ws.onopen = () => ws.send(JSON.stringify({ auth: auth(), want, code, team: P.team, cell: places(P) }));
@@ -183,7 +182,7 @@ const ONLINE = (() => {
     const e = B.net.end, f = play.foe(), P = mine(), today = new Date().toDateString(), r = e.rating; let h = "";
     if (P.date !== today) { P.date = today; P.paid = 0; }
     if (e.win === "you" && r && P.paid < WIN_PAID) { P.paid++; S.res.crystal += WIN_CRYSTAL; h = rwChips({ crystal: WIN_CRYSTAL }); }
-    if (e.win === "you" && !f.bot) qAdd("win");
+    if (e.win === "you") qAdd("win");
     const why = { left: e.win === "you" ? `${esc(f.name)} left the match` : "You left the match", away: e.win === "you" ? `${esc(f.name)} lost the connection` : "You lost the connection", slow: e.win === "you" ? `${esc(f.name)} ran out of time` : "You ran out of time", lost: "The connection was lost" }[e.why] || `against ${esc(f.name)}`;
     if (r && top) top.me.rating = r[0];
     return `<h2 class="rt">${{ you: "Victory", foe: "Defeat", draw: "Draw", none: "Match cancelled" }[e.win]}</h2><div class="desc">${why}</div>${r ? `<div style="margin-top:8px">Rating ${r[0]} <b>(${r[1] > 0 ? "+" : ""}${r[1]})</b></div>` : `<div class="desc" style="margin-top:8px">This match did not change your rating</div>`}${h}`;
@@ -193,7 +192,7 @@ const ONLINE = (() => {
     atab(k) { tab = k; sel = null; refreshSheet(); if (k === "live") refresh(); },
     pcell(i) { const P = mine(), at = Object.keys(P.cell).find(id => P.cell[id] === +i && P.team.includes(id)); if (sel) { const from = P.cell[sel]; if (at) P.cell[at] = from; P.cell[sel] = +i; sel = null; } else if (at) sel = at; refreshSheet(); save(); },
     ppick(id) { const P = mine(); sel = null; if (P.team.includes(id)) { P.team = P.team.filter(x => x !== id); delete P.cell[id]; } else if (P.team.length < PVP.team) P.team.push(id); else return toast(`Your team is full. Tap a hero to take them out first`); refreshSheet(); save(); },
-    pfind() { enter("rank"); }, pfriend: friend, pbot() { enter("bot"); },
+    pfind() { enter("rank"); }, pfriend: friend,
   });
   boot();
   return { start, html, open() { sel = null; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };

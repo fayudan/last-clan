@@ -501,11 +501,18 @@ const starCost = st => ({ crystal: [60, 120, 240, 480][st - 1] });
 const starTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
 
 // Arena
-const RIVAL_CLANS = ["Black Fox Clan", "Rust Gears", "Night Ravens", "Ash Knights", "Neon Serpents", "Iron Lotus", "Silent Avalanche", "Crimson Mist"];
 const league = r => r < 1100 ? ["Bronze", "🥉"] : r < 1300 ? ["Silver", "🥈"] : r < 1600 ? ["Gold", "🥇"] : ["Diamond", "💎"];
 // online 1v1: every hero is open to everyone at the same level. Gear made for 1v1 later goes into pvpStats, which only the server reads
 // keep: what the server sends about every unit after each move, in this order
 const PVP = { team: 4, lv: 30, stars: 3, speed: 1.5, keep: ["hp", "energy", "av", "burn", "burnDps", "poison", "pStack", "pDmg", "stun", "silence", "broken", "tough", "atk", "dealt"] }, pvpStats = id => ({ ...baseStats(id, PVP.lv, PVP.stars), ki: 0, stars: PVP.stars });
+// names in the style players pick for themselves
+function rivalName() {
+  const first = "Kaan Mert Emir Arda Ege Deniz Defne Elif Zeynep Baran Yusuf Selin Alp Berk Ceren Leo Max Noah Mia Lena Luca Nico Ivan Kenji Haru Sora Aiko Ren Yuna Mina Omar Lina Sam Alex Mateo Diego Ana Felix Nora Theo".split(" ");
+  const a = "Dark Silent Lucky Red Frost Iron Swift Night Storm Lone Wild Ghost Ash Gold Blue Tiny".split(" "), b = "Fox Wolf Ronin Blade Tiger Crow Panda Lotus Shadow Hawk Viper Moon Raven Otter Bear Fang".split(" ");
+  const r = Math.random(), low = s => Math.random() < 0.4 ? s.toLowerCase() : s, num = () => [Math.floor(Math.random() * 100), 7, 34, 61, 2000 + Math.floor(Math.random() * 13)][Math.floor(Math.random() * 5)];
+  const w = rnd(a), x = rnd(b);
+  return (r < 0.25 ? low(rnd(first)) + num() : r < 0.45 ? low(rnd(first) + rnd(["x", "s", "can", "o", "y", "z"])) : r < 0.6 ? low(w + x) : r < 0.75 ? `${w} ${x}` : r < 0.88 ? low(x) + num() : low(rnd(first) + x)).slice(0, 14);
+}
 const ARENA_UNLOCK = 3, ARENA_CRYSTAL = 15;
 
 // ---- Etkinlikler: giriş ödülü, başarımlar, haftalık boss ----

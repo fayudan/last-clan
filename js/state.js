@@ -123,12 +123,12 @@ function genRivals() {
   const mine = battleTeam().length ? battleTeam() : Object.keys(S.heroes);
   const avgLv = Math.max(1, Math.round(mine.reduce((s, id) => s + S.heroes[id].lv, 0) / mine.length));
   const avgSt = Math.max(1, Math.round(mine.reduce((s, id) => s + (S.heroes[id].stars || 1), 0) / mine.length));
-  const all = Object.keys(HEROES), clans = [...RIVAL_CLANS].sort(() => Math.random() - 0.5);
+  const all = Object.keys(HEROES);
   S.arena.rivals = [-1, 0, 1].map((d, i) => {
     const heroes = [...all].sort(() => Math.random() - 0.5).slice(0, Math.max(2, mine.length)), lv = Math.max(1, avgLv + d + Math.round(Math.random() * 2 - 1)), stars = clamp(avgSt + (d > 0 && Math.random() < 0.4 ? 1 : 0), 1, 5);
     const tot = Math.max(5, Math.round(troopTotal() * (0.7 + 0.25 * i))), troops = { sword: 0, gun: 0, shield: 0 };
     for (let k = 0; k < tot; k++) troops[rnd(["sword", "sword", "gun", "shield"])]++;
-    return { name: clans[i], heroes, lv, stars, troops, k: ARENA_K[i], rating: Math.max(800, S.arena.rating + d * 60 + Math.round(Math.random() * 40 - 20)) };
+    return { name: rivalName(), heroes, lv, stars, troops, k: ARENA_K[i], rating: Math.max(800, S.arena.rating + d * 60 + Math.round(Math.random() * 40 - 20)) };
   });
 }
 
