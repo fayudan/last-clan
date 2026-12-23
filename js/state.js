@@ -12,6 +12,8 @@ function newState() {
 let S = newState();
 
 const $ = id => document.getElementById(id);
+// the PC layout; the same limits stand in css/style.css
+const isPC = () => innerWidth >= 1000 && innerHeight >= 560;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => n >= 1e6 ? +(n / 1e6).toFixed(1) + "M" : n >= 1e5 ? Math.floor(n / 1e3) + "K" : n >= 1e4 ? +(n / 1e3).toFixed(1) + "K" : Math.floor(n).toLocaleString("en-US");
 const canPay = c => Object.keys(c).every(r => S.res[r] >= c[r]);
@@ -94,7 +96,7 @@ function playStory(key, then) {
   ST = { sc, i: 0, then, typing: null, full: "" };
   $("stTitle").textContent = sc.title; $("story").style.setProperty("--bg", `url(../art/bg-${(SCENES.find(s => s[0] === key) || SCENES[0])[1]}.jpg)`); $("stPic").hidden = true; $("story").hidden = false; showLine();
 }
-function showLine() {
+function showLine() { $("stHint").textContent = pcWords("Tap to continue ▸");
   const [who, text] = ST.sc.lines[ST.i];
   // the speaker stands over the scene; while the narrator talks, the last one steps back into the dark
   const pic = who && `art/${who}${HEROES[who] ? "-big" : ""}.webp`;

@@ -8,10 +8,10 @@ const needAttr = (c, block) => `data-need='${JSON.stringify(c)}' data-block="${b
 
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.arg === S.tab));
-  const v = $("view");
+  const v = $("view"), dy = $("bdock") ? $("bdock").scrollTop : 0; v.dataset.tab = S.tab;
   v.classList.toggle("full", S.tab === "base"); v.classList.toggle("mapv", S.tab === "map");
   setHTML(v, VIEWS[S.tab]());
-  if (S.tab === "base") villageInit();
+  if (S.tab === "base") { villageInit(); if ($("bdock")) $("bdock").scrollTop = dy; }
   live();
 }
 
@@ -41,13 +41,13 @@ function heroPage(id) {
   const d = HEROES[id], own = S.heroes[id];
   const stage = `<div class="hstage"><img src="art/${id}-big.webp" alt=""><div class="hname"><div class="name">${d.name}</div><div class="desc">${elTag(id)} ${d.role}</div>${own ? `<div class="stars">${starTxt(own.stars)}</div>` : ""}</div>
     <button class="info" data-act="hinfo" data-arg="${id}" aria-label="About ${d.name}">i</button></div>`;
-  if (!own) return `<div class="hpage lock" style="--c:${elCol(id)}">${stage}<div class="hpanel"><div class="name">🔒 Not in your clan yet</div><div class="desc">${unlockTxt(d)}</div></div></div>`;
+  if (!own) return `<div class="hpage lock" data-id="${id}" style="--c:${elCol(id)}">${stage}<div class="hpanel"><div class="name">🔒 Not in your clan yet</div><div class="desc">${unlockTxt(d)}</div></div></div>`;
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), capped = own.lv >= heroCap();
   const need = STAR_SHARDS[own.stars - 1], sc = own.stars < 5 && starCost(own.stars);
-  return `<div class="hpage" style="--c:${elCol(id)}">${stage}<div class="hpanel">
+  return `<div class="hpage" data-id="${id}" style="--c:${elCol(id)}">${stage}<div class="hpanel">
     <div class="hstats"><div><small>Level</small><b>${own.lv}<i>/${heroCap()}</i></b></div><div><small>HP</small><b>${st.hp}</b></div><div><small>Attack</small><b>${Math.round(st.atk)}</b></div><div><small>Speed</small><b>${SPD[id]}</b></div>${st.ki ? `<div><small>Ki gain</small><b>+${st.ki}%</b></div>` : ""}</div>
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
-      return `<button class="slot" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}${artSlot(id)}</div>
+      return `<button class="slot" data-tip="${it ? `${it.name}|${[it.atk && `Attack +${it.atk}`, it.hp && `HP +${it.hp}`, it.ki && `Ki gain +${it.ki}%`].filter(Boolean).join(", ")}` : `${SLOTS[sl].name}|Empty`}" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}${artSlot(id)}</div>
     ${artOf(id) ? `<button class="aline" data-act="artsheet" data-arg="${id}">${artTxt(...artOf(id))}</button>` : ""}
     ${S.gathers[id] ? bar("g:" + id, "Gathering:") : ""}
     ${sc ? `<div class="row hstar"><div class="grow"><div class="desc">⭐ Shards ${own.shards}/${need}</div><div class="bar"><div class="fill" style="width:${Math.min(100, own.shards / need * 100)}%"></div></div></div>
@@ -56,7 +56,7 @@ function heroPage(id) {
     ${id === "miku" ? "" : `<button class="b alt" data-act="team" data-arg="${id}">${inTeam ? "Remove from team" : "Add to team"}</button>`}</div></div></div>`;
 }
 
-const artSlot = id => { const a = artOf(id); return `<button class="slot art ${a ? "on" : ""}" data-act="artsheet" data-arg="${id}">${a ? artPic(a[0], 24) : "📿"}<small>${a ? `${ARTS[a[0]].name}` : "+ Artifact"}</small></button>`; };
+const artSlot = id => { const a = artOf(id); return `<button class="slot art ${a ? "on" : ""}" data-tip="${a ? `${ARTS[a[0]].name} Lv ${a[1]}|${artTxt(...a)}` : "Artifact|Empty"}" data-act="artsheet" data-arg="${id}">${a ? artPic(a[0], 24) : "📿"}<small>${a ? `${ARTS[a[0]].name}` : "+ Artifact"}</small></button>`; };
 // one artifact: picture, level, effect and how close the next level is
 function artRow(k, button = "") {
   const lv = S.art.lv[k], o = artOwner(k), A = ARTS[k];
@@ -107,7 +107,7 @@ let qtab = "daily";   // open page of the Quests tab
 const VIEWS = {
   base() {
     return `<div id="villageWrap"><canvas id="vc"></canvas>
-      <div class="vhud"><button class="b alt" data-act="blist">Buildings</button><button class="b alt" data-act="lab">Research</button><span class="grow">${S.rq ? `🔬 ${TECH[S.rq.key].name}` : ""}</span><button class="b alt" data-act="settings" aria-label="Settings">⚙️</button></div></div>`;
+      <div class="vhud"><button class="b alt" data-act="blist">Buildings</button><button class="b alt" data-act="lab">Research</button><span class="grow">${S.rq ? `🔬 ${TECH[S.rq.key].name}` : ""}</span><button class="b alt" data-act="settings" aria-label="Settings">⚙️</button></div></div>${isPC() ? `<aside id="bdock"><div class="stitle2">Buildings</div>${Object.keys(BUILDINGS).map(buildingCard).join("")}</aside>` : ""}`;
   },
   heroes() {
     return `<div class="btns" style="margin:0 0 8px;display:grid;grid-template-columns:1fr 1fr"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="arts">📿 Artifacts</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " · free" : ""}</button></div>

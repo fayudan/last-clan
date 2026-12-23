@@ -7,9 +7,14 @@ const BS = 1.35;   // savaşta karakter büyüklüğü
 const usc = u => (ART.SCALE[u.kind] || 1) * BS;
 const bc = $("bc");
 function sizeBattle() {
-  const dpr = window.devicePixelRatio || 1, w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, isPC() ? Math.max(1, 2560 / w) : 9);   // a PC canvas stays near 2560 px wide, more only costs frames
   bc.width = w * dpr; bc.height = h * dpr; bc.style.width = w + "px"; bc.style.height = h + "px";
-  if (B) { B.W = w; B.H = h; B.dpr = dpr; B.gTop = h * 0.42; B.gBot = h - 150; }
+  if (!B) return;
+  // on a PC the whole field is drawn larger, so fighters fill the bigger screen. B.zoom: screen pixels per field unit
+  const z = isPC() ? Math.max(1, h / 640) : 1, old = B.W && { W: B.W, top: B.gTop, span: B.gBot - B.gTop };
+  B.zoom = z; B.W = w / z; B.H = h / z; B.dpr = dpr * z; B.gTop = B.H * 0.42; B.gBot = B.H - 150 / z;
+  // the window changed size during a fight: everyone keeps their place on the field
+  if (old) for (const u of B.units) { const fy = y => B.gTop + (y - old.top) * (B.gBot - B.gTop) / old.span; u.x *= B.W / old.W; u.hx *= B.W / old.W; u.y = fy(u.y); u.hy = fy(u.hy); if (u.lunge) { u.lunge.tx *= B.W / old.W; u.lunge.ty = fy(u.lunge.ty); } }
 }
 addEventListener("resize", () => { sizeBattle(); if (S.tab === "base" && $("villageWrap")) villageInit(); });
 
@@ -102,7 +107,7 @@ function initBattle(title, mode) {
 }
 function openBattleUI() {
   B.speed = S.opts.speed || 1; $("bspeed").textContent = `x${B.speed}`; B.auto = !!S.opts.auto; $("bauto").classList.toggle("on", B.auto); $("bpause").hidden = true; $("battle").classList.toggle("net", B.mode === "pvp"); $("bturn").textContent = "";
-  $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" style="--c:${ELEM[ELEM_OF[u.kind]].col}" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}" alt=""><div class="nm">${HEROES[u.kind].name}<span></span></div>
+  $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map((u, i) => `<button class="hb" data-key="${i + 1}" data-tip="${HEROES[u.kind].skills.filter(k => k[1] !== "Passive").map(k => `${k[0]} · ${k[1]}|${k[2]}`).join("|")}" style="--c:${ELEM[ELEM_OF[u.kind]].col}" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}" alt=""><div class="nm">${HEROES[u.kind].name}<span></span></div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bheroes").classList.toggle("six", B.units.filter(u => u.isHero && u.side === "p").length > 3);
   if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
@@ -231,7 +236,7 @@ $("bskill").onclick = () => { if (B && B.cur) B.net ? B.net.send("skill", B.cur)
 // tap an enemy to attack it with the hero whose turn it is
 bc.addEventListener("pointerdown", e => {
   if (!B || !B.cur || B.over || B.paused || B.wait > 0 || B.timers.length) return;
-  const r = bc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const r = bc.getBoundingClientRect(), x = (e.clientX - r.left) / B.zoom, y = (e.clientY - r.top) / B.zoom;
   const near = foes(B.cur).filter(t => Math.hypot(t.x - x, t.y - 40 * usc(t) - y) < 60).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (!near) return;
   if (B.aim) { const a = B.aim; B.aim = null; if (a.hp > 0) B.net ? B.net.send("ult", a, near) : castUlt(a, near); return; }
@@ -641,6 +646,13 @@ function updateBattle(dt) {
 // which drawn pose a hero shows right now (null = the standing sprite)
 const heroPose = u => !u.isHero || u.hp <= 0 ? null : B.over && B.win && u.side === "p" ? "win" : u.pz ? u.pz : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
   : u.anim >= 0.18 && u.anim < 0.85 ? "atk" : u.hurtT > 0 ? "hurt" : null;
+// the painted background, scaled to the screen once: scaling it every frame halves the frame rate on a big screen
+let bgCache = null;
+function scaledBg(bg) {
+  const w = bc.width, h = bc.height; if (bgCache && bgCache.src === bg.src && bgCache.width === w && bgCache.height === h) return bgCache;
+  const k = Math.max(w / bg.naturalWidth, h / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k, cv = Object.assign(document.createElement("canvas"), { width: w, height: h, src: bg.src }), x = cv.getContext("2d");
+  x.imageSmoothingQuality = "high"; x.drawImage(bg, (w - bw) / 2, (h - bh) / 2, bw, bh); return bgCache = cv;
+}
 function drawBattle() {
   const c = bc.getContext("2d"), { W, H } = B; c.imageSmoothingQuality = "high";
   c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
@@ -649,7 +661,7 @@ function drawBattle() {
   const arena = B.mode === "arena" || B.mode === "pvp";
   const zone = regionOf(campOf(B.stage || 1)).key, valley = zone === "valley";
   const bg = ART.BG[arena ? "arena" : zone], painted = bg.complete && bg.naturalWidth > 0;
-  if (painted) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; c.drawImage(bg, (W - bw) / 2, (H - bh) / 2, bw, bh); } else {
+  if (painted) c.drawImage(scaledBg(bg), 0, 0, W, H); else {
   const sky = c.createLinearGradient(0, 0, 0, B.gTop); sky.addColorStop(0, arena ? "#10141e" : valley ? "#0e1410" : "#1e1012"); sky.addColorStop(1, arena ? "#3a4a6a" : valley ? "#3a5a2a" : "#8a4a2a");
   c.fillStyle = sky; c.fillRect(-10, -10, W + 20, B.gTop + 10);
   c.fillStyle = arena ? "#9ab0ff22" : valley ? "#b0ff9044" : "#e0905044"; c.beginPath(); c.arc(W * 0.72, B.gTop * 0.55, 34, 0, ART.TAU); c.fill();
@@ -673,7 +685,7 @@ function drawBattle() {
     c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
     c.strokeStyle = `rgba(226,58,78,${0.55 + 0.45 * Math.sin(B.time * 6)})`; for (const t of validTargets(B.cur)) { c.beginPath(); c.ellipse(t.hx, t.hy, 30, 11, 0, 0, ART.TAU); c.stroke(); }
     c.font = "700 14px 'Zen Kaku Gothic New', sans-serif"; c.textAlign = "center"; 
-    const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : ""), msg = `${HEROES[B.cur.kind].name}: tap a target${tip || ""}`, mw = c.measureText(msg).width + 28; c.fillStyle = "#0f0e0ccc"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
+    const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : ""), msg = `${HEROES[B.cur.kind].name}: ${pcWords("tap a target")}${tip || ""}`, mw = c.measureText(msg).width + 28; c.fillStyle = "#0f0e0ccc"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
   }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }

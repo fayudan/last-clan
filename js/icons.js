@@ -135,5 +135,6 @@ const ICON = (() => {
   function draw(c, nameOrEmoji, x, y, size) { const n = D[nameOrEmoji] ? nameOrEmoji : nameOf(nameOrEmoji); if (!n) return; const im = img(n); if (im.complete) c.drawImage(im, x - size / 2, y - size / 2, size, size); }
   return { url, img, html, draw, nameOf, names: Object.keys(D) };
 })();
-const setHTML = (el, h) => { el.innerHTML = ICON.html(h); };
+const setHTML = (el, h) => { el.innerHTML = ICON.html(pcWords(h)); };
+const pcWords = h => isPC() && matchMedia("(hover: hover)").matches ? h.replace(/\bTap (?=\S)/g, "Click ").replace(/\btap (?=an? )/g, "click ") : h;   // a mouse clicks
 

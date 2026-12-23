@@ -459,7 +459,12 @@ const ART = (() => {
     return cache[key] = cv.toDataURL();
   }
 
-  function glowDot(c, x, y, r, col) { c.fillStyle = col; c.shadowColor = col; c.shadowBlur = r * 3; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.shadowBlur = 0; }
+  // the halo is a cached sprite: a live shadowBlur per dot costs most of the frame on a big screen
+  const HALO = {};
+  function glowDot(c, x, y, r, col) {
+    let g = HALO[col]; if (!g) { g = HALO[col] = document.createElement("canvas"); g.width = g.height = 64; const q = g.getContext("2d"), d = q.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, col + "b0"); d.addColorStop(0.4, col + "48"); d.addColorStop(1, col + "00"); q.fillStyle = d; q.fillRect(0, 0, 64, 64); }
+    c.drawImage(g, x - r * 3, y - r * 3, r * 6, r * 6); c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  }
 
   const ahead = kind => { const im = IMG[kind], s = SPRITE[kind]; return im && s && im.naturalHeight ? s[1] * im.naturalWidth / im.naturalHeight * (1 - s[0]) : 0; };   // how far a sprite reaches in front of its feet
   return { ahead, BG, BIMG, chibi, unit, portrait, SCALE, PAL, rr, TAU, shade, glowDot };

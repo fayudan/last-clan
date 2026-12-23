@@ -20,7 +20,7 @@ const ONLINE = (() => {
   // ---- the full-screen panel: name, connection, waiting for a rival ----
   const panel = html => { setHTML(net, `<div class="ncard">${html}</div>`); net.hidden = false; };
   const unpanel = () => { net.hidden = true; net.innerHTML = ""; };
-  const setState = s => { state = s; const t = document.querySelector(".stap"); if (t) t.textContent = s === "connecting" ? "Connecting…" : s === "down" ? "No connection. Tap to try again" : "Tap to start"; };
+  const setState = s => { state = s; const t = document.querySelector(".stap"); if (t) t.textContent = pcWords(s === "connecting" ? "Connecting…" : s === "down" ? "No connection. Tap to try again" : "Tap to start"); };
 
   // ---- account and save ----
   function takeSave(raw) {

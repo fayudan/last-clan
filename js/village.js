@@ -21,7 +21,7 @@ function villageInit() {
   cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + "px"; cv.style.height = h + "px";
   // fill the screen from the top; the foot of the mountain may be cut, but never the lowest buildings (y 625)
   const k = Math.min(Math.max(w / VW, h / VH), h / 625);
-  Object.assign(V, { w, h, dpr, k, ox: (w - VW * k) / 2, ctx: cv.getContext("2d") }); V.ctx.imageSmoothingQuality = "high";
+  Object.assign(V, { w, h, dpr, k, ox: (w - VW * k) / 2, ctx: cv.getContext("2d"), back: null }); V.ctx.imageSmoothingQuality = "high";
   cv.onclick = e => { const r = cv.getBoundingClientRect(); villageTap((e.clientX - r.left - V.ox) / V.k, (e.clientY - r.top) / V.k); };
   syncWalkers();
 }
@@ -58,13 +58,23 @@ function vglow(c, x, y, rx, ry, col, a) {   // soft round light or cloud
   c.save(); c.translate(x, y); c.scale(1, ry / rx); c.globalAlpha = a; const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, col); g.addColorStop(1, col + "00");
   c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, ART.TAU); c.fill(); c.restore();
 }
+// a screen wider than the painting: the mountain fades out into a soft, larger copy of the same sky
+function wideBack() {
+  const mk = () => Object.assign(document.createElement("canvas"), { width: V.w * V.dpr, height: V.h * V.dpr }), out = mk(), o = out.getContext("2d"), art = mk(), a = art.getContext("2d"), s = Math.max(V.w / VW, V.h / VH), w = VW * V.k;
+  o.scale(V.dpr, V.dpr); a.scale(V.dpr, V.dpr);
+  o.filter = `blur(${14 * V.dpr}px)`; o.drawImage(VBG, (V.w - VW * s) / 2, 0, VW * s, VH * s); o.filter = "none"; o.fillStyle = "#10141f70"; o.fillRect(0, 0, V.w, V.h);
+  a.drawImage(VBG, V.ox, 0, w, VH * V.k); a.globalCompositeOperation = "destination-in";
+  const g = a.createLinearGradient(V.ox, 0, V.ox + w, 0); g.addColorStop(0, "#0000"); g.addColorStop(0.16, "#000"); g.addColorStop(0.84, "#000"); g.addColorStop(1, "#0000"); a.fillStyle = g; a.fillRect(0, 0, V.w, V.h);
+  o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(art, 0, 0); return out;
+}
 function drawVillage(now) {
+  if (V.ctx && $("villageWrap").clientHeight !== V.h) villageInit();   // a bar above or below came or went
   const c = V.ctx; if (!c) return;
   const t = now / 1000, ready = VBG.complete && VBG.naturalWidth;
   c.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); c.fillStyle = "#1c2740"; c.fillRect(0, 0, V.w, V.h);
-  if (ready && V.ox > 0) { const s = Math.max(V.w / VW, V.h / VH); c.drawImage(VBG, (V.w - VW * s) / 2, 0, VW * s, VH * s); c.fillStyle = "#0f0e0cb0"; c.fillRect(0, 0, V.w, V.h); }
+  const wide = ready && V.ox > 1; if (wide) c.drawImage(V.back || (V.back = wideBack()), 0, 0, V.w, V.h);
   c.translate(V.ox, 0); c.scale(V.k, V.k);
-  if (ready) c.drawImage(VBG, 0, 0, VW, VH);
+  if (ready && !wide) c.drawImage(VBG, 0, 0, VW, VH);
   VLAMP.forEach(([x, y], i) => vglow(c, x, y, 26, 26, "#ffc466", 0.34 + 0.1 * Math.sin(t * 5 + i * 2) * Math.sin(t * 1.7 + i)));
   const items = Object.keys(VSPOT).map(k => ({ y: VSPOT[k][1] - 24, f: () => { const b = vbox(k), im = ART.BIMG[k]; if (im.naturalWidth) c.drawImage(im, b.x, b.y, b.w, b.h); } }));
   for (const w of V.walkers) items.push({ y: w.y, f: () => {
