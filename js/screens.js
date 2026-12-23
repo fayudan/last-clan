@@ -493,8 +493,9 @@ const ACT = {
   testoff() { testMode(false); toast("Welcome back to your real save"); },
   settings() {
     taps = 0;
-    openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}</span><i></i></button>`).join("")}</div>
-      ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>Move to another phone</span></button>`}
+    openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}</span><i></i></button>`).join("")}${window.desktop ? `<button role="switch" aria-checked="${desktop.isFull()}" data-act="dfull"><span>Full screen (F11)</span><i></i></button>` : ""}</div>
+      ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>Move to another device</span></button>`}
+      ${window.desktop ? `<button class="b alt upb" data-act="dquit"><span>Quit game</span></button>` : ""}
       <button class="rst" data-act="resetask">Delete all progress</button>`);
   },
   resetask() {
@@ -503,10 +504,10 @@ const ACT = {
   },
   savecode() {
     const code = ONLINE.code;
-    openSheet(() => `<div class="stitle2">Move to another phone</div><p class="note">Your progress is saved online. This code opens your clan on another phone. Anyone who has it can play as you, so do not share it</p>
+    openSheet(() => `<div class="stitle2">Move to another device</div><p class="note">Your progress is saved online. This code opens your clan on another phone or PC. Anyone who has it can play as you, so do not share it</p>
       <textarea id="svout" class="svc" readonly aria-label="Your account code">${code}</textarea><button class="b teal full" data-act="codecopy">Copy code</button>
       <h2 style="margin-top:20px">Use a code</h2><textarea id="svin" class="svc" placeholder="Paste an account code or an old save code" aria-label="Code to use"></textarea>
-      <p class="note">Loading replaces the progress on this phone</p><button class="b full" data-act="codeload">Load and replace</button>`);
+      <p class="note">Loading replaces the progress on this device</p><button class="b full" data-act="codeload">Load and replace</button>`);
   },
   codecopy() {
     const t = $("svout"), old = () => { t.select(); document.execCommand("copy"); toast("Code copied"); };
@@ -516,6 +517,9 @@ const ACT = {
     const v = $("svin").value, raw = readCode(v); if (!raw) { const e = await ONLINE.useCode(v); return toast(e || `Welcome back, ${ONLINE.name}`); }
     store.setItem(SAVE_KEY, raw); load(); V.walkers = []; SND.applyOpts(); S.tab = "base"; closeSheet(); render(); save(); toast("Save loaded");
   },
+  // only in the desktop program (masaustu/app)
+  dfull() { desktop.toggleFull(); setTimeout(refreshSheet, 400); },
+  dquit() { save(); desktop.quit(); },
   opt(k) { S.opts[k] = !S.opts[k]; SND.init(); SND.applyOpts(); refreshSheet(); save(); },
   reset() { if (store) { store.removeItem(SAVE_KEY); store.removeItem(BAK_KEY); } S = newState(); fillNodes(); closeSheet(); render(); intro(); },
   bdone() { SND.music("base"); const post = B && B.post, arena = B && (B.mode === "arena" || B.mode === "pvp"), exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
