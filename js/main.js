@@ -11,7 +11,7 @@ function intro() { if (S.seenIntro || S.story.intro) return; S.seenIntro = true;
 let lastFrame = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
-  if (B && !$("battle").hidden) { updateBattle(dt); drawBattle(); }
+  if (B && !$("battle").hidden) { updateBattle(dt); if (!FINALE.on || B.endT < 2.2) drawBattle(); }
   else if (S.tab === "base" && V.ctx && $("vc")) { updateVillage(dt); drawVillage(now); }
   requestAnimationFrame(frame);
 }

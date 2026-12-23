@@ -104,6 +104,7 @@ function openBattleUI() {
   $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map(u => `<button class="hb" style="--c:${ELEM[ELEM_OF[u.kind]].col}" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}" alt=""><div class="nm">${HEROES[u.kind].name}<span></span></div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bheroes").classList.toggle("six", B.units.filter(u => u.isHero && u.side === "p").length > 3);
+  if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
   $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" ? "ARENA" : "FIGHT", "#ffd76a", 22);
   B.clock = 0; B.roundAt = 100;
@@ -239,7 +240,7 @@ $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; S.opts.auto = B.a
 const pause = on => { if (!B || B.over) return; B.paused = on; $("bpause").hidden = !on; };
 $("bstop").onclick = () => pause(true); $("bgo").onclick = () => pause(false);
 // leaving counts as a defeat (the weekly boss keeps the damage dealt)
-$("bquit").onclick = () => { if (!B || B.over) return; pause(false); B.over = true; B.win = false; endBattle(false); };
+$("bquit").onclick = () => { if (!B || B.over) return; pause(false); B.over = true; B.win = false; B.left = true; endBattle(false); };
 
 function floatText(x, y, text, color, size = 14) { B.texts.push({ x: Math.min(B.W - 46, Math.max(46, x)), y, text, color, size, t: 0 }); }   // kept on screen
 function addFx(o) { B.fx.push(Object.assign({ t: 0 }, o)); }
@@ -272,6 +273,7 @@ function dmg(src, t, amount, color) {
   if (t.kind === "iwao" && ts.taunt > 0) d *= 0.2;
   if (t.kind === "miku" && t.isHero) d *= 0.85;   // Kurogane Heir
   d = Math.max(1, Math.round(d * (0.9 + Math.random() * 0.2)));
+  if (src && src.side !== t.side) src.dealt = (src.dealt || 0) + Math.min(d, t.hp);   // picks the MVP
   t.hp = Math.max(0, t.hp - d); t.flash = 0.15; t.hurtT = 0.35; t.sq = 1; t.lagT = 0; B.lastHit = t;
   if (t.isHero) t.energy = Math.min(100, t.energy + 10 * t.kiMul);
   const ec = em > 1 ? ELEM[ELEM_OF[src.kind]].col : null;
@@ -285,7 +287,7 @@ function dmg(src, t, amount, color) {
     if (ELEM_OF[src.kind]) addFx({ k: "imp", el: ELEM_OF[src.kind], x: t.x, y: t.y - 34 * usc(t), dur: 0.35, dir: Math.sign(t.x - src.x) || 1 });
   }
   if (t.tMax && src && src.side && src.side !== t.side && !t.broken && t.hp > 0 && (t.tough -= (em > 1 ? 2 : 1) * (src.side === "p" && B.boon && B.boon.brk ? 2 : 1)) <= 0) breakUnit(t);
-  if (B.boon && src === B.actor && src.side === "p") { if (B.boon.burn) burnOn(t, src.atk * 0.2 * B.boon.burn, 2); if (B.boon.vamp) heal(src, d * 0.12 * B.boon.vamp); }
+  if (B.boon && src === B.actor && src.side === "p") { if (B.boon.burn) burnOn(t, src.atk * 0.2 * B.boon.burn, 2, src); if (B.boon.vamp) heal(src, d * 0.12 * B.boon.vamp); }
   // a basic attack on a weak element earns one extra turn (never chains)
   if (em > 1 && src && src === B.actor && !B.noExtra && !B.extra && src.hp > 0) { B.extra = src; floatText(src.x, src.y - 100 * usc(src), "ONE MORE!", "#7dffea", 15); cutIn(src, "ONE MORE!", "#7dffea"); }
   if (t.hp <= 0) {
@@ -311,7 +313,7 @@ function onHit(src, t) {
   if (src.kind === "frost" && t.isHero && Math.random() < 0.25) { pushTurn(t, 20); floatText(t.x, t.y - 90 * usc(t), "Slowed", "#7ad8ff", 13); }
   if (src.kind === "ash") burnOn(t, src.atk * 0.08, 1);
 }
-const burnOn = (t, dps, s) => { if (t.hp > 0) { t.burn = Math.max(t.burn, s); t.burnDps = Math.max(t.burnDps, dps); } };
+const burnOn = (t, dps, s, by) => { if (t.hp > 0) { t.burnBy = by; t.burn = Math.max(t.burn, s); t.burnDps = Math.max(t.burnDps, dps); } };
 const lowestRatio = list => list.reduce((a, b) => (a.hp / a.maxHp <= b.hp / b.maxHp ? a : b), list[0]);
 
 function castLabel(u, text) { SND.play("skill"); cutIn(u, text, u.side === "e" ? "#ff6b5b" : "#ffd76a"); }
@@ -336,15 +338,15 @@ const KIT = {
   kagari: {
     skill(u) {
       castLabel(u, "Crimson Fan"); u.pz = "atk"; after(0.2, () => { SND.play("fire"); addFx({ k: "fanWave", x: u.x + u.facing * 20, y: u.y - 42, dir: u.facing, dur: 0.95 }); });
-      for (const e of foes(u)) after(0.4 + Math.abs(e.x - u.x) / 800, () => { if (e.hp <= 0) return; dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 2); addFx({ k: "fireBoom", x: e.x, y: e.y - 34 * usc(e), dur: 0.45 }); }); after(1, () => { u.pz = null; });
+      for (const e of foes(u)) after(0.4 + Math.abs(e.x - u.x) / 800, () => { if (e.hp <= 0) return; dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 2, u); addFx({ k: "fireBoom", x: e.x, y: e.y - 34 * usc(e), dur: 0.45 }); }); after(1, () => { u.pz = null; });
     },
     aim: true,   // the player picks the phoenix's target
     ult(u, t) {
       if (!t || t.hp <= 0) t = aiTarget(u); if (!t) return;
       addFx({ k: "phoenix", x0: u.x, y0: u.y - 95 * usc(u), x1: t.x, y1: t.y - 34, dur: 0.85, hit: 0.85, dir: t.x >= u.x ? 1 : -1 }); SND.play("fire");
       after(0.85, () => {
-        dmg(u, t, u.atk * 2.8, "#ffb13b"); burnOn(t, u.atk * 0.6, 2); addFx({ k: "firePillar", x: t.x, y: t.y, dur: 0.9, s: 1 }); SND.play("fire");
-        for (const e of foes(u)) if (e !== t && Math.hypot(e.x - t.x, e.y - t.y) < 170) { dmg(u, e, u.atk * 1.4, "#ffb13b"); burnOn(e, u.atk * 0.4, 2); addFx({ k: "firePillar", x: e.x, y: e.y, dur: 0.75, s: 0.55 }); }
+        dmg(u, t, u.atk * 2.8, "#ffb13b"); burnOn(t, u.atk * 0.6, 2, u); addFx({ k: "firePillar", x: t.x, y: t.y, dur: 0.9, s: 1 }); SND.play("fire");
+        for (const e of foes(u)) if (e !== t && Math.hypot(e.x - t.x, e.y - t.y) < 170) { dmg(u, e, u.atk * 1.4, "#ffb13b"); burnOn(e, u.atk * 0.4, 2, u); addFx({ k: "firePillar", x: e.x, y: e.y, dur: 0.75, s: 0.55 }); }
         burst(t.x, t.y - 30, "#ff8a2a", 22, 170); B.shake = 0.45;
       });
     },
@@ -499,7 +501,7 @@ function newRound() {
     if (u.silence > 0) u.silence--;
     if (u.poison > 0) { u.poison--; const d = Math.round(u.pDmg * u.pStack); u.hp = Math.max(1, u.hp - d); floatText(u.x + 12, u.y - 60, "-" + d, "#9dff6a", 13); if (!u.poison) u.pStack = 0; }
   }
-  for (const u of B.units) if (u.hp > 0 && u.burn > 0) { u.burn--; const d = Math.round(u.burnDps); u.hp = Math.max(0, u.hp - d); floatText(u.x, u.y - 66, "-" + d, "#ff8a3d", 13); if (!u.burn) u.burnDps = 0; }
+  for (const u of B.units) if (u.hp > 0 && u.burn > 0) { u.burn--; const d = Math.round(u.burnDps); if (u.burnBy) u.burnBy.dealt = (u.burnBy.dealt || 0) + Math.min(d, u.hp); u.hp = Math.max(0, u.hp - d); floatText(u.x, u.y - 66, "-" + d, "#ff8a3d", 13); if (!u.burn) u.burnDps = 0; }
   if (B.round > 1) floatText(B.W / 2, B.gTop - 20, `Round ${B.round}`, "#eef0f6", 16);
 }
 function turnStep() {
@@ -600,8 +602,8 @@ function updateBattle(dt) {
   B.texts = B.texts.filter(x => (x.t += dt) < 1);
   if (!B.over) {
     const win = !eSide().length, lose = !pSide().length || B.round > B.maxRounds;
-    if (win || lose) { B.over = true; B.win = win; B.endT = 0; B.slow = 0.9; if (B.lastHit) camPunch(B.lastHit.x, B.lastHit.y - 40, 0.12, 1.1); SND.play(win ? "win" : "lose"); floatText(B.W / 2, B.H * 0.32, win ? "VICTORY" : (B.round > B.maxRounds ? "OUT OF ROUNDS" : "DEFEAT"), win ? "#ffd76a" : "#ff6b5b", 28); }
-  } else if ((B.endT += dt / B.speed) > 1.4 && $("bresult").hidden) endBattle(B.win);
+    if (win || lose) { B.over = true; B.win = win; B.endT = 0; B.slow = 0.9; if (B.lastHit) camPunch(B.lastHit.x, B.lastHit.y - 40, 0.12, 1.1); SND.play(win ? "win" : "lose"); if (!win && B.round > B.maxRounds) floatText(B.W / 2, B.H * 0.32, "OUT OF ROUNDS", "#ff6b5b", 28); }
+  } else if ((B.endT += dt / B.speed) > 1.1 && $("bresult").hidden) endBattle(B.win);
   for (const el of document.querySelectorAll("#bheroes .hb")) {
     const u = B.units.find(x => x.isHero && x.side === "p" && x.kind === el.dataset.ult);
     el.querySelector(".hp .fill").style.width = (u.hp / u.maxHp * 100) + "%";
@@ -779,6 +781,8 @@ function showResult(win, html) {
   const team = B.units.filter(u => u.side === "p" && u.isHero).sort((x, y) => (y.kind === "miku") - (x.kind === "miku"));
   setHTML($("bresult"), `<div class="bres ${win ? "win" : "lose"}"><div class="rteam${team.length > 3 ? " six" : ""}">${team.map(u => `<img src="art/${u.kind}-${win ? "win" : "hurt"}-big.webp" alt="">`).join("")}</div><div class="rbody">${html}</div></div>`);
   $("bresult").hidden = false; save();
+  // the balance tools run without js/finale.js
+  if (typeof FINALE !== "undefined" && !B.left) { const mvp = team.reduce((a, u) => (u.dealt || 0) > (a.dealt || 0) ? u : a); FINALE.play(win, mvp.kind, mvp.dealt || 0, B.mode === "boss"); }
 }
 function endBattle(win) {
   const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses(win);

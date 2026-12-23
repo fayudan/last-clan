@@ -43,6 +43,8 @@ const SND = (() => {
     taiko: () => { tone(90, 0.35, { vol: 0.5, slide: 0.5 }); noise(0.08, { vol: 0.2, freq: 200 }); },
     win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.7 : 0.18, { type: "square", vol: 0.07, t: i * 0.13 })),
     lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.4, { type: "triangle", vol: 0.12, t: i * 0.22 })),
+    brush: () => noise(0.4, { vol: 0.22, freq: 700, q: 0.5, sweep: 3.5 }),
+    stamp: () => { tone(120, 0.28, { vol: 0.55, slide: 0.4 }); noise(0.07, { vol: 0.35, freq: 350 }); },
     star: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.3, { type: "triangle", vol: 0.1, t: i * 0.08 })),
     summon: () => { noise(1.2, { vol: 0.25, freq: 200, sweep: 20 }); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.5, { type: "triangle", vol: 0.08, t: 0.6 + i * 0.09 })); },
   };

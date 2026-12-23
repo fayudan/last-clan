@@ -326,7 +326,20 @@
   .scard > div { height: 52px; display: grid; place-items: center; } .scard .ic { width: 40px; height: 40px; } .scard img:not(.ic) { width: 48px; height: 48px; border-radius: 8px; } .scard b { display: block; font-size: 11px; line-height: 1.3; min-height: 2.6em; } .scard small { color: var(--c); font-size: 11px; font-weight: 700; }
   .sgrid.one .scard { padding: 16px 8px; } .sgrid.one .scard > div { height: 112px; } .sgrid.one .ic { width: 88px; height: 88px; } .sgrid.one .scard img:not(.ic) { width: 104px; height: 104px; } .sgrid.one b { font-size: 16px; min-height: 0; } .sgrid.one small { font-size: 13px; }
   @keyframes flash { from { opacity: .9; } }
-  @media (prefers-reduced-motion: reduce) { .bres, .bres *, .sm, .sm *, .sm::before { animation: none !important; } }
+  /* match ending: ink and seal (js/finale.js), drawn on a 390x760 stage that scales to the phone */
+  #finale { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #1b1814; overflow: hidden; cursor: pointer; animation: paperin 0s .84s forwards; }
+  #battle:has(#finale) #bresult { visibility: hidden; }
+  @keyframes paperin { to { background: var(--paper); } }
+  #finale svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; } .paint path { stroke: var(--paper); stroke-width: 30; stroke-dasharray: 1 1.1; } .fring { stroke: var(--main); stroke-linecap: round; }
+  .fst { position: absolute; left: 50%; top: 50%; width: 390px; height: 760px; } .fst > * { position: absolute; }
+  .fkan, .fword, .fname, .fdmg b, .fseal { font: 800 68px/1 var(--disp); white-space: nowrap; }
+  .fst .fkan { left: 0; right: 0; top: 170px; font-size: 330px; text-align: center; } .fword { left: 0; right: 0; top: 44px; text-align: center; color: var(--main); }
+  .fst img { left: 50%; top: 126px; height: 470px; max-width: none; translate: -50% 0; } .fst .fsh { filter: brightness(0) opacity(.92); }
+  .fst .fname { left: 28px; top: 604px; font-size: 46px; } .fline { left: 28px; top: 662px; width: 334px; height: 5px; background: #1b1814; border-radius: 3px 40px 40px 3px; transform-origin: 0 50%; }
+  .fdmg { left: 28px; top: 676px; font-size: 15px; } .fst .fdmg b { margin-right: 10px; font-size: 32px; color: var(--main); font-variant-numeric: tabular-nums; }
+  .fst .fseal { left: 262px; top: 500px; width: 104px; height: 104px; display: grid; place-items: center; font-size: 36px; color: var(--paper); background: #b8323f; border-radius: 12px; box-shadow: inset 0 0 0 5px #b8323f, inset 0 0 0 8px var(--paper); }
+  .fst i { left: 312px; top: 550px; border-radius: 50%; background: #b8323f; } .fhint { left: 0; right: 0; bottom: 14px; text-align: center; font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { .bres, .bres *, .sm, .sm *, .sm::before { animation: none !important; } #finale { animation-delay: 0s; } }
 
   /* camp sheet + formation */
   .stitle2 { font-size: 24px; font-weight: 800; line-height: 1.2; margin-bottom: 12px; } .stitle2 .tag { font-size: 12px; margin-left: 8px; }
