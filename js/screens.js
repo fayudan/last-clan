@@ -496,8 +496,13 @@ const ACT = {
     openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}</span><i></i></button>`).join("")}${window.desktop ? `<button role="switch" aria-checked="${desktop.isFull()}" data-act="dfull"><span>Full screen (F11)</span><i></i></button>` : ""}</div>
       ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>Move to another device</span></button>`}
       ${window.desktop ? `<button class="b alt upb" data-act="dquit"><span>Quit game</span></button>` : ""}
-      <button class="rst" data-act="resetask">Delete all progress</button>`);
+      <button class="rst" data-act="resetask">Delete all progress</button>${inTest() ? "" : `<button class="rst" style="margin-top:4px" data-act="delask">Delete account</button>`}`);
   },
+  delask() {
+    openSheet(() => `<div class="stitle2">Delete your account?</div><p class="note">Your player name, progress, artifacts and 1v1 rating are removed from the server and from this device. This cannot be undone</p><p class="nerr" id="derr" role="alert"></p>
+      <div class="hact"><button class="b alt" data-act="settings">Keep my account</button><button class="b" data-act="delacc">Delete for good</button></div>`);
+  },
+  async delacc() { const b = document.querySelector('[data-act="delacc"]'); b.disabled = true; const e = await ONLINE.remove(); if (e) { $("derr").textContent = e; b.disabled = false; } },
   resetask() {
     openSheet(() => `<div class="stitle2">Delete all progress?</div><p class="note">Your heroes, buildings and gear are gone for good. This cannot be undone</p>
       <div class="hact"><button class="b alt" data-act="settings">Keep playing</button><button class="b" data-act="reset">Delete</button></div>`);

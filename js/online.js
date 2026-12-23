@@ -44,10 +44,11 @@ const ONLINE = (() => {
     const r = await post("/save", { rev: acc.rev || 0, save: raw }, acc, last && raw.length < 60000 ? { keepalive: true } : {}); pushing = false;
     if (r.status === 200) { acc.rev = r.rev; sent = raw; keep(); }
     else if (r.status === 0) down();
+    else if (r.status === 401) { panel(`<h2>This account was deleted</h2><p class="note">It was deleted on another device</p><button class="b full" id="nload">Continue</button>`); $("nload").onclick = wipe; }
     else if (r.status === 409) {
       const l = await post("/load"); if (l.status !== 200) return;
       if (l.save === raw) { acc.rev = l.rev; sent = raw; keep(); return; }   // it had arrived, only the answer was lost
-      panel(`<h2>Your clan was opened on another phone</h2><p class="note">The newest progress is on the server</p><button class="b full" id="nload">Continue with it</button>`);
+      panel(`<h2>Your clan was opened on another device</h2><p class="note">The newest progress is on the server</p><button class="b full" id="nload">Continue with it</button>`);
       $("nload").onclick = () => { if (takeSave(l.save)) { acc.rev = l.rev; sent = l.save; keep(); } unpanel(); };
     }
   }
@@ -60,16 +61,20 @@ const ONLINE = (() => {
   }
   addEventListener("offline", down); setInterval(() => push(), 60000);
   document.addEventListener("visibilitychange", () => { if (document.hidden) push(true); });
+  // forget this player on this device
+  function wipe() { acc = null; wiped = true; for (const k of Object.keys(store)) if (k === ACC_KEY || k.startsWith(SAVE_KEY)) store.removeItem(k); location.reload(); }
+  // returns an error text; on success the page starts again
+  async function remove() { const r = await post("/delete"); if (r.status !== 200 && r.status !== 401) return "No connection. Your account was not deleted"; wipe(); return ""; }
   function askName(done) {
     panel(`<h2>Name your clan leader</h2><p class="note">Other players see this name. Your progress is saved online</p><form id="nform"><input id="nname" class="ninp" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Your name" placeholder="3 to 14 letters or digits"><p class="nerr" id="nerr" role="alert"></p><button class="b full">Start</button></form>
-      <button class="rst" id="nhave">I have a code from another phone</button>`);
+      <button class="rst" id="nhave">I have a code from another device</button>`);
     $("nform").onsubmit = async e => {
       e.preventDefault(); const b = e.target.querySelector("button"); b.disabled = true; $("nerr").textContent = ""; const r = await post("/join", { name: $("nname").value }, null); b.disabled = false;
       if (r.status !== 200) return $("nerr").textContent = r.error === "taken" ? "This name is taken" : r.error === "name" ? "Use 3 to 14 letters, digits or spaces" : r.error === "busy" ? "Too many new players from here. Try again in an hour" : "No connection. Try again";
       acc = { id: r.id, token: r.token, name: r.name, rev: 0 }; keep(); unpanel(); push(); done();
     };
     $("nhave").onclick = () => {
-      panel(`<h2>Bring your clan here</h2><p class="note">On the other phone: Settings, then Move to another phone</p><textarea id="ncode" class="svc" aria-label="Your account code" placeholder="Paste the code here"></textarea><p class="nerr" id="nerr" role="alert"></p><button class="b full" id="nuse">Continue</button><button class="rst" id="nback">Back</button>`);
+      panel(`<h2>Bring your clan here</h2><p class="note">On the other device: Settings, then Move to another device</p><textarea id="ncode" class="svc" aria-label="Your account code" placeholder="Paste the code here"></textarea><p class="nerr" id="nerr" role="alert"></p><button class="b full" id="nuse">Continue</button><button class="rst" id="nback">Back</button>`);
       $("nback").onclick = () => askName(done); $("nuse").onclick = async () => { const e = await useCode($("ncode").value); if (e) $("nerr").textContent = e; else { unpanel(); done(); } };
     };
   }
@@ -197,5 +202,5 @@ const ONLINE = (() => {
     pfind() { enter("rank"); }, pfriend: friend,
   });
   boot();
-  return { start, html, open() { sel = null; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
+  return { remove, start, html, open() { sel = null; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
 })();

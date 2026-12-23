@@ -225,7 +225,8 @@ function fillNodes() { while (S.nodes.length < 4) S.nodes.push(newNode()); }
 
 // ---- kayıt ----
 const store = (() => { try { localStorage.setItem("_t", "1"); localStorage.removeItem("_t"); return localStorage; } catch { return null; } })();
-function save() { if (store) store.setItem(SAVE_KEY, JSON.stringify(S)); }
+let wiped = false;   // the account was deleted: the timer and the closing page must not write the clan back
+function save() { if (store && !wiped) store.setItem(SAVE_KEY, JSON.stringify(S)); }
 const BAK_KEY = SAVE_KEY + ".bak";
 function readSave(raw) { try { const s = JSON.parse(raw); return s && s.res && s.heroes && s.heroes.miku && s.stage > 0 && Array.isArray(s.team) ? s : null; } catch { return null; } }
 // save code: the whole save as text, to keep or to move to another phone. Codes come from outside, so any text that could be markup is refused
