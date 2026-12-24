@@ -112,6 +112,7 @@ function openBattleUI() {
   $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map((u, i) => `<button class="hb" data-key="${i + 1}" data-tip="${HEROES[u.kind].skills.filter(k => k[1] !== "Passive").map(k => `${k[0]} · ${k[1]}|${k[2]}`).join("|")}" style="--c:${ELEM[ELEM_OF[u.kind]].col}" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}" alt=""><div class="nm">${HEROES[u.kind].name}<span></span></div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bheroes").classList.toggle("six", B.units.filter(u => u.isHero && u.side === "p").length > 3);
+  if (typeof INKSCENE !== "undefined" && S.opts.scenes !== false) INKSCENE.load(B.units.filter(u => u.isHero).map(u => u.kind));
   if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
   $("bresult").hidden = true; $("battle").hidden = false; placeOrder(); SND.music("battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" || B.mode === "pvp" ? "ARENA" : "FIGHT", "#ffd76a", 22);
@@ -454,13 +455,14 @@ function castUlt(u, tgt) {
   const pt = B.units.find(x => x !== u && x.side === u.side && x.isHero && x.hp > 0 && x.energy >= 100 && !(x.stun > 0) && !(x.silence > 0) && bondOf(u.kind, x.kind));
   u.energy = 0; SND.play("ult");
   if (u.side === "p") qAdd("ult");
-  const bn = $("banner"), who = `${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}${pt ? " + " + HEROES[pt.kind].name : ""}`;
+  let cut = CUT_T; const bn = $("banner"), who = `${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}${pt ? " + " + HEROES[pt.kind].name : ""}`;
   setHTML(bn, `<div class="pn"><div class="rays"></div>${pt ? `<img class="b2" src="art/${pt.kind}.webp" alt="">` : ""}<img src="art/${u.kind}.webp" alt=""></div><span class="ln a"></span><span class="ln b"></span><span class="tag">${pt ? "LINK ULT" : "ULTIMATE"}</span><div class="t"><small>${who}</small>${pt ? bondOf(u.kind, pt.kind).link : ULT_NAMES[u.kind]}</div><div class="fl"></div>`);
-  if (pt) { pt.energy = 0; B.timers.push({ t: CUT_T + 0.5, fn: () => { if (pt.hp > 0) KIT[pt.kind].ult(pt); } }); B.link = { side: u.side, t: CUT_T + 3 }; }
+  if (typeof INKSCENE !== "undefined" && INKSCENE.ult(u.kind, u.side, who, pt ? bondOf(u.kind, pt.kind).link : ULT_NAMES[u.kind])) cut = 0.05;   // the scene has already held the fight
+  if (pt) { pt.energy = 0; B.timers.push({ t: cut + 0.5, fn: () => { if (pt.hp > 0) KIT[pt.kind].ult(pt); } }); B.link = { side: u.side, t: cut + 3 }; }
   bn.style.setProperty("--c", ELEM[ELEM_OF[u.kind]]?.col || "#ffc93c"); bn.style.setProperty("--d", (CUT_T * 1.05 / B.speed) + "s");
-  bn.className = u.side === "e" ? "e" : ""; void bn.offsetWidth; bn.classList.add("show");
-  B.dim = { t: 0, dur: CUT_T + (pt ? 2.4 : 1.7), on: new Set([u, pt]), who: new Set([u, pt]) };
-  B.timers.push({ t: CUT_T, fn: () => { if (u.hp <= 0) return; KIT[u.kind].ult(u, tgt); const fs = foes(u); if (B.dim) for (const f of fs) B.dim.on.add(f);
+  bn.className = u.side === "e" ? "e" : ""; void bn.offsetWidth; if (cut === CUT_T) bn.classList.add("show");
+  B.dim = { t: 0, dur: cut + (pt ? 2.4 : 1.7), on: new Set([u, pt]), who: new Set([u, pt]) };
+  B.timers.push({ t: cut, fn: () => { if (u.hp <= 0) return; KIT[u.kind].ult(u, tgt); const fs = foes(u); if (B.dim) for (const f of fs) B.dim.on.add(f);
     if (fs.length) camPunch(fs.reduce((a, f) => a + f.x, 0) / fs.length, fs.reduce((a, f) => a + f.y, 0) / fs.length - 40, 0.07, 0.7); } });
   return true;
 }

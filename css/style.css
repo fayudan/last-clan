@@ -542,3 +542,8 @@
     .b:hover:not(:disabled), .seg button:hover:not(:disabled), .slot:hover, .arow:hover { filter: brightness(1.14); } #tabs button:hover { color: var(--t1); } #tabs button:hover .ic { opacity: 1; filter: none; }
     .htile, .mode, .hb { transition: border-color .15s, transform .12s; } .htile:hover, .mode:hover, .hb:hover, .ppick button:hover { border-color: var(--champ); } .node.pic:hover .n { border-color: var(--champ); color: #fff6ea; }
   }
+
+/* the full-screen ink scene of an ultimate (js/ink.js) */
+#ultscene { position: fixed; inset: 0; z-index: 60; width: 100%; padding: 0; border: 0; background: none; overflow: hidden; cursor: pointer; }
+#ultscene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ultscene span { position: absolute; z-index: 1; right: 16px; top: calc(16px + env(safe-area-inset-top)); padding: 6px 12px; border-radius: 10px; background: #0f0e0cb0; color: #d8cfbd; font-size: 13px; }

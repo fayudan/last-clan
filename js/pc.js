@@ -30,6 +30,7 @@ function pcKey(k) {
   if (open("net")) return esc && hit($("ncancel"));
   if (ST) return go ? (storyNext(), true) : esc && hit($("stSkip"));
   if (open("battle")) {
+    if ($("ultscene")) return (go || esc) && hit($("ultscene"));
     if ($("finale")) return (go || esc) && hit($("finale"));
     if (open("bresult")) return go && hit($("bresult").querySelector(".b.full, .b"));
     if (open("bpause")) return (go || esc) && hit($("bgo"));
