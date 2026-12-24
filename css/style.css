@@ -531,7 +531,7 @@
     #bheroes, #bheroes.six { gap: 12px; padding: 32px 20px 20px; } .hb, .six .hb { flex: 0 0 132px; height: 124px; padding: 0 10px 10px; } .hb img { height: 94px; } .six .hb .nm { font-size: 14px; justify-content: space-between; } .six .hb .nm span { display: inline; }
     #bskill { bottom: 176px; font-size: 17px; min-height: 52px; } #bskill::before { content: "Q"; } .hb::before { content: attr(data-key); position: absolute; z-index: 1; top: 6px; left: 6px; } #btop.t { flex: none; }
     #bskill::before, .hb::before { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-right: 8px; border-radius: 5px; border: 1px solid var(--edge2); background: #0f0e0cd9; color: var(--t2); font: 700 12px "Zen Kaku Gothic New", sans-serif; }
-    #bturn { top: 150px; font-size: 16px; } #banner { left: 20px; } .toast { font-size: 15px; }
+    #bturn { top: 160px; font-size: 16px; } #banner { left: 20px; } .toast { font-size: 15px; }
     #story { padding: 0 0 32px; } #stBox { width: min(960px, 100% - 64px); margin: 0 auto; padding: 32px 28px 16px; } #stText { font-size: 20px; } #stName { font-size: 18px; } #stPic { height: 74vh; bottom: 96px; } #stTitle { left: 40px; font-size: 28px; }
     #battle:has(#bresult:not([hidden])) #bheroes { visibility: hidden; } .rbody { max-width: 520px; background: none; } h2.rt { font-size: 56px; }
     .stap { font-size: 20px; } .ncard { max-width: 400px; }

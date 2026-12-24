@@ -16,7 +16,9 @@ function sizeBattle() {
   // the window changed size during a fight: everyone keeps their place on the field
   if (old) for (const u of B.units) { const fy = y => B.gTop + (y - old.top) * (B.gBot - B.gTop) / old.span; u.x *= B.W / old.W; u.hx *= B.W / old.W; u.y = fy(u.y); u.hy = fy(u.hy); if (u.lunge) { u.lunge.tx *= B.W / old.W; u.lunge.ty = fy(u.lunge.ty); } }
 }
-addEventListener("resize", () => { sizeBattle(); if (S.tab === "base" && $("villageWrap")) villageInit(); });
+// the turn order icons hang below the top buttons, which move down on phones with a notch
+function placeOrder() { if (B) B.orderY = Math.max(88, $("btop").getBoundingClientRect().bottom / B.zoom + 44); }
+addEventListener("resize", () => { sizeBattle(); placeOrder(); if (S.tab === "base" && $("villageWrap")) villageInit(); });
 
 // Asker sınıfları: Kılıççı > Nişancı > Muhafız > Kılıççı (karşı sınıfa +%50 hasar)
 const CLASS = { troop: "sword", troopGun: "gun", troopShield: "shield", raider: "sword", dog: "sword", boss: "sword", robot: "shield", sniper: "gun",
@@ -111,7 +113,7 @@ function openBattleUI() {
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bheroes").classList.toggle("six", B.units.filter(u => u.isHero && u.side === "p").length > 3);
   if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
-  $("bresult").hidden = true; $("battle").hidden = false; SND.music("battle"); SND.play("taiko");
+  $("bresult").hidden = true; $("battle").hidden = false; placeOrder(); SND.music("battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" || B.mode === "pvp" ? "ARENA" : "FIGHT", "#ffd76a", 22);
   B.clock = 0; B.roundAt = 100;
   // first turns come at half a cycle; ties go to our side, then the front column
@@ -421,11 +423,11 @@ const KIT = {
   yuki: {
     skill(u) {
       const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b); castLabel(u, "Frost Needle"); u.pz = "atk";
-      after(0.25, () => { SND.play("shoot"); B.projs.push({ kind: "lance", x: u.x + u.facing * 30, y: u.y - 56 * usc(u), tg: t, speed: 620, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); halt(t, 1); SND.play("slash"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: Math.min(1.1, usc(t) / BS * 0.8), dur: 0.8 }); addFx({ k: "iceBreak", x: t.x, y: t.y - 34 * usc(t), dur: 0.5 }); } }); }); after(0.8, () => { u.pz = null; });
+      after(0.25, () => { SND.play("shoot"); B.projs.push({ kind: "lance", x: u.x + u.facing * 30, y: u.y - 56 * usc(u), tg: t, speed: 620, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); halt(t, 1); SND.play("ice"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: Math.min(1.1, usc(t) / BS * 0.8), dur: 0.8 }); addFx({ k: "iceBreak", x: t.x, y: t.y - 34 * usc(t), dur: 0.5 }); } }); }); after(0.8, () => { u.pz = null; });
     },
     ult(u) {
       addFx({ k: "blizzard", x: 0, y: 0, dir: u.facing, dur: 1.6 });
-      foes(u).forEach((e, i) => after(0.45 + i * 0.1, () => { if (e.hp <= 0) return; addFx({ k: "iceSpikes", x: e.x, y: e.y, s: Math.min(1.35, usc(e) / BS), dur: 0.95 }); SND.play("slash"); B.shake = 0.25; dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) freeze(e); }));
+      foes(u).forEach((e, i) => after(0.45 + i * 0.1, () => { if (e.hp <= 0) return; addFx({ k: "iceSpikes", x: e.x, y: e.y, s: Math.min(1.35, usc(e) / BS), dur: 0.95 }); SND.play("ice"); B.shake = 0.25; dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) freeze(e); }));
     },
   },
   goro: {
@@ -785,7 +787,7 @@ function drawBattle() {
     c.font = "italic 900 20px -apple-system, sans-serif"; c.textAlign = e ? "right" : "left"; c.lineWidth = 3; c.strokeStyle = "#000";
     const tx = e ? fx - 10 : fx + h + 6; c.strokeText(text, tx, y + 32); c.fillStyle = col; c.fillText(text, tx, y + 32); c.restore(); }
   // turn order strip: the gold ring acts now, green = ours, red = enemy
-  if (!B.over) { const q = turnQueue(7), r = 18, gap = 43, x0 = W / 2 - (q.length - 1) * gap / 2, y0 = 88;
+  if (!B.over) { const q = turnQueue(7), r = 18, gap = 43, x0 = W / 2 - (q.length - 1) * gap / 2, y0 = B.orderY || 88;
     q.forEach((u, i) => { const x = x0 + i * gap, rr = i ? r : r + 3; c.save(); c.beginPath(); c.arc(x, y0, rr, 0, ART.TAU); c.fillStyle = "#0b0d14d0"; c.fill();
       c.lineWidth = 2; c.strokeStyle = !i ? "#ffc93c" : u.side === "p" ? "#5fd36e" : "#e8483a"; c.stroke(); c.clip();
       drawFace(c, u, x - rr, y0 - rr, rr * 2); c.restore(); }); }

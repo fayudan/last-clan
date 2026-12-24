@@ -20,7 +20,7 @@ self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Pr
 const checked = new Set();
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
-  const media = /\/(art|music)\//.test(new URL(e.request.url).pathname);
+  const media = /\/(art|music|sfx)\//.test(new URL(e.request.url).pathname);
   if (media) {   // stale-while-revalidate, refreshing each file at most once while the worker runs
     const key = e.request.url.split("?")[0];
     e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => {

@@ -1,5 +1,5 @@
 // =====================================================================
-//  SES — efektler ve müzik kodla üretiliyor (Web Audio, dosya yok).
+//  SES — savaş sesleri sfx/ içindeki kayıtlar, müzik music/ içinde; dosya yüklenmezse kodla üretilen ses çalar.
 // =====================================================================
 const SND = (() => {
   let ac = null, master, sfxBus, musBus, noiseBuf, track = null, step = 0, timer = null, nextT = 0;
@@ -9,9 +9,9 @@ const SND = (() => {
     if (ac) { if (ac.state === "suspended") ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ac = new AC(); master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
-    sfxBus = ac.createGain(); sfxBus.connect(master); musBus = ac.createGain(); musBus.gain.value = 0.32; musBus.connect(master);
+    sfxBus = ac.createGain(); const lim = ac.createDynamicsCompressor(/* many hits at once stay clean */); sfxBus.connect(lim); lim.connect(master); musBus = ac.createGain(); musBus.gain.value = 0.32; musBus.connect(master);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    applyOpts(); if (track) startLoop();
+    applyOpts(); if (track) startLoop(); loadFx();
   }
   ["pointerdown", "touchstart", "keydown"].forEach(e => addEventListener(e, init, { passive: true }));
   function applyOpts() { if (!ac) return; sfxBus.gain.value = opts().sfx ? 1 : 0; musBus.gain.value = opts().music ? 0.32 : 0; }
@@ -35,6 +35,7 @@ const SND = (() => {
     slash: () => noise(0.12, { vol: 0.25, freq: 3000, q: 0.8, sweep: 0.3 }),
     hit: () => { tone(140, 0.1, { type: "square", vol: 0.12, slide: 0.5 }); noise(0.06, { vol: 0.2, freq: 600 }); },
     shoot: () => { tone(900, 0.08, { type: "sawtooth", vol: 0.06, slide: 0.3 }); noise(0.05, { vol: 0.15, freq: 2500 }); },
+    ice: () => noise(0.25, { vol: 0.25, freq: 5000, q: 0.8, sweep: 0.5 }),
     fire: () => noise(0.35, { vol: 0.25, freq: 500, q: 0.6, sweep: 3 }),
     heal: () => [784, 988, 1175].forEach((f, i) => tone(f, 0.25, { vol: 0.07, t: i * 0.06 })),
     bolt: () => { noise(0.25, { vol: 0.35, freq: 4000, q: 0.5, sweep: 0.2 }); tone(80, 0.3, { type: "sawtooth", vol: 0.12, slide: 0.5 }); },
@@ -48,10 +49,21 @@ const SND = (() => {
     star: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.3, { type: "triangle", vol: 0.1, t: i * 0.08 })),
     summon: () => { noise(1.2, { vol: 0.25, freq: 200, sweep: 20 }); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.5, { type: "triangle", vol: 0.08, t: 0.6 + i * 0.09 })); },
   };
+  // recorded battle sounds: sfx/<name>-<take>.m4a; the takes alternate so a fight does not repeat one sound
+  const TAKES = { slash: [1, 3, 4], hit: [1, 2, 3], shoot: [1, 2, 3, 4], fire: [1, 2, 3, 4], ice: [1, 2, 3, 4], bolt: [1, 2, 3, 4], heal: [1, 2, 3, 4], taiko: [1, 2, 3, 4], skill: [1, 2, 3, 4],
+    ult: [1, 2, 3, 4], win: [1, 2, 3, 4], lose: [1, 2, 3, 4], stamp: [1, 2, 3, 4], brush: [1, 2, 3, 4] }, REC = {}, used = {};
+  function loadFx() {
+    for (const n in TAKES) for (const i of TAKES[n]) fetch(`sfx/${n}-${i}.m4a`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ac.decodeAudioData(a)).then(b => (REC[n] ||= []).push(b)).catch(() => {});
+  }
+  function playRec(name) {
+    const l = REC[name]; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && l[i] === used[name]) i = (i + 1) % l.length;
+    const s = ac.createBufferSource(); s.buffer = used[name] = l[i]; if (name !== "win" && name !== "lose") s.playbackRate.value = 0.95 + Math.random() * 0.1;
+    s.connect(sfxBus); s.start();
+  }
   function play(name) {
     if (!ac || !opts().sfx || ac.state !== "running") return;
     const now = performance.now(); if (now - (last[name] || 0) < 45) return; last[name] = now;
-    try { FX[name] && FX[name](); } catch {}
+    try { REC[name] ? playRec(name) : FX[name] && FX[name](); } catch {}
   }
 
   // ---- müzik: Japon "In" gamı (D Eb G A Bb) ----
