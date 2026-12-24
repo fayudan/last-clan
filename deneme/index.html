@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><base href="../"><meta name="robots" content="noindex">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Last Clan">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#11131b">
+<title>Last Clan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=523f55e6">
+<link rel="stylesheet" href="deneme/deneme.css?v=998ad8da"><script src="deneme/once.js?v=998ad8da"></script></head>
+<body>
+<div id="app">
+  <div id="top"></div>
+  <main id="view"></main>
+  <div id="guide" hidden></div>
+  <nav id="tabs">
+    <button data-act="tab" data-arg="base"><b>🏚️</b>Base</button>
+    <button data-act="tab" data-arg="heroes"><b>🥷</b>Heroes</button>
+    <button data-act="tab" data-arg="army"><b>⚔️</b>Army</button>
+    <button data-act="tab" data-arg="map"><b>🗺️</b>Map</button>
+    <button data-act="tab" data-arg="quests"><b>📜</b>Quests<span class="badge" id="qbadge"></span></button>
+  </nav>
+</div>
+<div id="sheet" hidden><div id="sheetBox"></div></div>
+<div id="battle" hidden>
+  <canvas id="bc"></canvas>
+  <div id="btop"><button class="b" id="bstop" aria-label="Pause">II</button><div class="t" id="btitle"></div><button class="b" id="bspeed">Speed x1</button><button class="b" id="bauto">Auto</button></div>
+  <div id="bturn" role="status"></div>
+  <div id="banner"></div>
+  <button class="b" id="bskill" hidden></button>
+  <div id="bheroes"></div>
+  <div id="bpause" hidden><div><h2>Paused</h2><button class="b full" id="bgo">Continue</button><button class="b alt full" id="bquit">Leave the battle</button><p class="note">Leaving counts as a defeat</p></div></div>
+  <div id="bresult" hidden></div>
+</div>
+<div id="story" hidden><div id="stTitle"></div><button class="b alt" id="stSkip">Skip</button>
+  <img id="stPic" alt=""><div id="stBox"><div id="stName"></div><div id="stText"></div><div id="stHint">Tap to continue ▸</div></div></div>
+<button id="splash"><span class="strio"><img src="art/kagari-win-big.webp" alt=""><img src="art/iwao-win-big.webp" alt=""><img src="art/miku-win-big.webp" alt=""></span>
+  <span class="slogo">Last Clan</span><span class="stap">Connecting…</span></button>
+<div id="net" hidden role="dialog" aria-modal="true"></div>
+<div id="tip" hidden></div>
+<div id="toasts"></div>
+<div id="turn"><b>Last Clan</b>Turn your phone upright to play</div>
+
+<script src="js/art.js?v=523f55e6"></script>
+<script src="js/icons.js?v=523f55e6"></script>
+<script src="js/audio.js?v=523f55e6"></script>
+<script src="js/data.js?v=523f55e6"></script>
+<script src="js/state.js?v=523f55e6"></script>
+<script src="js/screens.js?v=523f55e6"></script>
+<script src="js/village.js?v=523f55e6"></script>
+<script src="js/skills.js?v=523f55e6"></script>
+<script src="js/finale.js?v=523f55e6"></script>
+<script src="js/battle.js?v=523f55e6"></script>
+<script src="js/online.js?v=523f55e6"></script>
+<script src="js/pc.js?v=523f55e6"></script>
+<script src="js/main.js?v=523f55e6"></script>
+<script src="deneme/deneme.js?v=998ad8da"></script></body>
+</html>
