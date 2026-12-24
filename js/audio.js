@@ -1,5 +1,5 @@
 // =====================================================================
-//  SES — savaş sesleri sfx/ içindeki kayıtlar, müzik music/ içinde; dosya yüklenmezse kodla üretilen ses çalar.
+//  SES — ses efektleri sfx/ içindeki kayıtlar, müzik music/ içinde; dosya yüklenmezse kodla üretilen ses çalar.
 // =====================================================================
 const SND = (() => {
   let ac = null, master, sfxBus, musBus, noiseBuf, track = null, step = 0, timer = null, nextT = 0;
@@ -49,9 +49,10 @@ const SND = (() => {
     star: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.3, { type: "triangle", vol: 0.1, t: i * 0.08 })),
     summon: () => { noise(1.2, { vol: 0.25, freq: 200, sweep: 20 }); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.5, { type: "triangle", vol: 0.08, t: 0.6 + i * 0.09 })); },
   };
-  // recorded battle sounds: sfx/<name>-<take>.m4a; the takes alternate so a fight does not repeat one sound
+  // recorded sounds: sfx/<name>-<take>.m4a; the takes alternate so a fight does not repeat one sound
   const TAKES = { slash: [1, 3, 4], hit: [1, 2, 3], shoot: [1, 2, 3, 4], fire: [1, 2, 3, 4], ice: [1, 2, 3, 4], bolt: [1, 2, 3, 4], heal: [1, 2, 3, 4], taiko: [1, 2, 3, 4], skill: [1, 2, 3, 4],
-    ult: [1, 2, 3, 4], win: [1, 2, 3, 4], lose: [1, 2, 3, 4], stamp: [1, 2, 3, 4], brush: [1, 2, 3, 4] }, REC = {}, used = {};
+    ult: [1, 2, 3, 4], win: [1, 2, 3, 4], lose: [1, 2, 3, 4], stamp: [1, 2, 3, 4], brush: [1, 2, 3, 4],
+    click: [1, 4], coin: [1, 2, 3, 4], build: [1, 2, 3, 4], star: [1, 2, 3, 4], summon: [1, 2, 3, 4] }, REC = {}, used = {};
   function loadFx() {
     for (const n in TAKES) for (const i of TAKES[n]) fetch(`sfx/${n}-${i}.m4a`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ac.decodeAudioData(a)).then(b => (REC[n] ||= []).push(b)).catch(() => {});
   }
