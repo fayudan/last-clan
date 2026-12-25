@@ -129,7 +129,7 @@ const VFX = (() => {
     },
     gale(c, f, t) { swing(c, tint("#8fe6ff"), f.x, f.y, 128, f.a, t, f.dir); c.globalAlpha = 1 - span(t, 0.04, 0.22); paint(c, "flurry", f.x, f.y, 50 + 70 * out(t / 0.15), t, { ay: 0.5 }); },
     tornado(c, f, t) {
-      const a = fade(t, f.dur, 0.1, 0.35), g = out(t / 0.25), n = Math.floor(t * 15); c.globalAlpha = a; glow(c, f.x, f.y - 70, 130 * g, "#4fc3f0", 0.35); paint(c, "ring", f.x, f.y, 62 * g, t, { ay: 0.5, flip: n % 2 });
+      const a = fade(t, f.dur, 0.1, 0.35), g = out(t / 0.25) * (f.s || 1), n = Math.floor(t * 15); c.globalAlpha = a; glow(c, f.x, f.y - 70, 130 * g, "#4fc3f0", 0.35); paint(c, "ring", f.x, f.y, 62 * g, t, { ay: 0.5, flip: n % 2 });
       c.globalAlpha = a * 0.45; paint(c, "tornado", f.x, f.y + 10, 225 * g, t, { flip: (n + 1) % 2, ph: 2 }); c.globalAlpha = a; paint(c, "tornado", f.x, f.y + 10, 225 * g, t, { flip: n % 2 });   // flipping back and forth reads as spinning
     },
     // ---- Yuki: Blizzard ----
@@ -191,6 +191,8 @@ const VFX = (() => {
       const q = 1 - span(t, 0.18, f.dur), z = f.s || 1; c.translate(f.x, f.y); c.scale(z, z * 0.34);
       for (let i = 0; i < 14; i++) { const b = i / 14 * TAU + R(f, i) * 0.4, d = (24 + 62 * R(f, i + 20)) * out(t / 0.22); streak(c, cos(b) * d, sin(b) * d, b, (12 + 16 * R(f, i + 40)) * q, 4.5 * q, i % 3 ? "#140d1c" : f.col); }
     },
+    // a kunai standing in the ground, waiting for the lightning
+    stake(c, f, t) { c.globalAlpha = 1 - span(t, f.dur - 0.12, f.dur); glow(c, f.x, f.y - 12, 24, "#a66bff", 0.6 + 0.3 * sin(t * 40)); c.translate(f.x, f.y); c.rotate(PI / 2 + 0.42); paint(c, "kunai", 0, 0, 34, t, { ax: 0.95, ay: 0.4 }); },
     // power drawn into one point
     gather(c, f, t, k) {
       glow(c, f.x, f.y, 34 * k, f.col, 0.9);
@@ -215,6 +217,6 @@ const VFX = (() => {
     wall(c, f, t) {   // Iwao: a shell of light locks in front of each ally
       const o = fade(t, f.dur, 0.06, 0.35), q = back(t / 0.22), hit = cl(1 - abs(t - 0.5) / 0.14); c.translate(f.x + f.dir * 14, f.y); c.scale(f.dir * (0.3 + 0.5 * q), 1); glow(c, 0, 0, 70, "#3fe0d0", o * (0.35 + hit * 0.5)); c.globalAlpha = o * 0.75; paint(c, "shield", 0, 0, 102 * (0.8 + 0.2 * q), t, { ay: 0.5 });
     },
-    arc(c, f, t) { c.globalAlpha = fade(t, f.dur, 0.03, 0.15); bolt(c, f.x1, f.y1, f.x2, f.y2, 70, t); bolt(c, f.x1, f.y1, f.x2, f.y2, 38, t, 1); glow(c, f.x1, f.y1, 46, "#b07aff"); glow(c, f.x2, f.y2, 60, "#b07aff"); },
+    arc(c, f, t) { c.globalAlpha = fade(t, f.dur, 0.03, 0.15); const s = f.s || 1; bolt(c, f.x1, f.y1, f.x2, f.y2, 70 * s, t); bolt(c, f.x1, f.y1, f.x2, f.y2, 38 * s, t, 1); glow(c, f.x1, f.y1, 46 * s, "#b07aff", s); glow(c, f.x2, f.y2, 60 * s, "#b07aff", s); },
   };
 })();

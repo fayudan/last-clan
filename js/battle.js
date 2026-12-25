@@ -351,11 +351,7 @@ function castLabel(u, text) { SND.play("skill"); cutIn(u, text, u.side === "e" ?
 const halt = (t, ice) => { if (t.hp <= 0) return; if (t.boss || t.kind === "colossus") pushTurn(t, 25); else if (ice) freeze(t); else t.stun = Math.max(t.stun, 1); };
 const KIT = {
   miku: {
-    skill(u) {
-      const t = lowestRatio(foes(u)); if (!t) return; const side = Math.sign(u.x - t.x) || -1; castLabel(u, "Shadow Strike");
-      after(0.25, () => { if (t.hp <= 0) return; addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.4 }); u.x = t.x - side * 40; u.y = t.y; u.facing = side; u.pz = "atk"; SND.play("slash"); addFx({ k: "shadowCut", x: t.x, y: t.y - 40 * usc(t), dur: 0.65 });
-        after(0.16, () => { SND.play("slash"); dmg(u, t, u.atk * 2.5); }); goHome(u, 0.55); });
-    },
+    skill(u) { const t = lowestRatio(foes(u)); if (t) scene(u, t, "Shadow Strike", () => dmg(u, t, u.atk * 2.5)); },
     ult(u) {
       B.st[u.side].seal = 2; B.shake = 0.3; addFx({ k: "seal", under: 1, x: u.x, y: u.y, dur: 1.2, r: 78 });
       for (const h of allies(u)) { if (h !== u) addFx({ k: "seal", under: 1, x: h.x, y: h.y, dur: 1.2, r: 38 }); addFx({ k: "ki", under: 1, x: h.x, y: h.y, dur: 1.2 }); }
@@ -367,8 +363,8 @@ const KIT = {
   },
   kagari: {
     skill(u) {
-      castLabel(u, "Crimson Fan"); u.pz = "atk"; after(0.2, () => { SND.play("fire"); addFx({ k: "fanWave", x: u.x + u.facing * 20, y: u.y - 42, dir: u.facing, dur: 0.95 }); });
-      for (const e of foes(u)) after(0.4 + Math.abs(e.x - u.x) / 800, () => { if (e.hp <= 0) return; dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 2, u); addFx({ k: "fireBoom", x: e.x, y: e.y - 34 * usc(e), dur: 0.45 }); }); after(1, () => { u.pz = null; });
+      const es = foes(u); if (es.length) scene(u, es[0], "Crimson Fan", () => es.sort((a, b) => apart(a, u) - apart(b, u)).forEach((e, i) => after(i * 0.07, () => { if (e.hp <= 0) return; dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 2, u); SND.play("fire");
+        addFx({ k: "firePillar", x: e.x, y: e.y, s: 0.5 * usc(e), dur: 0.5 }); addFx({ k: "fireBoom", x: e.x, y: e.y - 34 * usc(e), dur: 0.36 }); })), es);
     },
     aim: true,   // the player picks the phoenix's target
     ult(u, t) {
@@ -383,7 +379,7 @@ const KIT = {
   },
   iwao: {
     ok: u => B.st[u.side].shield <= 0,
-    skill(u) { castLabel(u, "Iron Wall"); B.st[u.side].shield = 2; SND.play("taiko"); allies(u).forEach((h, i) => after(0.2 + i * 0.1, () => addFx({ k: "wall", x: h.x, y: h.y - 36 * usc(h), dir: h.facing, dur: 1 }))); after(0.9, () => {}); },
+    skill(u) { scene(u, u, "Iron Wall", () => { B.st[u.side].shield = 2; allies(u).forEach((h, i) => after(0.06 + i * 0.09, () => { SND.play("stamp"); addFx({ k: "wall", x: h.x, y: h.y - 36 * usc(h), dir: h.facing, dur: 0.9 }); })); }, allies(u)); },
     ult(u) {
       B.st[u.side].taunt = 2; B.shake = 0.45; SND.play("taiko"); addFx({ k: "mountain", under: 1, x: u.x, y: u.y, dur: 1.5 }); addFx({ k: "stomp", x: u.x, y: u.y, dur: 0.9 });
       foes(u).forEach((e, i) => { e.target = u; after(0.35 + i * 0.07, () => addFx({ k: "taunt", x1: u.x, y1: u.y - 50 * usc(u), x2: e.x, y2: e.y - 36 * usc(e), dur: 0.8 })); }); after(1.1, () => {});
@@ -391,10 +387,7 @@ const KIT = {
   },
   hotaru: {
     ok: u => allyHeroes(u).some(h => h.hp < h.maxHp * 0.8),
-    skill(u) {
-      const t = lowestRatio(allyHeroes(u)); castLabel(u, "Swarm of Light"); addFx({ k: "swarm", x: u.x, y: u.y - 55 * usc(u), to: [[t.x, t.y]], dur: 1.3 });
-      after(0.7, () => { addFx({ k: "lotus", under: 1, x: t.x, y: t.y, dur: 0.9 }); addFx({ k: "lightPillar", x: t.x, y: t.y, dur: 0.8 }); mend(u, t, u.atk * 2.6 * u.healMul); });
-    },
+    skill(u) { const t = lowestRatio(allyHeroes(u)); scene(u, t, "Swarm of Light", () => mend(u, t, u.atk * 2.6 * u.healMul)); },
     ult(u) {
       const as = allies(u); addFx({ k: "swarm", x: u.x, y: u.y - 55 * usc(u), to: as.map(p => [p.x, p.y]), dur: 1.5 });
       for (const p of as) { pushTurn(p, -30); p.burn = p.poison = p.pStack = p.silence = 0; }
@@ -402,10 +395,7 @@ const KIT = {
     },
   },
   shiden: {
-    skill(u) {
-      const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b); castLabel(u, "Violet Lightning"); u.pz = "atk";
-      after(0.25, () => { if (t.hp <= 0) return; SND.play("bolt"); B.shake = 0.2; addFx({ k: "arc", x1: u.x + u.facing * 30, y1: u.y - 58 * usc(u), x2: t.x, y2: t.y - 36 * usc(t), dur: 0.45 }); addFx({ k: "strike", x: t.x, y: t.y, dur: 0.5 }); dmg(u, t, u.atk, "#d6b3ff"); halt(t, 0); }); after(0.8, () => { u.pz = null; });
-    },
+    skill(u) { const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b); scene(u, t, "Violet Lightning", () => { dmg(u, t, u.atk, "#d6b3ff"); halt(t, 0); }); },
     ult(u) {
       const top = Math.max(60, B.gTop - 150), es = foes(u), end = 0.4 + es.length * 0.14; addFx({ k: "stormSky", x: 0, y: top, hx: u.x + u.facing * 8, hy: u.y - 92 * usc(u), dur: end + 0.8 });
       es.forEach((e, i) => after(0.4 + i * 0.14, () => { if (e.hp <= 0) return; SND.play("bolt"); B.shake = 0.3; addFx({ k: "strike", x: e.x, y: e.y, dur: 0.5 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); pushTurn(e, 25); if (Math.random() < 0.6) e.stun = 1; }));
@@ -414,8 +404,8 @@ const KIT = {
   },
   renji: {
     skill(u) {
-      const fs = foes(u).sort((a, b) => apart(a, u) - apart(b, u)).slice(0, 2); if (!fs.length) return; castLabel(u, "Gale Cut"); u.pz = "atk";
-      fs.forEach((t, i) => after(0.25 + i * 0.18, () => { SND.play("slash"); B.projs.push({ kind: "blade", x: u.x + u.facing * 20, y: u.y - 40 * usc(u), tg: t, speed: 520, fn: () => { dmg(u, t, u.atk * 1.6); addFx({ k: "gale", x: t.x, y: t.y - 38 * usc(t), dir: u.facing, a: i ? 0.5 : -0.5, dur: 0.4 }); } }); })); after(0.75, () => { u.pz = null; });
+      const fs = foes(u).sort((a, b) => apart(a, u) - apart(b, u)).slice(0, 2); if (!fs.length) return; const hit = t => { if (t.hp > 0) dmg(u, t, u.atk * 1.6); };
+      scene(u, fs[0], "Gale Cut", () => { hit(fs[0]); if (fs[1]) after(0.14, () => hit(fs[1])); }, fs);
     },
     ult(u) {
       const es = foes(u); if (!es.length) return; const xs = es.map(e => e.x), my = es.reduce((a, e) => a + e.y, 0) / es.length, mx = xs.reduce((a, x) => a + x, 0) / xs.length;
@@ -427,20 +417,14 @@ const KIT = {
     },
   },
   yuki: {
-    skill(u) {
-      const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b); castLabel(u, "Frost Needle"); u.pz = "atk";
-      after(0.25, () => { SND.play("shoot"); B.projs.push({ kind: "lance", x: u.x + u.facing * 30, y: u.y - 56 * usc(u), tg: t, speed: 620, fn: () => { dmg(u, t, u.atk * 2.2, "#9adfff"); halt(t, 1); SND.play("ice"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: Math.min(1.1, usc(t) / BS * 0.8), dur: 0.8 }); addFx({ k: "iceBreak", x: t.x, y: t.y - 34 * usc(t), dur: 0.5 }); } }); }); after(0.8, () => { u.pz = null; });
-    },
+    skill(u) { const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b); scene(u, t, "Frost Needle", () => { dmg(u, t, u.atk * 2.2, "#9adfff"); halt(t, 1); }); },
     ult(u) {
       addFx({ k: "blizzard", x: 0, y: 0, dir: u.facing, dur: 1.6 });
       foes(u).forEach((e, i) => after(0.45 + i * 0.1, () => { if (e.hp <= 0) return; addFx({ k: "iceSpikes", x: e.x, y: e.y, s: Math.min(1.35, usc(e) / BS), dur: 0.95 }); SND.play("ice"); B.shake = 0.25; dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) freeze(e); }));
     },
   },
   goro: {
-    skill(u) {
-      const t = aiTarget(u); if (!t) return; castLabel(u, "Rocket Punch"); u.pz = "atk";
-      after(0.25, () => { SND.play("fire"); B.projs.push({ kind: "fist", x: u.x + u.facing * 34, y: u.y - 52 * usc(u), tg: t, speed: 460, fn: () => { dmg(u, t, u.atk * 2.4); if (t.hp > 0) pushTurn(t, 25); t.kb = 1.6; t.kbDir = u.facing; SND.play("taiko"); B.shake = 0.3; addFx({ k: "bash", x: t.x, y: t.y - 34 * usc(t), col: "#ff9a3a", dur: 0.45 }); addFx({ k: "fireBoom", x: t.x, y: t.y - 34 * usc(t), s: 1.2, dur: 0.5 }); } }); }); after(0.8, () => { u.pz = null; });
-    },
+    skill(u) { const t = aiTarget(u); if (t) scene(u, t, "Rocket Punch", () => { dmg(u, t, u.atk * 2.4); if (t.hp > 0) pushTurn(t, 25); t.kb = 1.6; t.kbDir = u.facing; }); },
     ult(u) { addFx({ k: "gears", under: 1, x: u.x, y: u.y, dur: 1.4 }); addFx({ k: "overdrive", x: u.x, y: u.y, dur: 1.4 }); SND.play("fire"); B.shake = 0.35;
       after(0.5, () => { heal(u, u.maxHp * 0.35); if (!u.overdrive) { u.overdrive = true; u.atk *= 1.5; } SND.play("taiko"); B.shake = 0.3; }); after(1, () => {}); },
   },
@@ -450,7 +434,7 @@ const SKILL_KI = 30, skillReady = u => u && u.isHero && u.hp > 0 && u.energy >= 
 // spends 30 Ki and the hero's turn
 function castSkill(u) {
   if (!B || B.over || B.wait > 0 || B.timers.length || !skillReady(u)) return false;
-  B.cur = B.aim = null; u.energy -= SKILL_KI; B.wait = 1; KIT[u.kind].skill(u); return true;
+  B.cur = B.aim = null; u.energy -= SKILL_KI; KIT[u.kind].skill(u); return true;
 }
 const autoSkill = u => Math.random() < 0.4 && castSkill(u);   // Auto and rival heroes: now and then, so they still save up for ults
 const CUT_T = 1.6;   // game seconds the cut-in holds before the ult lands
@@ -575,7 +559,7 @@ function act(u, t, go) {
   B.cur = null; if (!t) return;
   B.actor = u;
   u.facing = t.x > u.x ? 1 : -1; u.strikeT = t; u.anim = 0;
-  const cut = u.isHero && !!COMBO[u.kind]; if (cut || !isRanged(u.kind)) u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0, f: u.facing, cut };
+  const cut = u.isHero && COMBO[u.kind]; if (cut || !isRanged(u.kind)) u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0, f: u.facing, cut };
   B.wait = u.lunge?.cut ? CUT_S + 0.05 : 0.85;
 }
 // Miku's basic attack, three cuts: up (the target leaves the ground), a spin through it, a dive that brings it down. Only the dive does damage, so the numbers are those of one blow
@@ -717,31 +701,163 @@ const COMBO = {
     k.lift = 42 * eOut(pt(0.48, 0.66)) * (1 - 0.6 * pt(0.72, CUT_HIT) ** 2) * (1 - eIn(pt(0.98, 1.12)));
     if (at(0.32)) { k.mark("bash", { col, s: 0.6, dur: 0.22 }, "hit"); }
     if (at(0.49)) { k.mark("bash", { col, s: 0.75, dur: 0.26 }, "hit"); addFx({ k: "inkLine", x1: t.x - f * 8, y1: y1, x2: t.x + f * 4, y2: y1 - 110, col, dur: 0.3 }); B.shake = Math.max(B.shake, 0.12); }
-    if (at(0.68)) { SND.play("fire"); addFx({ k: "gather", x: b - f * 30 * z, y: y1 - 44 * z, col: "#ff7a1e", dur: 0.2 }); }
+    if (at(0.68)) { SND.play("fire"); addFx({ k: "gather", x: b - f * 20 * z, y: y1 - 48 * z, col: "#ff7a1e", dur: 0.2 }); }
     if (at(0.86)) addFx({ k: "fly", what: "fist", s: 0.6, x1: b + f * 46, y1: y1 - 48 * z, x2: t.x - f * 8, y2: ty - 16, bow: 0, dur: 0.09 });
     if (at(CUT_HIT)) { const y = ty - (t.hop || 0); SND.play("fire"); addFx({ k: "fireBoom", x: t.x, y, s: 1.35, dur: 0.42 }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.45 }); B.shake = Math.max(B.shake, 0.3); }
   } },
 };
+// the 30 Ki skills, played by the same engine; hit = the moment the skill takes effect
+const SKILL_FX = {
+  // shadows cut from three sides, then she sheathes the sword and only now the wound opens
+  miku: { dur: 1.7, hit: 1.12, ghosts: ["rise", "spin", "dive"], run(u, t, k) {
+    const { s, f, at, pt, z, near, far, y1, ty } = k, col = "#d8283c", show = (a, b) => Math.min(pt(a, a + 0.03), 1 - pt(b - 0.04, b));
+    if (s < 0.26) { k.pz = "crouch"; u.x = u.hx - f * 8 * eOut(pt(0, 0.2)); k.fade = 1 - pt(0.2, 0.26); }
+    else if (s < 0.44) { k.pz = "rise"; u.x = near - f * 8 + f * 16 * eOut(pt(0.28, 0.4)); u.y = y1; u.hop = 10 * pt(0.28, 0.4); k.fade = show(0.28, 0.44); }
+    else if (s < 0.6) { k.pz = "spin"; u.facing = -f; u.x = far - f * 26 * eOut(pt(0.44, 0.56)); u.y = y1; u.hop = 24; k.fade = show(0.44, 0.6); }
+    else if (s < 0.78) { k.pz = "dive"; const p = pt(0.62, 0.74); u.x = mix(near - f * 4, behind(t, f, 12), p); u.y = y1; u.hop = 92 * (1 - p * p); k.fade = show(0.6, 0.78); }
+    else if (s < 0.98) { k.pz = "land"; u.x = far + f * 4 * eOut(pt(0.8, 0.95)); u.y = y1; k.fade = pt(0.8, 0.86); }
+    else if (s < 1.42) { k.pz = "sheath"; u.x = far + f * 4; u.y = y1; k.fade = 1 - pt(1.34, 1.42); }
+    else { k.pz = "sheath"; k.fade = pt(1.46, 1.54); }
+    k.lift = 20 * eOut(pt(0.32, 0.5)) * (1 - pt(HIT_M - 0.06, HIT_M));
+    if (at(0.04)) addFx({ k: "gather", x: u.hx, y: u.hy - 30 * z, col, dur: 0.22 });
+    if (at(0.2)) addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.36 });
+    if (at(0.34)) k.mark("moonHit", { a: -1.1, s: 0.9, col });
+    if (at(0.5)) k.mark("moonHit", { a: 0.5, s: 0.9, col });
+    if (at(0.7)) { k.mark("moonHit", { a: 0, s: 1.1, col }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.4 }); }
+    if (at(0.76)) addFx({ k: "inkLine", x1: near - f * 40, y1: ty, x2: far + f * 20, y2: ty, col, dur: 0.34 });
+    if (at(1.02)) addFx({ k: "glint", x: u.x + f * 4 * z, y: u.y - 36 * z, dur: 0.18 });
+    if (at(HIT_M)) { SND.play("slash"); addFx({ k: "shadowCut", x: t.x, y: ty, dur: 0.6 }); addFx({ k: "moonFall", x: t.x, y: t.y, h: 36 * usc(t), dir: f, col, dur: 0.42 }); B.shake = Math.max(B.shake, 0.3); }
+    if (at(1.36)) addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.34 });
+    if (at(1.44)) addFx({ k: "vanish", x: u.hx, y: u.hy, dur: 0.26 });
+  } },
+  // the fan gathers the fire above his head and one swing sends it over the whole field
+  kagari: { dur: 1.6, hit: 0.92, ghosts: ["turn"], run(u, t, k) {
+    const { s, f, at, pt, z } = k, x1 = u.hx + f * 22;
+    if (s < 0.5) { k.pz = "ult"; u.x = u.hx - f * 8 * eOut(pt(0, 0.4)); u.hop = 20 * eOut(pt(0.06, 0.46)); }
+    else if (s < 0.68) { k.pz = "atk"; const p = pt(0.5, 0.66); u.tw = Math.cos(p * Math.PI * 2); u.x = mix(u.hx - f * 8, x1, p); u.hop = 20 * (1 - p * p); }
+    else if (s < 1.3) { k.pz = "atk"; u.x = x1 + f * 10 * eOut(pt(0.68, 0.9)); }
+    else { k.pz = "win"; k.home(x1 + f * 10, u.hy, 1.3, 10); }
+    if (at(0.04)) addFx({ k: "gather", x: u.hx - f * 8, y: u.hy - 66 * z - 6, col: "#ff8a2a", dur: 0.26 });
+    if (at(0.28)) { addFx({ k: "gather", x: u.hx - f * 8, y: u.hy - 66 * z - 18, col: "#ffd23a", dur: 0.24 }); addFx({ k: "firePillar", x: u.x, y: u.hy, s: 0.5, under: 1, dur: 0.5 }); }
+    if (at(0.6)) { SND.play("fire"); addFx({ k: "fanWave", x: u.x + f * 14, y: u.hy - 42, dir: f, dur: 0.95 }); addFx({ k: "crack", x: x1, y: u.hy, col: "#ff7a1e", dur: 0.4 }); B.shake = Math.max(B.shake, 0.25); }
+  } },
+  // slams the shield down in front of his friends and a wall of light rises before each of them
+  iwao: { dur: 1.6, hit: 0.66, ghosts: [], run(u, t, k) {
+    const { s, f, at, pt, z } = k, x1 = u.hx + f * 16, col = "#3fe0d0";
+    if (s < 0.14) { k.pz = "smash"; u.sq = 0.4 * pt(0, 0.14); }
+    else if (s < 0.6) { k.pz = "lift"; u.x = mix(u.hx, x1, eOut(pt(0.14, 0.5))); u.hop = 14 * eOut(pt(0.16, 0.46)); }
+    else if (s < 1.34) { k.pz = "smash"; u.x = x1; u.hop = 14 * (1 - pt(0.6, 0.66)); }
+    else k.home(x1, u.hy, 1.34, 8);
+    if (at(0.24)) addFx({ k: "gather", x: u.hx + f * 14, y: u.hy - 100 * z, col, dur: 0.34 });
+    if (at(0.5)) addFx({ k: "glint", x: x1 + f * 8 * z, y: u.hy - 112 * z, dur: 0.16 });
+    if (at(0.66)) { SND.play("taiko"); addFx({ k: "stomp", x: x1 + f * 12, y: u.hy, dur: 0.8 }); addFx({ k: "crack", x: x1 + f * 12, y: u.hy, col, s: 1.7, dur: 0.7 }); B.shake = Math.max(B.shake, 0.38); }
+  } },
+  // rises among her fireflies and sends them all to the friend who needs them
+  hotaru: { dur: 1.65, hit: 1, ghosts: [], run(u, t, k) {
+    const { s, f, at, pt, z } = k, col = "#b8f04a";
+    k.pz = s < 0.92 ? "ult" : s < 1.2 ? "atk" : "win"; u.hop = (24 * eOut(pt(0.05, 0.5)) + 2 * Math.sin(s * 8) * pt(0.1, 0.4)) * (1 - pt(1.2, 1.55));
+    if (t !== u) k.lift = 9 * Math.sin(Math.PI * pt(0.9, 1.45));
+    if (at(0.02)) addFx({ k: "gather", x: u.hx, y: u.hy - 50 * z, col, dur: 0.3 });
+    if (at(0.2)) { addFx({ k: "lotus", x: u.hx, y: u.hy, dur: 1, under: 1 }); addFx({ k: "gather", x: u.hx, y: u.hy - 66 * z, col: "#e8ff9a", dur: 0.26 }); }
+    if (at(0.36)) { SND.play("heal"); addFx({ k: "swarm", x: u.hx, y: u.hy - 92 * z, to: [[t.x, t.y]], dur: 1.2 }); }
+    if (at(0.86)) addFx({ k: "lotus", under: 1, x: t.x, y: t.y, dur: 0.75 });
+    if (at(1)) { addFx({ k: "lightPillar", x: t.x, y: t.y, dur: 0.6 }); addFx({ k: "lightPop", x: t.x, y: t.y - 36 * usc(t), dur: 0.4 }); }
+  } },
+  // three kunai from above, currents between them, and the storm comes down into the cage
+  shiden: { dur: 1.65, hit: 1.08, ghosts: ["rise"], run(u, t, k) {
+    const { s, f, at, pt, z, near, y1, ty } = k, up = 104, x = behind(t, f, -46), pin = [[-34, 4], [34, 4], [0, -16]].map(([a, b]) => [t.x + a * f, t.y + b]);
+    if (s < 0.24) { k.pz = "crouch"; u.sq = 0.4 * pt(0.06, 0.2); k.fade = 1 - pt(0.18, 0.24); }
+    else if (s < 0.7) { k.pz = s < 0.34 ? "rise" : "throw"; u.x = x - f * 8 * pt(0.34, 0.66); u.y = y1; u.hop = up + 6 * Math.sin(Math.PI * pt(0.24, 0.66)); k.fade = Math.min(pt(0.24, 0.29), 1 - pt(0.64, 0.7)); }
+    else if (s < 1.38) { k.pz = s < 0.82 ? "crouch" : "done"; u.x = near - f * 34; u.y = y1; u.facing = s < 0.82 ? f : -f; k.fade = Math.min(pt(0.7, 0.75), 1 - pt(1.3, 1.38)); }
+    else { k.pz = "crouch"; k.fade = pt(1.42, 1.5); }
+    if (at(0.18) || at(1.32)) addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.32 });
+    if (at(0.24)) addFx({ k: "vanish", x, y: y1 - up, dur: 0.16 });
+    if (at(1.4)) addFx({ k: "vanish", x: u.hx, y: u.hy, dur: 0.24 });
+    for (let i = 0; i < 3; i++) {
+      if (at(0.36 + i * 0.09)) { SND.play("shoot"); addFx({ k: "fly", what: "kunai", s: 0.8, x1: x + f * 24, y1: y1 - up - 40 * z, x2: pin[i][0], y2: pin[i][1], bow: 0, dur: 0.12 }); }
+      if (at(0.48 + i * 0.09)) { addFx({ k: "crack", x: pin[i][0], y: pin[i][1], col: "#9a5aff", s: 0.45, dur: 0.3 }); addFx({ k: "stake", x: pin[i][0], y: pin[i][1], dur: 1.1 - 0.42 - i * 0.09 }); }
+      if (at(0.76 + i * 0.05)) { const [a, b] = [pin[i], pin[(i + 1) % 3]]; if (!i) SND.play("bolt"); addFx({ k: "arc", x1: a[0], y1: a[1] - 14, x2: b[0], y2: b[1] - 14, s: 0.45, dur: 0.36 }); }
+    }
+    if (at(0.8)) { t.flash = 0.08; t.hurtT = 0.4; }
+    if (at(1.08)) { SND.play("bolt"); addFx({ k: "strike", x: t.x, y: t.y, dur: 0.5 }); addFx({ k: "crack", x: t.x, y: t.y, col: "#9a5aff", s: 1.3, dur: 0.5 }); addFx({ k: "arc", x1: t.x - 60, y1: t.y - 8, x2: t.x + 60, y2: t.y - 8, s: 0.5, dur: 0.4 }); B.shake = Math.max(B.shake, 0.35); }
+  } },
+  // spins up the wind and lets go of two blades of air
+  renji: { dur: 1.6, hit: 0.8, ghosts: ["wheel", "pass"], run(u, t, k) {
+    const { s, f, at, pt, z } = k, T = u.lunge.on, x1 = u.hx + f * 24, col = "#58c4ee", y = u.hy - 40 * z;
+    if (s < 0.18) { k.pz = "land"; u.x = u.hx - f * 8 * eOut(pt(0, 0.16)); u.sq = 0.4 * pt(0.06, 0.18); }
+    else if (s < 0.56) { k.pz = "wheel"; const p = pt(0.18, 0.56); u.x = mix(u.hx - f * 8, x1, p); u.hop = 46 * Math.sin(Math.PI * p); u.rot = eOut(p) * Math.PI * 4; }
+    else if (s < 1) { k.pz = "pass"; u.x = x1 + f * (s < 0.72 ? 8 * eOut(pt(0.58, 0.66)) : 8 + 8 * eOut(pt(0.72, 0.8))); }
+    else if (s < 1.34) { k.pz = "win"; u.x = x1 + f * 16; }
+    else { k.pz = "run"; u.facing = -f; k.home(x1 + f * 16, u.hy, 1.34, 0, 1); }
+    if (at(0.08)) addFx({ k: "gather", x: u.hx, y: u.hy - 40 * z, col, dur: 0.2 });
+    if (at(0.24)) { SND.play("slash"); addFx({ k: "tornado", x: x1 - f * 14, y: u.hy + 6, s: 0.5, under: 1, dur: 0.55 }); }
+    T.forEach((e, i) => {
+      const a = 0.6 + i * 0.14, ey = e.y - 36 * usc(e);
+      if (at(a)) { SND.play("slash"); addFx({ k: "fly", what: "blade", x1: x1 + f * 30, y1: y, x2: e.x, y2: ey, bow: 0, dur: 0.2 }); }
+      if (at(a + 0.2)) { SND.play("slash"); addFx({ k: "gale", x: e.x, y: ey, dir: f, a: i ? 0.5 : -0.5, dur: 0.4 }); addFx({ k: "moonHit", x: e.x, y: ey, dir: f, a: i ? 0.6 : -0.6, s: 1, col, dur: 0.36 }); addFx({ k: "crack", x: e.x, y: e.y, col, dur: 0.45 }); }
+      if (e !== t) k.air(e, 20 * Math.sin(Math.PI * pt(a + 0.2, a + 0.6))); else k.lift = 20 * Math.sin(Math.PI * pt(a + 0.2, a + 0.6));
+    });
+  } },
+  // turns above the ice, needles first, then the great lance that freezes
+  yuki: { dur: 1.7, hit: 1.06, ghosts: ["twirl"], run(u, t, k) {
+    const { s, f, at, pt, z, ty } = k, hx = u.hx + f * 30 * z, hy = u.hy - 96 * z, col = "#6cd0ff";
+    k.pz = s < 0.44 ? "twirl" : s < 0.9 ? "aim" : s < 1.36 ? "cast" : "win"; if (s < 0.44) u.tw = Math.cos(eOut(pt(0.06, 0.44)) * Math.PI * 4);
+    u.hop = 34 * eOut(pt(0.06, 0.44)) * (1 - pt(1.2, 1.5) ** 2); u.x = u.hx + f * (8 * eOut(pt(0.92, 1)) - 6 * pt(0.6, 0.9)) * (1 - pt(1.4, 1.65));
+    k.lift = 14 * eOut(pt(0.62, 0.8)) * (1 - pt(1, 1.06));
+    if (at(0.03)) addFx({ k: "gather", x: u.hx, y: u.hy - 44 * z, col, dur: 0.28 });
+    if (at(0.12)) addFx({ k: "iceSpikes", x: u.hx, y: u.hy + 4, s: 0.42, dur: 1.1 });
+    for (let i = 0; i < 3; i++) {
+      if (at(0.46 + i * 0.1)) { SND.play("shoot"); addFx({ k: "fly", what: "lance", s: 0.5, x1: hx - f * (24 - i * 24), y1: hy - 16 + i * 16, x2: t.x, y2: ty + (i - 1) * 12, bow: 0, dur: 0.14 }); }
+      if (at(0.6 + i * 0.1)) k.mark("iceBreak", { s: 0.75, dur: 0.3 }, "ice");
+    }
+    if (at(0.72)) addFx({ k: "gather", x: u.hx, y: hy - 12 * z, col: "#e8f8ff", dur: 0.2 });
+    if (at(0.92)) { SND.play("shoot"); addFx({ k: "fly", what: "lance", s: 1.5, x1: hx, y1: hy, x2: t.x, y2: ty, bow: 0, dur: 0.14 }); }
+    if (at(1.06)) { SND.play("ice"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: Math.min(1, usc(t) / BS * 0.72), dur: 0.75 }); addFx({ k: "iceBreak", x: t.x, y: ty, s: 1.4, dur: 0.45 }); addFx({ k: "crack", x: t.x, y: t.y, col, s: 1.4, dur: 0.5 }); B.shake = Math.max(B.shake, 0.32); }
+  } },
+  // charges the arm until it glows; the fist drags the target along and blows up
+  goro: { dur: 1.7, hit: 1.1, ghosts: [], run(u, t, k) {
+    const { s, f, at, pt, z, ty } = k, col = "#ff9a3a", ax = u.hx - f * (12 + 20 * z), ay = u.hy - 48 * z, x2 = t.x + 26 * f;
+    if (s < 0.6) { k.pz = "wind"; u.x = u.hx - f * 12 * eOut(pt(0, 0.5)) + Math.sin(s * 90) * 1.6 * pt(0.2, 0.6); u.sq = 0.6 * pt(0.3, 0.6); }
+    else if (s < 1.24) { k.pz = "rocket"; u.x = u.hx - f * 12 + f * 22 * eOut(pt(0.6, 0.66)) - f * 26 * eOut(pt(0.66, 0.95)); u.hop = 5 * Math.sin(Math.PI * pt(0.6, 0.72)); }
+    else { k.pz = "win"; u.x = mix(u.hx - f * 16, u.hx, pt(1.24, 1.4)); u.hop = 8 * Math.sin(Math.PI * pt(1.24, 1.42)); }
+    k.push = 26 * eOut(pt(0.86, 1.08)) * (1 - eOut(pt(1.3, 1.6))); k.lift = 10 * pt(0.86, 1.06) + 26 * Math.sin(Math.PI * pt(1.1, 1.5)) - 10 * pt(1.1, 1.3);
+    for (const [a, c] of [[0.06, col], [0.24, "#ff7a1e"], [0.42, "#ffe08a"]]) if (at(a)) addFx({ k: "gather", x: ax, y: ay, col: c, dur: 0.2 });
+    if (at(0.3)) SND.play("fire");
+    if (at(0.62)) { SND.play("fire"); addFx({ k: "fireBoom", x: u.hx + f * 40 * z, y: ay - 6, s: 0.8, dur: 0.3 }); addFx({ k: "crack", x: u.hx - f * 10, y: u.hy, col, s: 0.9, dur: 0.4 }); addFx({ k: "fly", what: "fist", s: 1.1, x1: u.hx + f * 46 * z, y1: ay - 6, x2: t.x - f * 10, y2: ty, bow: 0, dur: 0.24 }); B.shake = Math.max(B.shake, 0.22); }
+    if (at(0.86)) { k.mark("bash", { col, s: 0.7, dur: 0.24 }, "hit"); addFx({ k: "fly", what: "fist", s: 1.1, x1: t.x - f * 10, y1: ty, x2: x2 - f * 10, y2: ty - 8, bow: 0, dur: 0.24 }); }
+    if (at(0.98)) k.mark("bash", { x: t.x + f * 16, col, s: 0.6, dur: 0.2 }, "hit");
+    if (at(1.1)) { SND.play("taiko"); addFx({ k: "fireBoom", x: x2, y: ty - 8, s: 1.6, dur: 0.5 }); addFx({ k: "crack", x: x2, y: t.y, col, s: 1.5, dur: 0.5 }); B.shake = Math.max(B.shake, 0.42); }
+  } },
+};
+const HIT_M = SKILL_FX.miku.hit;
 const behind = (t, f, d) => t.x + f * d;   // d behind the target
+const settle = u => { const t = u.strikeT; t.hop = t.push = 0; for (const e of u.lunge.up || []) e.hop = 0; };   // everyone back on the ground
+// plays a skill: `deal` is what it does to the fight, `on` = everyone who has to stay on the screen
+function scene(u, t, name, deal, on = [t]) {
+  const C = SKILL_FX[u.kind]; castLabel(u, name); if (t.x !== u.x) u.facing = t.x > u.x ? 1 : -1; u.strikeT = t;
+  u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0, f: u.facing, cut: C, deal, on }; B.wait = C.dur + 0.05;
+}
 function combo(u, dt) {
-  const G = u.lunge, C = COMBO[u.kind], f = G.f, t = u.strikeT, a = G.t, s = G.t = Math.min(CUT_S, a + dt), pt = (x, y) => Math.max(0, Math.min(1, (s - x) / (y - x)));
+  const G = u.lunge, C = G.cut, END = C.dur || CUT_S, HIT = C.hit || CUT_HIT, f = G.f, t = u.strikeT, a = G.t, s = G.t = Math.min(END, a + dt), pt = (x, y) => Math.max(0, Math.min(1, (s - x) / (y - x)));
   const near = G.tx - f * 6, y1 = G.ty + 1, ty = t.y - 36 * usc(t), big = t.boss || t.kind === "colossus";
   if (!a) {   // zoom in, but only as far as both fighters stay on the screen
-    const l = Math.min(u.hx, t.x), h = Math.max(u.hx, t.x), z = Math.min(B.speed > 1 ? 0.1 : 0.2, (B.W - 68) / (h - l) - 1);
-    if (z > 0.02) B.cam = { x: Math.max((h * (1 + z) - B.W + 34) / z, Math.min((l * (1 + z) - 34) / z, (u.hx + t.x) / 2 + f * 20)), y: G.ty - 46, k: z, dur: 1.42 / B.speed, t: 0, hold: 1 };
-    B.dim = { t: 0, dur: 1.3, a: 0.42, on: new Set(B.units), who: new Set() };
+    const xs = [u.hx, ...(G.on || [t]).map(e => e.x)], l = Math.min(...xs), h = Math.max(...xs), z = Math.min(B.speed > 1 ? 0.1 : 0.2, (B.W - 80) / Math.max(1, h - l) - 1);
+    if (z > 0.02) B.cam = { x: Math.max((h * (1 + z) - B.W + 40) / z, Math.min((l * (1 + z) - 40) / z, (u.hx + t.x) / 2 + f * 20)), y: G.ty - 46, k: z, dur: (END - 0.08) / B.speed, t: 0, hold: 1 };
+    B.dim = { t: 0, dur: END - 0.2, a: G.on ? 0.58 : 0.42, on: new Set(B.units), who: new Set() };
   }
   u.x = u.hx; u.y = u.hy; u.hop = u.rot = 0; u.tw = 1; u.facing = f;
   const k = { s, f, pt, z: usc(u), near, far: Math.max(26, Math.min(B.W - 26, G.tx + f * 84)), y1, ty, at: v => a < v && s >= v, pz: null, lift: 0, push: 0, fade: 1,
     go(from, to, y, p) { u.x = mix(from, to, p); u.y = mix(u.hy, y, p); },
-    home(x, y, from, hop, back) { const p = pt(from, CUT_S); u.x = mix(x, u.hx, back ? eOut(p) : p); u.y = mix(y, u.hy, p); u.hop = Math.sin(p * Math.PI) * hop; },
+    home(x, y, from, hop, back) { const p = pt(from, END); u.x = mix(x, u.hx, back ? eOut(p) : p); u.y = mix(y, u.hy, p); u.hop = Math.sin(p * Math.PI) * hop; },
+    air(e, h) { e.hop = e.hp > 0 ? h * (e.boss || e.kind === "colossus" ? 0.1 : 1) : 0; (G.up ||= new Set()).add(e); },
     mark(fx, o, snd = "slash") { if (snd) SND.play(snd); t.flash = 0.08; t.hurtT = 0.4; t.sq = 0.8; B.hs = Math.max(B.hs || 0, 0.04 / B.speed); addFx({ k: fx, x: t.x, y: ty - (t.hop || 0), dir: u.facing, dur: 0.36, ...o }); } };
   C.run(u, t, k); G.pz = k.pz; u.fade = k.fade;
-  if (k.at(CUT_HIT)) { strike(u); t.kb = C.kb; B.hs = Math.max(B.hs || 0, 0.11 / B.speed); B.shake = Math.max(B.shake, 0.2); }
+  if (k.at(HIT)) { if (G.deal) G.deal(); else { strike(u); t.kb = C.kb; } B.hs = Math.max(B.hs || 0, 0.11 / B.speed); B.shake = Math.max(B.shake, 0.2); }
   // the target hangs in the air between the hits; the heavy ones only shake
-  t.hop = t.hp > 0 ? k.lift * (big ? 0.1 : 1) : 0; t.push = t.hp > 0 && !big ? k.push * f : 0;
+  if (t !== u) t.hop = t.hp > 0 ? k.lift * (big ? 0.1 : 1) : 0;
+  if (t !== u) t.push = t.hp > 0 && !big ? k.push * f : 0;
   if (dt > 0 && !u.ghosts?.some(g => g.a < 0.035) && (C.ghosts.includes(k.pz) || C.ghosts.includes("turn") && u.tw < 0.9)) (u.ghosts ||= []).push({ x: u.x, y: u.y - u.hop, a: 0, pz: k.pz, f: u.facing * u.tw, rot: u.rot });
-  if (s >= CUT_S) { u.x = u.hx; u.y = u.hy; u.hop = u.rot = t.hop = t.push = 0; u.tw = u.fade = 1; u.facing = f; u.anim = -1; u.lunge = null; }
+  if (s >= END) { settle(u); u.x = u.hx; u.y = u.hy; u.hop = u.rot = 0; u.tw = u.fade = 1; u.facing = f; u.anim = -1; u.lunge = null; }
 }
 function updUnit(u, dt) {
   u.t += dt;
@@ -753,7 +869,7 @@ function updUnit(u, dt) {
   if (u.lag === undefined || u.hp >= u.lag) { u.lag = u.hp; u.lagT = 0; } else if ((u.lagT += dt) > 0.35) u.lag = Math.max(u.hp, u.lag - u.maxHp * 0.9 * dt);
   if (u.hp <= 0) {   // dissolve upward into motes of its element
     if (dt > 0 && u.deadT < 0.55) for (let i = 0; i < 2; i++) B.parts.push({ x: u.x + (Math.random() - 0.5) * 26 * usc(u), y: u.y - Math.random() * 64 * usc(u), vx: (Math.random() - 0.5) * 24, vy: -30 - Math.random() * 50, life: 0.8, t: 0, color: ELEM[ELEM_OF[u.kind]]?.col || "#e8e8f0", r: 1 + Math.random() * 1.8, g: -40 });
-    u.deadT += dt; if (u.lunge?.cut) { u.strikeT.hop = u.strikeT.push = 0; u.lunge = null; } return;   // killed by its own hit coming back
+    u.deadT += dt; if (u.lunge?.cut) { settle(u); u.lunge = null; } return;   // killed by its own hit coming back
   }
   if (u.flash > 0) u.flash -= dt;
   if (u.kb > 0) u.kb -= dt * 4;
