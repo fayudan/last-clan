@@ -169,6 +169,22 @@ const VFX = (() => {
     cut(c, f, t) {   // every sword, claw and cleaver swing, in the fighter's colour (f.core: Miku's moon slash)
       swing(c, f.core ? "moon" : tint(f.col), f.x, f.y, 108 * (f.s || 1), f.a ?? -0.5, t, f.dir);
     },
+    glint(c, f, t, k) { const r = 20 * sin(k * PI); glow(c, f.x, f.y, r * 1.3, "#ffe9b0", 0.8); streak(c, f.x, f.y, 0.5, r, 1.6, "#ffffff"); streak(c, f.x, f.y, 0.5 + PI / 2, r * 0.6, 1.6, "#ffffff"); },
+    // Miku's three cuts: black ink, a crimson edge and paper white, with the painted moon on top
+    inkLine(c, f, t) {
+      const a = Math.atan2(f.y2 - f.y1, f.x2 - f.x1), L = Math.hypot(f.x2 - f.x1, f.y2 - f.y1) / 2, p = out(t / 0.08), q = 1 - span(t, 0.1, f.dur), x = (f.x1 + f.x2) / 2, y = (f.y1 + f.y2) / 2;
+      streak(c, x, y, a, L * 1.1 * p, 7 * q, "#140d1c"); streak(c, x, y + 2, a, L * 1.02 * p, 4 * q, "#d8283c"); streak(c, x, y, a, L * p, 2 * q, "#fff4d8");
+    },
+    moonHit(c, f, t) {
+      const q = 1 - span(t, 0.08, f.dur); glow(c, f.x, f.y, 46 * f.s * q, "#fff0c0", 0.8); swing(c, "moon", f.x, f.y, 124 * f.s, f.a, t, f.dir);
+      for (let i = 0; i < 6; i++) { const b = R(f, i) * TAU, d = (16 + 46 * R(f, i + 9)) * out(t / 0.2); streak(c, f.x + cos(b) * d, f.y + sin(b) * d, b, 10 * q, 1.8 * q, i % 2 ? "#140d1c" : "#d8283c"); }
+    },
+    moonFall(c, f, t) {   // the last cut falls from behind the target and breaks on the ground
+      const p = out(t / 0.09), q = 1 - span(t, 0.16, f.dur), a = f.dir > 0 ? 1.05 : PI - 1.05, y = f.y - f.h;
+      glow(c, f.x, y, 90 * q, "#fff0c0", 0.7 * (1 - span(t, 0, 0.3))); streak(c, f.x, y, a, 128 * p, 13 * q, "#140d1c"); streak(c, f.x + 3 * f.dir, y, a, 118 * p, 7 * q, "#d8283c"); streak(c, f.x, y, a, 112 * p, 3.4 * q, "#fff4d8");
+      swing(c, "moon", f.x, y, 176, 0.35, t, f.dir);
+      c.translate(f.x, f.y); c.scale(1, 0.34); for (let i = 0; i < 14; i++) { const b = i / 14 * TAU + R(f, i) * 0.4, d = (24 + 62 * R(f, i + 20)) * out(t / 0.22); streak(c, cos(b) * d, sin(b) * d, b, (12 + 16 * R(f, i + 40)) * q, 4.5 * q, i % 3 ? "#140d1c" : "#d8283c"); }
+    },
     bash(c, f, t, k) { c.globalAlpha = 1 - k * k; glow(c, f.x, f.y, 60 * (1 - k), f.col); c.translate(f.x, f.y); c.rotate(R(f, 1) * 2); paint(c, "impact", 0, 0, 52 + 50 * out(t / 0.12), t, { ay: 0.5 }); },   // Iwao's shield, Goro's fist
     // ================= skills (30 Ki) =================
     shadowCut(c, f, t) {   // Miku: an X of shadow opens behind the blade

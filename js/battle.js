@@ -63,6 +63,11 @@ function cellXY(side, cell) {
   const half = B.W / 2, x = half * (0.18 + colOf(cell) * 0.275), y = B.gTop + 40 + (cell % 3) * (B.gBot - B.gTop - 40) / 2.4;
   return [side === "p" ? x : B.W - x, y];
 }
+// how far apart two fighters stand, measured on a 390x844 phone: who gets hit must not depend on the screen, or a phone and the 1v1 server disagree
+function apart(a, b) {
+  const x = u => { const v = 35 + colOf(u.cell) * 53.6; return u.side === "p" ? v : 390 - v; };
+  return Math.hypot(x(a) - x(b), (a.cell % 3 - b.cell % 3) * 125);
+}
 // melee kinds fill the front first, ranged the back; cells already in `used` are skipped
 function autoCells(kinds, used = new Set()) {
   const back = kinds.some(k => WIDE.includes(k)) ? [0, 2, 1, 3, 5, 4, 6, 8, 7] : BACK_FIRST;   // nobody stands behind a big boss
@@ -371,7 +376,7 @@ const KIT = {
       addFx({ k: "phoenix", x0: u.x, y0: u.y - 95 * usc(u), x1: t.x, y1: t.y - 34, dur: 0.85, hit: 0.85, dir: t.x >= u.x ? 1 : -1 }); SND.play("fire");
       after(0.85, () => {
         dmg(u, t, u.atk * 2.8, "#ffb13b"); burnOn(t, u.atk * 0.6, 2, u); addFx({ k: "firePillar", x: t.x, y: t.y, dur: 0.9, s: 1 }); SND.play("fire");
-        for (const e of foes(u)) if (e !== t && Math.hypot(e.x - t.x, e.y - t.y) < 170) { dmg(u, e, u.atk * 1.4, "#ffb13b"); burnOn(e, u.atk * 0.4, 2, u); addFx({ k: "firePillar", x: e.x, y: e.y, dur: 0.75, s: 0.55 }); }
+        for (const e of foes(u)) if (e !== t && apart(e, t) < 170) { dmg(u, e, u.atk * 1.4, "#ffb13b"); burnOn(e, u.atk * 0.4, 2, u); addFx({ k: "firePillar", x: e.x, y: e.y, dur: 0.75, s: 0.55 }); }
         burst(t.x, t.y - 30, "#ff8a2a", 22, 170); B.shake = 0.45;
       });
     },
@@ -409,7 +414,7 @@ const KIT = {
   },
   renji: {
     skill(u) {
-      const fs = foes(u).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, 2); if (!fs.length) return; castLabel(u, "Gale Cut"); u.pz = "atk";
+      const fs = foes(u).sort((a, b) => apart(a, u) - apart(b, u)).slice(0, 2); if (!fs.length) return; castLabel(u, "Gale Cut"); u.pz = "atk";
       fs.forEach((t, i) => after(0.25 + i * 0.18, () => { SND.play("slash"); B.projs.push({ kind: "blade", x: u.x + u.facing * 20, y: u.y - 40 * usc(u), tg: t, speed: 520, fn: () => { dmg(u, t, u.atk * 1.6); addFx({ k: "gale", x: t.x, y: t.y - 38 * usc(t), dir: u.facing, a: i ? 0.5 : -0.5, dur: 0.4 }); } }); })); after(0.75, () => { u.pz = null; });
     },
     ult(u) {
@@ -486,7 +491,7 @@ function strike(u) {
   if (u.isHero) u.energy = Math.min(100, u.energy + 25 * u.kiMul);
   SND.play(u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
   if (u.proj) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 44 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : u.proj === "kunai" ? 520 : 400, src: u, amt: u.atk });
-  else { dmg(u, t, u.atk); onHit(u, t); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u)) meleeFx(u, t);
+  else { dmg(u, t, u.atk); onHit(u, t); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u) && !u.lunge?.cut) meleeFx(u, t);
     if (u.rel === "renji") { u.cnt = (u.cnt || 0) + 1; if (u.cnt % 2 === 0 && t.hp > 0) after(0.18, () => { if (u.hp > 0 && t.hp > 0) { SND.play("slash"); dmg(u, t, u.atk * u.rv); meleeFx(u, t); } }); } }
 }
 // ---- turn engine: our side acts, then the enemy side ----
@@ -570,8 +575,36 @@ function act(u, t, go) {
   B.cur = null; if (!t) return;
   B.actor = u;
   u.facing = t.x > u.x ? 1 : -1; u.strikeT = t; u.anim = 0;
-  if (!isRanged(u.kind)) u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0 };
-  B.wait = 0.85;
+  if (!isRanged(u.kind)) u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0, f: u.facing, cut: u.isHero && u.kind === "miku" };
+  B.wait = u.lunge?.cut ? CUT_S + 0.05 : 0.85;
+}
+// Miku's basic attack, three cuts: up (the target leaves the ground), a spin through it, a dive that brings it down. Only the dive does damage, so the numbers are those of one blow
+const CUT_S = 1.5, CUT_HIT = 0.94;
+function moonCombo(u, dt) {
+  const L = u.lunge, f = L.f, t = u.strikeT, a = L.t, s = L.t = Math.min(CUT_S, a + dt), at = v => a < v && s >= v, pt = (x, y) => Math.max(0, Math.min(1, (s - x) / (y - x))), out = v => 1 - Math.pow(1 - v, 3);
+  const near = L.tx - f * 6, far = Math.max(26, Math.min(B.W - 26, L.tx + f * 84)), x0 = u.hx - f * 12, z = usc(u), ty = t.y - 36 * usc(t), y1 = L.ty + 1;
+  const mark = (ang, size) => { SND.play("slash"); t.flash = 0.08; t.hurtT = 0.4; t.sq = 0.8; B.hs = Math.max(B.hs || 0, 0.04 / B.speed); addFx({ k: "moonHit", x: t.x, y: ty - (t.hop || 0), dir: u.facing, a: ang, s: size, dur: 0.36 }); };
+  if (!a) { B.cam = { x: (u.hx + t.x) / 2 + f * 20, y: L.ty - 46, k: B.speed > 1 ? 0.1 : 0.2, dur: 1.42 / B.speed, t: 0, hold: 1 }; B.dim = { t: 0, dur: 1.3, a: 0.42, on: new Set(B.units), who: new Set() }; }
+  u.hop = 0; u.facing = f;
+  if (s < 0.24) { L.pz = "crouch"; u.x = u.hx - f * 12 * out(pt(0, 0.2)); u.y = u.hy; u.sq = 0.5 * pt(0.1, 0.24); }
+  else if (s < 0.38) { L.pz = "run"; const k = out(pt(0.24, 0.38)); u.x = x0 + (near - x0) * k; u.y = u.hy + (y1 - u.hy) * k; }
+  else if (s < 0.56) { L.pz = "rise"; u.x = near + f * 5 * out(pt(0.38, 0.5)); u.y = y1; u.hop = 5 * out(pt(0.38, 0.5)); }
+  else if (s < 0.76) { L.pz = "spin"; const k = out(pt(0.56, 0.72)); u.x = near + (far - near) * k; u.y = y1; u.hop = 5 + 30 * k; u.facing = s < 0.64 ? f : -f; }
+  else if (s < CUT_HIT) { L.pz = "dive"; const k = pt(0.82, CUT_HIT); u.facing = -f; u.x = far + (near - f * 12 - far) * k * k; u.y = y1; u.hop = 35 + 26 * out(pt(0.76, 0.84)) - 61 * k * k; }
+  else if (s < 1.12) { L.pz = "land"; u.facing = -f; u.x = near - f * 12 - f * 10 * out(pt(CUT_HIT, 1.12)); u.y = y1; }
+  else if (s < 1.28) { L.pz = "sheath"; u.facing = -f; u.x = near - f * 22; u.y = y1; }
+  else { L.pz = "leap"; const k = pt(1.28, CUT_S); u.x = near - f * 22 + (u.hx - near + f * 22) * k; u.y = y1 + (u.hy - y1) * k; u.hop = Math.sin(k * Math.PI) * 26; }
+  if (dt > 0 && !u.ghosts?.some(g => g.a < 0.035) && (L.pz === "run" || L.pz === "spin" || L.pz === "dive")) (u.ghosts ||= []).push({ x: u.x, y: u.y - u.hop, a: 0, pz: L.pz, f: u.facing });
+  // the target hangs in the air between the first cut and the last; the heavy ones only shake
+  if (t.hp > 0 && s >= 0.4 && s < CUT_HIT) t.hop = (t.boss || t.kind === "colossus" ? 3 : 30) * out(pt(0.4, 0.6)) * (1 - Math.pow(pt(0.84, CUT_HIT), 2)); else t.hop = 0;
+  if (at(0.08)) addFx({ k: "glint", x: u.x - f * 22 * z, y: u.y - 14 * z, dur: 0.18 });
+  if (at(0.26)) addFx({ k: "inkLine", x1: x0 - f * 10, y1: u.hy - 26 * z, x2: near, y2: y1 - 26 * z, dur: 0.3 });
+  if (at(0.4)) mark(-1.2, 0.85);
+  if (at(0.62)) { mark(0.5, 1); addFx({ k: "inkLine", x1: near - f * 30, y1: ty - 26, x2: far + f * 16, y2: ty - 26, dur: 0.28 }); }
+  if (at(0.8)) addFx({ k: "glint", x: u.x + f * 14 * z, y: u.y - u.hop - 66 * z, dur: 0.14 });
+  if (at(CUT_HIT)) { addFx({ k: "moonFall", x: t.x, y: t.y, h: 36 * usc(t), dir: -f, dur: 0.4 }); strike(u); t.kb = 0; B.hs = Math.max(B.hs || 0, 0.11 / B.speed); B.shake = Math.max(B.shake, 0.2); }
+  if (at(1.2)) addFx({ k: "glint", x: u.x - f * 6 * z, y: u.y - 34 * z, dur: 0.16 });
+  if (s >= CUT_S) { u.x = u.hx; u.y = u.hy; u.hop = 0; u.anim = -1; u.lunge = null; }
 }
 function updUnit(u, dt) {
   u.t += dt;
@@ -587,8 +620,9 @@ function updUnit(u, dt) {
   }
   if (u.flash > 0) u.flash -= dt;
   if (u.kb > 0) u.kb -= dt * 4;
-  if (u.anim >= 0) { const pr = u.anim; u.anim += dt / 0.45; if (pr < 0.5 && u.anim >= 0.5) strike(u); if (u.anim >= 1) u.anim = -1; }
-  if (u.lunge) {
+  if (u.anim >= 0 && !u.lunge?.cut) { const pr = u.anim; u.anim += dt / 0.45; if (pr < 0.5 && u.anim >= 0.5) strike(u); if (u.anim >= 1) u.anim = -1; }
+  if (u.lunge?.cut) moonCombo(u, dt);
+  else if (u.lunge) {
     // wind up (step back and crouch), dash in leaving afterimages, hold for the hit, hop home
     const L = u.lunge; L.t += dt / 0.5; const p = Math.min(1, L.t);
     const k = p < 0.16 ? -0.12 * Math.sin(p / 0.16 * Math.PI / 2) : p < 0.34 ? -0.12 + 1.12 * (1 - Math.pow(1 - (p - 0.16) / 0.18, 3)) : p < 0.66 ? 1 : 1 - (p - 0.66) / 0.34;
@@ -649,7 +683,7 @@ function updateBattle(dt) {
 
 // which drawn pose a hero shows right now (null = the standing sprite)
 const heroPose = u => !u.isHero || u.hp <= 0 ? null : B.over && B.win && u.side === "p" ? "win" : u.pz ? u.pz : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
-  : u.anim >= 0.18 && u.anim < 0.85 ? "atk" : u.hurtT > 0 ? "hurt" : null;
+  : u.lunge?.cut ? u.lunge.pz : u.anim >= 0.18 && u.anim < 0.85 ? "atk" : u.hurtT > 0 ? "hurt" : null;
 // the painted background, scaled to the screen once: scaling it every frame halves the frame rate on a big screen
 let bgCache = null;
 function scaledBg(bg) {
@@ -660,12 +694,12 @@ function scaledBg(bg) {
 function drawBattle() {
   const c = bc.getContext("2d"), { W, H } = B; c.imageSmoothingQuality = "high";
   c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
-  if (B.cam) { const s = 1 + B.cam.k * Math.sin(Math.PI * B.cam.t / B.cam.dur); c.translate(B.cam.x, B.cam.y); c.scale(s, s); c.translate(-B.cam.x, -B.cam.y); }
+  if (B.cam) { const { t, dur, k, hold } = B.cam, e = v => v * v * (3 - 2 * v), s = 1 + k * (hold ? e(Math.min(1, t / dur * 4, (dur - t) / dur * 4)) : Math.sin(Math.PI * t / dur)); c.translate(B.cam.x, B.cam.y); c.scale(s, s); c.translate(-B.cam.x, -B.cam.y); }
   if (B.shake > 0) { const a = Math.min(1, B.shake / 0.3) * 9; c.translate((Math.random() - 0.5) * a + (B.shakeDir || 0) * a * 0.4, (Math.random() - 0.5) * a * 0.7); }
   const arena = B.mode === "arena" || B.mode === "pvp";
   const zone = regionOf(campOf(B.stage || 1)).key, valley = zone === "valley";
   const bg = ART.BG[arena ? "arena" : zone], painted = bg.complete && bg.naturalWidth > 0;
-  if (painted) c.drawImage(scaledBg(bg), 0, 0, W, H); else {
+  if (painted) { if (B.cam) c.imageSmoothingQuality = "low"; c.drawImage(scaledBg(bg), 0, 0, W, H); c.imageSmoothingQuality = "high"; } else {   // zooming resamples the whole picture, high quality is too slow for that
   const sky = c.createLinearGradient(0, 0, 0, B.gTop); sky.addColorStop(0, arena ? "#10141e" : valley ? "#0e1410" : "#1e1012"); sky.addColorStop(1, arena ? "#3a4a6a" : valley ? "#3a5a2a" : "#8a4a2a");
   c.fillStyle = sky; c.fillRect(-10, -10, W + 20, B.gTop + 10);
   c.fillStyle = arena ? "#9ab0ff22" : valley ? "#b0ff9044" : "#e0905044"; c.beginPath(); c.arc(W * 0.72, B.gTop * 0.55, 34, 0, ART.TAU); c.fill();
@@ -683,7 +717,7 @@ function drawBattle() {
   if (!painted) c.fillStyle = valley ? "#26301e" : "#3a2c20"; if (!painted) for (const d of B.debris) { c.beginPath(); c.ellipse(d.x * W, B.gTop + d.y * (H - B.gTop - 120), d.r * 2, d.r, 0, 0, ART.TAU); c.fill(); }
   { const col = arena ? "#ffc8dc" : valley ? "#b8ffe8" : zone === "snow" ? "#e8f6ff" : "#ffd08a"; c.save(); c.globalCompositeOperation = "lighter";
     for (const m of B.amb) { c.globalAlpha = 0.35 + 0.35 * Math.sin(B.time * 2 + m.ph); ART.glowDot(c, m.x, m.y, m.r, col); } c.restore(); }
-  if (B.dim) { const d = B.dim; c.fillStyle = `rgba(4,5,10,${0.6 * Math.max(0, Math.min(1, d.t / 0.25, (d.dur - d.t) / 0.4))})`; c.fillRect(-20, -20, W + 40, H + 40); }
+  if (B.dim) { const d = B.dim; c.fillStyle = `rgba(4,5,10,${(d.a || 0.6) * Math.max(0, Math.min(1, d.t / 0.25, (d.dur - d.t) / 0.4))})`; c.fillRect(-20, -20, W + 40, H + 40); }
   for (const sd of ["p", "e"]) for (let i = 0; i < 9; i++) { const [x, y] = cellXY(sd, i); c.fillStyle = "#ffffff0a"; c.strokeStyle = "#ffffff1c"; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, 28, 10, 0, 0, ART.TAU); c.fill(); c.stroke(); }
   if (B.cur) {
     c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
@@ -696,19 +730,21 @@ function drawBattle() {
   for (const f of B.fx) if (f.under) { c.save(); VFX[f.k](c, f, f.t, f.t / f.dur); c.restore(); }
   for (const u of B.units) if (u.overdrive && u.hp > 0) VFX.aura(c, u, u.t);
   for (const u of B.units) if (u.ghosts) for (const g of u.ghosts) {
-    c.save(); c.globalAlpha = 0.35 * (1 - g.a / 0.2); c.translate(g.x, g.y); c.scale(u.facing * usc(u), usc(u)); c.filter = "brightness(1.8)";
-    ART.unit(c, u.art || u.kind, { t: u.t, walk: false, atk: u.anim, pose: heroPose(u) || "atk" }); c.restore();
+    c.save(); c.globalAlpha = 0.35 * (1 - g.a / 0.2); c.translate(g.x, g.y); c.scale((g.f || u.facing) * usc(u), usc(u));
+    ART.unit(c, u.art || u.kind, { t: u.t, walk: false, atk: u.anim, pose: g.pz || heroPose(u) || "atk" }); c.restore();
   }
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
     if (u.hp <= 0 && u.deadT > 0.6) continue;
-    const hop = B.over && B.win && u.side === "p" && u.hp > 0 ? Math.abs(Math.sin(B.endT * 7 + u.cell)) * 16 : 0;   // victory hops
+    const hop = B.over && B.win && u.side === "p" && u.hp > 0 ? Math.abs(Math.sin(B.endT * 7 + u.cell)) * 16 : u.hop || 0;   // victory hops, jumps and launches
     const sc = usc(u), st = B.st[u.side], el = ELEM[ELEM_OF[u.kind]];
     c.save(); c.translate(u.x + (u.kb > 0 ? u.kbDir * 10 * u.kb : 0), u.y - hop);
     c.globalAlpha = u.hp <= 0 ? Math.max(0, 1 - u.deadT / 0.6) : 1;
+    c.translate(0, hop);   // the shadow stays on the ground
     const sg = c.createRadialGradient(0, 0, 1, 0, 0, 17 * sc); sg.addColorStop(0, u.side === "e" && u.isHero ? "#e8483a88" : "#000000a0"); sg.addColorStop(1, "#0000");
     c.fillStyle = sg; c.beginPath(); c.ellipse(0, 0, 17 * sc, 6 * sc, 0, 0, ART.TAU); c.fill();
     if (u.hp > 0 && el && (u.isHero || u.boss)) { c.strokeStyle = el.col + "55"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, 0, 20 * sc, 7 * sc, 0, 0, ART.TAU); c.stroke(); }
     if (u.kind === "iwao" && st.taunt > 0) { c.strokeStyle = "#ff5a3c"; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 26, 10, 0, 0, ART.TAU); c.stroke(); }
+    c.translate(0, -hop);
     c.save();
     // dying: flare white and swell while fading out; alive: breathe when idle, squash when hit
     const sq = Math.max(0, u.sq || 0) * 0.1, br = u.hp > 0 && u.anim < 0 && !u.walk ? 1 + 0.018 * Math.sin(u.t * 2.4 + u.x) : 1, die = u.hp <= 0 ? 1 + u.deadT * 0.4 : 1;

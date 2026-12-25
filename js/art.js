@@ -248,7 +248,8 @@ const ART = (() => {
   for (const id in SPRITE) { IMG[id] = new Image(); IMG[id].src = `art/${id}.webp`; }
   // battle poses (art/<id>-<pose>): [foot anchor x, height vs the standing sprite]
   const POSE = {
-    miku:   { atk: [0.44, 0.84], hurt: [0.6, 0.9],   ult: [0.48, 1.04], win: [0.47, 1] },
+    miku:   { atk: [0.44, 0.84], hurt: [0.6, 0.9],   ult: [0.48, 1.04], win: [0.47, 1],
+      crouch: [0.58, 0.68], run: [0.57, 0.71], rise: [0.35, 1.06], spin: [0.39, 0.88], dive: [0.5, 0.95], land: [0.39, 0.68], sheath: [0.46, 1], leap: [0.5, 0.82] },
     kagari: { atk: [0.47, 0.9],  hurt: [0.5, 0.95],  ult: [0.47, 1.08], win: [0.5, 1] },
     iwao:   { atk: [0.41, 1.16], hurt: [0.48, 0.98], ult: [0.48, 1.04], win: [0.5, 1] },
     hotaru: { atk: [0.48, 0.99], hurt: [0.55, 0.96], ult: [0.51, 1],    win: [0.47, 1] },
