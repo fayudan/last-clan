@@ -1,8 +1,8 @@
 // =====================================================================
-//  SES — ses efektleri sfx/ içindeki kayıtlar, müzik music/ içinde; dosya yüklenmezse kodla üretilen ses çalar.
+//  SES — ses efektleri sfx/ içindeki kayıtlar, müzik music/ içinde. Efekt dosyası yüklenmezse kodla üretilen ses çalar.
 // =====================================================================
 const SND = (() => {
-  let ac = null, master, sfxBus, musBus, noiseBuf, track = null, step = 0, timer = null, nextT = 0;
+  let ac = null, master, sfxBus, musBus, noiseBuf, track = null;
   const last = {};
   const opts = () => (typeof S !== "undefined" && S.opts) || { sfx: true, music: true };
   function init() {
@@ -11,7 +11,7 @@ const SND = (() => {
     ac = new AC(); master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
     sfxBus = ac.createGain(); const lim = ac.createDynamicsCompressor(/* many hits at once stay clean */); sfxBus.connect(lim); lim.connect(master); musBus = ac.createGain(); musBus.gain.value = 0.32; musBus.connect(master);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    applyOpts(); if (track) startLoop(); loadFx();
+    applyOpts(); start(1.2); loadFx();
   }
   ["pointerdown", "touchstart", "keydown"].forEach(e => addEventListener(e, init, { passive: true }));
   function applyOpts() { if (!ac) return; sfxBus.gain.value = opts().sfx ? 1 : 0; musBus.gain.value = opts().music ? 0.32 : 0; }
@@ -67,36 +67,32 @@ const SND = (() => {
     try { REC[name] ? playRec(name) : FX[name] && FX[name](); } catch {}
   }
 
-  // ---- müzik: Japon "In" gamı (D Eb G A Bb) ----
-  const IN = [146.8, 155.6, 196, 220, 233.1];
-  const note = i => IN[((i % 5) + 5) % 5] * Math.pow(2, Math.floor(i / 5));
-  const SONGS = {
-    base: { bpm: 84, len: 32, mel: [5, null, 7, 8, 7, null, 5, null, 4, null, 2, null, 4, 5, null, null, 5, null, 7, 9, 10, null, 9, 7, 8, null, 7, 5, 4, null, null, null],
-            bass: [0, null, null, null, null, null, null, null, 2, null, null, null, null, null, null, null, 0, null, null, null, null, null, null, null, -1, null, null, null, 0, null, null, null] },
-    battle: { bpm: 132, len: 32, mel: [10, null, 9, 10, 12, null, 10, 9, 8, null, 7, null, 8, 9, 10, null, 10, null, 12, 13, 12, null, 10, 9, 8, 7, 8, 9, 10, null, null, null],
-              bass: [0, null, 0, 2, 0, null, 0, 2, 3, null, 3, 2, 0, null, -1, null, 0, null, 0, 2, 0, null, 0, 2, 3, null, 4, 3, 2, null, 0, null],
-              drum: [1, 0, 0, 1, 2, 0, 1, 0, 1, 0, 0, 1, 2, 0, 1, 1] },
-  };
-  function schedule() {
+  // ---- music: every place has its own pieces. They take turns with a soft crossfade, so nothing loops in your ear.
+  const LIST = { base: ["village-1", "village-2"], story: ["story"], battle: ["battle-1", "battle-2"], boss: ["boss"], arena: ["arena"] }, at = {}, OPEN = {};
+  let cur = null, run = 0;
+  // 32 kHz keeps two minutes at 31 MB of memory; only the piece that plays and the next one stay open
+  const openTrack = f => OPEN[f] ||= fetch(`music/${f}.m4a`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(Error(f))).then(a => new OfflineAudioContext(2, 1, 32000).decodeAudioData(a)).catch(e => { delete OPEN[f]; throw e; });
+  const pos = () => cur.off + ac.currentTime - cur.t0, piece = (name, k = 0) => LIST[name][(at[name].i + k) % LIST[name].length];
+  async function start(fade) {
     if (!ac || !track) return;
-    const song = SONGS[track], sp = 60 / song.bpm / 2;
-    while (nextT < ac.currentTime + 0.25) {
-      const i = step % song.len, t = Math.max(0, nextT - ac.currentTime);
-      const m = song.mel[i]; if (m !== null) { tone(note(m), sp * 3, { type: "triangle", vol: 0.16, t, bus: musBus, attack: 0.003 }); tone(note(m) * 2, sp * 1.2, { type: "sine", vol: 0.04, t, bus: musBus }); }
-      const b = song.bass[i]; if (b !== null) tone(note(b) / 2, sp * (track === "base" ? 7 : 1.8), { type: track === "base" ? "sine" : "square", vol: track === "base" ? 0.2 : 0.07, t, bus: musBus, attack: 0.02 });
-      if (song.drum) { const d = song.drum[i % 16]; if (d === 1) { tone(70, 0.25, { vol: 0.45, slide: 0.5, t, bus: musBus }); } else if (d === 2) noise(0.08, { vol: 0.25, freq: 1800, t, bus: musBus }); }
-      nextT += sp; step++;
-    }
+    const id = ++run, name = track, p = at[name] ||= { i: Math.floor(Math.random() * LIST[name].length), off: 0 }, f = piece(name); let b;
+    try { b = await openTrack(f); } catch { setTimeout(() => { if (id === run) start(fade); }, 15000); return; }   // offline or slow: the old piece goes on, try again later
+    if (id !== run) return; for (const k in OPEN) if (k !== f) delete OPEN[k];
+    const t = ac.currentTime, old = cur, src = ac.createBufferSource(), g = ac.createGain();
+    if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + fade); old.src.stop(t + fade + 0.1); }
+    src.buffer = b; src.connect(g); g.connect(musBus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + fade); src.start(t, p.off); cur = { name, src, g, t0: t, off: p.off, end: b.duration };
   }
-  const BUF = {}, loading = {}; let src = null;
-  function load(name) { if (loading[name]) return; loading[name] = fetch(`music/${name}.m4a`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ac.decodeAudioData(a)).then(b => { BUF[name] = b; if (track === name) startLoop(); }).catch(() => { loading[name] = "fail"; if (track === name) startLoop(); }); }
-  function startLoop() {
-    clearInterval(timer); if (src) { try { src.stop(); } catch {} src = null; } if (!ac) return;
-    const b = BUF[track]; if (!b && loading[track] !== "fail") { load(track); return; }
-    if (b) { src = ac.createBufferSource(); src.buffer = b; src.loop = true; const g = ac.createGain(); g.gain.value = 1.6; src.connect(g); g.connect(musBus); src.start(); return; }
-    nextT = ac.currentTime + 0.1; step = 0; timer = setInterval(schedule, 60);
+  setInterval(() => {
+    if (!cur || cur.done || cur.name !== track) return; const left = cur.end - pos();
+    if (left < 20) openTrack(piece(track, 1)).catch(() => {});
+    if (left < 4) { cur.done = true; at[track].i++; at[track].off = 0; start(3.5); }
+  }, 500);
+  function music(name) {
+    if (track === name) return;
+    if (cur && cur.name === track && !cur.done) { const p = at[track]; if (track === "base") p.off = pos(); else { p.i++; p.off = 0; } }   // home goes on where it stopped, a new fight brings the other piece
+    track = name; start(1.2);
   }
-  function music(name) { if (track === name) return; track = name; startLoop(); }
-  return { play, music, applyOpts, init };
+  document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });   // no sound from a hidden game
+  return { play, music, applyOpts, init, get now() { return cur && { name: cur.name, at: pos(), end: cur.end, state: ac.state }; } };
 })();
 

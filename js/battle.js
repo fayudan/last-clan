@@ -119,7 +119,7 @@ function openBattleUI() {
   $("bheroes").classList.toggle("six", B.units.filter(u => u.isHero && u.side === "p").length > 3);
   if (typeof INKSCENE !== "undefined" && S.opts.scenes !== false) INKSCENE.load(B.units.filter(u => u.isHero).map(u => u.kind));
   if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
-  $("bresult").hidden = true; $("battle").hidden = false; placeOrder(); SND.music("battle"); SND.play("taiko");
+  $("bresult").hidden = true; $("battle").hidden = false; placeOrder(); SND.music(B.mode === "arena" || B.mode === "pvp" ? "arena" : B.units.some(u => u.side === "e" && (u.boss || u.kind === "colossus")) ? "boss" : "battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" || B.mode === "pvp" ? "ARENA" : "FIGHT", "#ffd76a", 22);
   B.clock = 0; B.roundAt = 100;
   // first turns come at half a cycle; ties go to our side, then the front column

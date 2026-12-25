@@ -94,7 +94,7 @@ function playStory(key, then) {
   const sc = STORY[key]; if (!sc) { if (then) then(); return; }
   S.story[key] = true; save();
   ST = { sc, i: 0, then, typing: null, full: "" };
-  $("stTitle").textContent = sc.title; $("story").style.setProperty("--bg", `url(../art/bg-${(SCENES.find(s => s[0] === key) || SCENES[0])[1]}.jpg)`); $("stPic").hidden = true; $("story").hidden = false; showLine();
+  $("stTitle").textContent = sc.title; $("story").style.setProperty("--bg", `url(../art/bg-${(SCENES.find(s => s[0] === key) || SCENES[0])[1]}.jpg)`); $("stPic").hidden = true; $("story").hidden = false; SND.music("story"); showLine();
 }
 function showLine() { $("stHint").textContent = pcWords("Tap to continue ▸");
   const [who, text] = ST.sc.lines[ST.i];
@@ -112,7 +112,7 @@ function storyNext() {
   if (ST.typing) { clearInterval(ST.typing); ST.typing = null; $("stText").textContent = ST.full; return; }
   if (++ST.i >= ST.sc.lines.length) endStory(); else showLine();
 }
-function endStory() { if (!ST) return; clearInterval(ST.typing); const t = ST.then; ST = null; $("story").hidden = true; if (t) t(); }
+function endStory() { if (!ST) return; clearInterval(ST.typing); const t = ST.then; ST = null; $("story").hidden = true; if (t) t(); if (!ST && !B) SND.music("base"); }
 $("story").addEventListener("click", e => { if (e.target.id === "stSkip") endStory(); else storyNext(); });
 const heroLvCost = id => costAt({ scrap: 24, food: 15 }, S.heroes[id].lv, POW.hero);
 const available = id => S.heroes[id] && !S.gathers[id];
