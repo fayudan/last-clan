@@ -3,7 +3,6 @@
 //  Ödül ekranının üstünde oynar; ödüller zaten kaydedilmiştir. Dokununca geçilir.
 // =====================================================================
 const FINALE = (() => {
-  const INK = "#1b1814", RED = "#b8323f";
   const full = n => Math.round(n).toLocaleString("en-US");
   let box = null, timers = [], keep = [];
   // fetched when the battle opens, so the art is ready at the end
@@ -18,8 +17,8 @@ const FINALE = (() => {
   }
   function play(win, kind, dealt, event) {
     close();
-    const paper = win ? "#efe6d2" : "#c9c8c4", main = win ? RED : INK, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    box = document.createElement("button"); box.id = "finale"; box.style.setProperty("--paper", paper); box.style.setProperty("--main", main);
+    const paper = win ? "#121838" : "#14151d", main = win ? "#e8b550" : "#a3abc4", calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box = document.createElement("button"); box.id = "finale"; box.style.setProperty("--paper", paper); box.style.setProperty("--main", main); box.style.setProperty("--ring", win ? "#b8323f" : "#5b617a"); box.style.setProperty("--glow", win ? "#46549c" : "#3a3f55");
     const word = win ? "Victory" : event ? "Time up" : "Defeat", art = `art/${kind}-${win ? "win" : "hurt"}-big.webp`;
     box.setAttribute("aria-label", `${word}. MVP ${HEROES[kind].name}, ${full(dealt)} damage. Tap to continue`);
     let paint = "", ring = "", drops = "";
