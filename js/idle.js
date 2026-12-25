@@ -128,7 +128,7 @@ const IDLE = (() => {
       const sp = el === "light" ? .16 : .3, q = (now * sp + i * .27 + (u.cell || 0) * .13) % 1, side = (i * 37 + (u.cell || 0) * 11) % 10 / 10 - .5, x = side * 46 * sc + Math.sin(now * 1.3 + i * 2) * 5, up = el === "ice" ? 78 * (1 - q) : 78 * q;
       c.globalAlpha = Math.sin(q * Math.PI) * (el === "light" ? .5 + .5 * Math.sin(now * 5 + i * 2) : .75);
       if (el === "wind") { c.lineWidth = 1.2; const wx = (q - .5) * 70 * sc * u.facing, wy = -(14 + i * 17) * sc; c.beginPath(); c.moveTo(wx - 8 * u.facing, wy); c.quadraticCurveTo(wx, wy - 3, wx + 8 * u.facing, wy + 1); c.stroke(); continue; }
-      c.beginPath(); c.arc(x, -up * sc, (el === "shadow" ? 1.6 : 1.3) * (1 - q * .4) * sc / 1.35, 0, ART.TAU); c.fill();
+      ART.glowDot(c, x, -up * sc, 1.5 * (1 - q * .4) * sc / 1.35, col);
     }
     c.restore();
   }

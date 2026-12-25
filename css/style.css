@@ -210,8 +210,6 @@
   h2 .lv { color: var(--t3); font-family: "Zen Kaku Gothic New", sans-serif; }
   /* signature: a gold-leaf corner on every panel */
   .card { position: relative; background: var(--glass); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--glow); }
-  .card::before, #sheetBox::before { content: ""; position: absolute; top: -1px; left: -1px; width: 14px; height: 14px; border-top: 2px solid var(--champ); border-left: 2px solid var(--champ); border-top-left-radius: 14px; pointer-events: none; opacity: .85; }
-  #sheetBox::before { width: 20px; height: 20px; border-top-left-radius: 20px; }
   .ico { width: 52px; } .ico .ic { width: 46px; height: 46px; }
   /* buttons: lacquer slab with a darker lip, presses down 1px */
   .b { border: 1px solid rgba(0, 0, 0, .55); border-radius: 10px; background: var(--crim); color: #fff; font-weight: 700; letter-spacing: .2px;
@@ -531,7 +529,7 @@
     .node.pic .n { font-size: 14px; } .node.pic.cur .n { font-size: 16px; } .node img.mi { width: 76px; height: 76px; } .node.pic.cur img.mi { width: 96px; height: 96px; margin: -28px; } .mhero { width: 80px; }
 
     #sheet { justify-content: flex-end; align-items: stretch; background: rgba(0, 0, 0, .45); }
-    #sheetBox { width: 480px; max-height: none !important; padding: 24px 20px; border: 0; border-left: 1px solid var(--edge2); border-radius: 0; box-shadow: -8px 0 24px rgba(0, 0, 0, .5); animation: panel .18s ease-out; } #sheetBox::before { display: none; }
+    #sheetBox { width: 480px; max-height: none !important; padding: 24px 20px; border: 0; border-left: 1px solid var(--edge2); border-radius: 0; box-shadow: -8px 0 24px rgba(0, 0, 0, .5); animation: panel .18s ease-out; }
     @keyframes panel { from { transform: translateX(24px); opacity: 0; } }
     #sheetBox:has(.hpage, .sm) { width: 100%; animation: none; padding: 0; }
     .hpage { height: 100%; min-height: 0; flex-direction: row; } .hpanel { width: 480px; flex: none; display: flex; flex-direction: column; justify-content: center; padding: 72px 32px 32px; border-left: 1px solid var(--edge2); overflow-y: auto; }
@@ -568,3 +566,15 @@
 #sheet { background: rgba(10, 12, 38, .66); }
 .b:not(.alt, .teal, :disabled) { background: linear-gradient(#f0463c, #da2d2c); } .b.teal:not(:disabled) { background: linear-gradient(#ffd564, #ffbd2b); }
 .b.alt:not(:disabled) { background: #3d4c96; border-color: rgba(169, 184, 255, .3); } #battle .b.alt, #btop .b:not(.on), .vhud .b { background: rgba(33, 43, 88, .92) !important; }
+/* hero skills: one card each, the bar on the left says what kind it is */
+.skills { display: grid; gap: 8px; margin-top: 12px; } .skills > div { position: relative; padding: 10px 12px 10px 16px; border-radius: 10px; background: var(--s2); font-size: 14px; line-height: 1.45; color: var(--t1); }
+.skills > div:not(.bnd)::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--t3); } .skills > div.skill:not(.bnd)::before { background: var(--ki); } .skills > div.ult:not(.bnd)::before { background: var(--champ); }
+.skills b { font-size: 15px; } .skills i { float: right; margin-left: 8px; font-style: normal; font-size: 12px; line-height: 22px; color: var(--t2); } .skills .skill i { color: var(--ki); } .skills .ult i { color: var(--champ); } .skills p { margin: 2px 0 0; color: var(--t2); font-size: 13px; }
+.skills .bnd { display: flex; gap: 12px; align-items: center; padding-left: 12px; } .skills .bnd .av { flex: none; } h3.sh { margin: 16px 0 0; font: 800 17px var(--disp); }
+#bstop i { display: inline-block; width: 12px; height: 14px; border: solid currentColor; border-width: 0 4px; vertical-align: -2px; }
+/* a goal: picture, progress, reward, button */
+.qrow { gap: 12px; padding: 12px 0; } .qic { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--s3); } .qic img { width: 34px; height: 34px; object-fit: contain; } .qrow.ok .qic { background: linear-gradient(#ffd66b, #e29a1f); } .qrow.got .qic { opacity: .5; }
+.qbar { display: flex; align-items: center; gap: 8px; margin: 4px 0; } .qrow .qbar .bar { flex: 1; height: 12px; margin: 0; } .qbar small { min-width: 34px; text-align: right; font-size: 12px; color: var(--t2); font-variant-numeric: tabular-nums; } .qrow > .b { flex: none; min-width: 68px; }
+.ghost { display: inline-block; opacity: .45; filter: saturate(.3); }
+@media (min-width: 1000px) and (min-height: 560px) { .hpanel { justify-content: flex-start; } .hstage .info { display: none; } .hpanel > .skills { padding-bottom: 32px; } }
+.skills > div { margin: 0; }

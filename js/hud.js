@@ -3,6 +3,7 @@
 //  strikes. Drawn on the battle canvas by drawBattle; it only reads the fight and never changes it.
 // =====================================================================
 const HUD = (() => {
+  if (document.fonts) for (const f of ["900 20px 'Zen Kaku Gothic New'", "800 20px 'Shippori Mincho B1'"]) document.fonts.load(f, "Fight 0123").catch(() => {});   // the canvas does not ask for fonts by itself
   const F = "'Zen Kaku Gothic New', sans-serif", TAU = Math.PI * 2;
   // every state a fighter can carry: [is it on, colour, sign, what it means, rounds or stacks left]
   const STATES = [

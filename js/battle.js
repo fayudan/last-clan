@@ -5,7 +5,7 @@
 let B = null;
 let BS = 1.35;   // savaşta karakter büyüklüğü
 const usc = u => (ART.SCALE[u.kind] || 1) * BS;
-const bc = $("bc");
+const bc = $("bc"), BFONT = "'Zen Kaku Gothic New', sans-serif", DFONT = "'Shippori Mincho B1', serif";
 function sizeBattle() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, isPC() ? Math.max(1, 2560 / w) : 9);   // a PC canvas stays near 2560 px wide, more only costs frames
   bc.width = w * dpr; bc.height = h * dpr; bc.style.width = w + "px"; bc.style.height = h + "px";
@@ -121,7 +121,7 @@ function openBattleUI() {
   if (typeof INKSCENE !== "undefined" && S.opts.scenes !== false) INKSCENE.load(B.units.filter(u => u.isHero).map(u => u.kind));
   if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
   $("bresult").hidden = true; $("battle").hidden = false; placeOrder(); SND.music(B.mode === "arena" || B.mode === "pvp" ? "arena" : B.units.some(u => u.side === "e" && (u.boss || u.kind === "colossus")) ? "boss" : "battle"); SND.play("taiko");
-  floatText(B.W / 2, B.H * 0.32, B.mode === "arena" || B.mode === "pvp" ? "ARENA" : "FIGHT", "#ffd76a", 22);
+  floatText(B.W / 2, B.H * 0.32, B.mode === "arena" || B.mode === "pvp" ? "Arena" : "Fight", "#ffd76a", isPC() ? 48 : 40);
   for (const u of B.units) faceImg(u.art || u.kind);   // the turn order needs them at once
   B.clock = 0; B.roundAt = 100;
   // first turns come at half a cycle; ties go to our side, then the front column
@@ -316,7 +316,7 @@ function dmg(src, t, amount, color) {
   if (t.isHero) t.energy = Math.min(100, t.energy + 10 * t.kiMul);
   const ec = em > 1 ? ELEM[ELEM_OF[src.kind]].col : null;
   floatText(t.x + (Math.random() * 16 - 8), t.y - 72 * usc(t), "-" + d + (counter ? "!" : ""), color || ec || (counter ? "#ffd23a" : t.side === "p" ? "#ff7b6b" : "#ffffff"), counter ? 19 : t.isHero || d > 40 ? 16 : 13);
-  if (ec) floatText(t.x, t.y - 92 * usc(t), "WEAK", ec, 11);
+  if (ec) floatText(t.x, t.y - 92 * usc(t), "Weak spot", ec, 12);
   if (src && src.side) {
     B.hs = Math.max(B.hs || 0, (counter || t.hp <= 0 ? 0.1 : 0.045) / B.speed);
     if (src.side === "p") { if (!B.tot || B.tot.age > 1) B.tot = { sum: 0, n: 0 }; B.tot.sum += d; B.tot.n++; B.tot.age = 0; }   // total of one move's hits
@@ -327,14 +327,14 @@ function dmg(src, t, amount, color) {
   if (t.tMax && src && src.side && src.side !== t.side && !t.broken && t.hp > 0 && (t.tough -= (em > 1 ? 2 : 1) * (src.side === "p" && B.boon && B.boon.brk ? 2 : 1)) <= 0) breakUnit(t);
   if (B.boon && src === B.actor && src.side === "p") { if (B.boon.burn) burnOn(t, src.atk * 0.2 * B.boon.burn, 2, src); if (B.boon.vamp) heal(src, d * 0.12 * B.boon.vamp); }
   // a basic attack on a weak element earns one extra turn (never chains)
-  if (em > 1 && src && src === B.actor && !B.noExtra && !B.extra && src.hp > 0) { B.extra = src; floatText(src.x, src.y - 100 * usc(src), "ONE MORE!", "#7dffea", 15); cutIn(src, "ONE MORE!", "#7dffea"); }
+  if (em > 1 && src && src === B.actor && !B.noExtra && !B.extra && src.hp > 0) { B.extra = src; floatText(src.x, src.y - 100 * usc(src), "One more!", "#7dffea", 15); cutIn(src, "One more!", "#7dffea"); }
   if (t.hp <= 0) {
     t.flash = 0.3; burst(t.x, t.y - 40, "#ffffff", 14, 130); burst(t.x, t.y - 30, ELEM[ELEM_OF[t.kind]]?.col || "#aaa", 18, 90);
     if (src && src.kind === "miku" && src.isHero && src.hp > 0) { heal(src, src.maxHp * 0.12); src.energy = Math.min(100, src.energy + 25); }
   }
 }
 // Backup Rocket Arm: once per battle
-function rise(u) { if (u.rel !== "goro" || u.risen) return; u.risen = 1; u.hp = Math.round(u.maxHp * u.rv); floatText(u.x, u.y - 96 * usc(u), "BACK UP!", "#ffb35a", 17); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff9a3a", r: 60 }); }
+function rise(u) { if (u.rel !== "goro" || u.risen) return; u.risen = 1; u.hp = Math.round(u.maxHp * u.rv); floatText(u.x, u.y - 96 * usc(u), "Back up!", "#ffb35a", 17); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff9a3a", r: 60 }); }
 // a heal from Hotaru; her lantern adds Ki
 function mend(u, t, v) { heal(t, v); if (u.rel === "hotaru" && t.isHero && t.hp > 0) t.energy = Math.min(100, t.energy + u.rv); }
 function heal(t, v) {
@@ -344,7 +344,7 @@ function heal(t, v) {
 }
 function breakUnit(t) {
   t.broken = 1; t.tough = 0; SND.play("taiko"); B.shake = Math.max(B.shake, 0.25); camPunch(t.x, t.y - 40, 0.07, 0.45);
-  floatText(t.x, t.y - 96 * usc(t), "BREAK!", "#e8f4ff", 18); burst(t.x, t.y - 40, "#e8f4ff", 16, 140); impact(t.x, t.y - 40 * usc(t));
+  floatText(t.x, t.y - 96 * usc(t), "Break!", "#e8f4ff", 18); burst(t.x, t.y - 40, "#e8f4ff", 16, 140); impact(t.x, t.y - 40 * usc(t));
 }
 const freeze = t => { if (t.hp > 0) { t.stun = Math.max(t.stun, 1); t.frozen = true; } };
 // basic attacks of some enemies carry a status
@@ -551,7 +551,7 @@ function turnStep() {
 // camp bosses: enrage below half HP, warn one round ahead, then hit the whole team every 3rd round
 const BOSS_MOVE = { boss: "Crimson Massacre", warlord: "Venom Rain", violet: "Shadow Veil", oni: "Avalanche", mirror: "Black Reflection", titan: "Siege Stomp", emperor: "Rain of Ash" };
 function bossMove(u) {
-  if (!u.enraged && u.hp < u.maxHp / 2) { u.enraged = true; u.atk *= 1.35; castLabel(u, "ENRAGED!"); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff3a3a", r: 60 }); B.shake = 0.3; }
+  if (!u.enraged && u.hp < u.maxHp / 2) { u.enraged = true; u.atk *= 1.35; castLabel(u, "Enraged!"); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff3a3a", r: 60 }); B.shake = 0.3; }
   if (B.round % 3 === 2 && u.warned !== B.round) { u.warned = B.round; floatText(u.x, u.y - 100 * usc(u), "Charging a big attack...", "#ff8a8a", 13); }
   if (B.round % 3 !== 0 || u.bigRound === B.round) return false;
   u.bigRound = B.round; u.strikeT = null; u.anim = 0; u.facing = -1; B.shake = 0.45; B.wait = 1.2;
@@ -929,7 +929,7 @@ function updateBattle(dt) {
   B.texts = B.texts.filter(x => (x.t += dt) < 1);
   if (!B.over && !(B.net && B.net.step)) {
     const win = !eSide().length, lose = !pSide().length || B.round > B.maxRounds;
-    if (win || lose) { B.over = true; B.win = win; B.endT = 0; B.slow = 0.9; if (B.lastHit) camPunch(B.lastHit.x, B.lastHit.y - 40, 0.12, 1.1); SND.play(win ? "win" : "lose"); if (!win && B.round > B.maxRounds) floatText(B.W / 2, B.H * 0.32, "OUT OF ROUNDS", "#ff6b5b", 28); }
+    if (win || lose) { B.over = true; B.win = win; B.endT = 0; B.slow = 0.9; if (B.lastHit) camPunch(B.lastHit.x, B.lastHit.y - 40, 0.12, 1.1); SND.play(win ? "win" : "lose"); if (!win && B.round > B.maxRounds) floatText(B.W / 2, B.H * 0.32, "Out of rounds", "#ff6b5b", 32); }
   } else if (B.over && (B.endT += dt / B.speed) > 1.1 && $("bresult").hidden) endBattle(B.win);
   for (const el of document.querySelectorAll("#bheroes .hb")) {
     const u = B.units.find(x => x.isHero && x.side === "p" && x.kind === el.dataset.ult);
@@ -984,15 +984,14 @@ function drawBattle() {
   { const col = arena ? "#ffc8dc" : valley ? "#b8ffe8" : zone === "snow" ? "#e8f6ff" : "#ffd08a"; c.save(); c.globalCompositeOperation = "lighter";
     for (const m of B.amb) { c.globalAlpha = 0.35 + 0.35 * Math.sin(B.time * 2 + m.ph); ART.glowDot(c, m.x, m.y, m.r, col); } c.restore(); }
   if (B.dim) { const d = B.dim; c.fillStyle = `rgba(4,5,10,${(d.a || 0.6) * Math.max(0, Math.min(1, d.t / 0.25, (d.dur - d.t) / 0.4))})`; c.fillRect(-20, -20, W + 40, H + 40); }
-  for (const sd of ["p", "e"]) for (let i = 0; i < 9; i++) { const [x, y] = cellXY(sd, i); c.fillStyle = "#ffffff0a"; c.strokeStyle = "#ffffff1c"; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, 28, 10, 0, 0, ART.TAU); c.fill(); c.stroke(); }
+  GROUND.draw(c);
   if (B.cur) {
-    c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
-    c.strokeStyle = `rgba(226,58,78,${0.55 + 0.45 * Math.sin(B.time * 6)})`; for (const t of validTargets(B.cur)) { c.beginPath(); c.ellipse(t.hx, t.hy, 30, 11, 0, 0, ART.TAU); c.stroke(); }
+    GROUND.ring(c, B.cur, "#ffc93c", 1, 2.5);
+    for (const t of validTargets(B.cur)) GROUND.ring(c, t, "#ff4a4a", 0.6 + 0.35 * Math.sin(B.time * 6), 2);
     c.font = "700 14px 'Zen Kaku Gothic New', sans-serif"; c.textAlign = "center"; 
     const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : "") || S.stage < 9 && !isPC() && ", hold it for info", my = (B.orderY || 88) + 34, msg = `${HEROES[B.cur.kind].name}: ${pcWords("tap a target")}${tip || ""}`, mw = c.measureText(msg).width + 28; c.fillStyle = "#182046e0"; c.beginPath(); c.roundRect(W / 2 - mw / 2, my, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, my + 19);
   }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
-  for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
   for (const f of B.fx) if (f.under) { c.save(); VFX[f.k](c, f, f.t, f.t / f.dur); c.restore(); }
   for (const u of B.units) if (u.overdrive && u.hp > 0) VFX.aura(c, u, u.t);
   for (const u of B.units) if (u.ghosts) for (const g of u.ghosts) {
@@ -1003,13 +1002,10 @@ function drawBattle() {
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
     if (u.hp <= 0 && u.deadT > 0.6) continue;
     const hop = B.over && B.win && u.side === "p" && u.hp > 0 ? Math.abs(Math.sin(B.endT * 7 + u.cell)) * 16 : u.hop || 0;   // victory hops, jumps and launches
-    const sc = usc(u), st = B.st[u.side], el = ELEM[ELEM_OF[u.kind]];
+    const sc = usc(u), st = B.st[u.side];
     c.save(); c.translate(u.x + (u.push || 0) + (u.kb > 0 ? u.kbDir * 10 * u.kb : 0), u.y - hop);
     c.globalAlpha = u.hp <= 0 ? Math.max(0, 1 - u.deadT / 0.6) : u.fade ?? 1;
-    c.translate(0, hop);   // the shadow stays on the ground
-    const sg = c.createRadialGradient(0, 0, 1, 0, 0, 17 * sc); sg.addColorStop(0, u.side === "e" && u.isHero ? "#e8483a88" : "#000000a0"); sg.addColorStop(1, "#0000");
-    c.fillStyle = sg; c.beginPath(); c.ellipse(0, 0, 17 * sc, 6 * sc, 0, 0, ART.TAU); c.fill();
-    if (u.hp > 0 && el && (u.isHero || u.boss)) { c.strokeStyle = el.col + "55"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, 0, 20 * sc, 7 * sc, 0, 0, ART.TAU); c.stroke(); }
+    c.translate(0, hop);
     if (u.kind === "iwao" && st.taunt > 0) { c.strokeStyle = "#ff5a3c"; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 26, 10, 0, 0, ART.TAU); c.stroke(); }
     c.translate(0, -hop);
     c.save();
@@ -1021,7 +1017,7 @@ function drawBattle() {
     const glow = u.kind === "miku" && st.seal > 0;
     if (!IDLE.draw(c, u, glow)) ART.unit(c, u.art || u.kind, { t: u.t, walk: u.walk, atk: u.anim, glow, pose: heroPose(u) });
     c.filter = "none";
-    c.restore(); IDLE.motes(c, u, sc);
+    c.restore(); GROUND.dirt(c, u, sc); IDLE.motes(c, u, sc);
     if (st.shield > 0 && u.hp > 0) { c.strokeStyle = "#6ab8ffaa"; c.fillStyle = "#6ab8ff1a"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, -32 * sc, 22 * sc, 38 * sc, 0, 0, ART.TAU); c.fill(); c.stroke(); }
     if (u.hp > 0) {
       const top = -72 * sc - 6, w = isTroop(u) ? 22 : u.boss ? 64 : 44;
@@ -1029,7 +1025,7 @@ function drawBattle() {
       c.fillStyle = "#101635d9"; c.beginPath(); c.roundRect(-w / 2 - 1.5, top - 1.5, w + 3, u.isHero ? 12 : 8, 4); c.fill();
       pill(top, 5, u.lag / u.maxHp, "#fff4d8"); pill(top, 5, u.hp / u.maxHp, u.side === "p" ? "#5fd36e" : "#e8483a");
       if (u.isHero) pill(top + 6, 3, u.energy / 100, u.energy >= 100 ? "#ffd76a" : "#3fe0d0");
-      c.font = "11px sans-serif"; c.textAlign = "center";
+      c.textAlign = "center";
       const signs = HUD.states(c, u, top - 10);
       if (u.tMax) { const pw = w / u.tMax; for (let i = 0; i < u.tMax; i++) { c.fillStyle = i < u.tough ? "#e8f4ff" : "#ffffff26"; c.fillRect(-w / 2 + i * pw + 0.5, top + (u.isHero ? 12 : 8), pw - 1, 2.5); } }
       HUD.forecast(c, u, top - (signs ? 28 : 13), w, top);
@@ -1037,7 +1033,7 @@ function drawBattle() {
       if (u.warn > 0) {   // enemy is about to hit this one: a closing red reticle
         const r = 20 * sc * (1 + u.warn * 0.8); c.save(); c.translate(0, -34 * sc); c.strokeStyle = "#ff3b3b"; c.lineWidth = 2.5; c.shadowColor = "#ff0000"; c.shadowBlur = 8;
         c.rotate(B.time * 4); for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, r, i * 1.571 + 0.25, i * 1.571 + 1.32); c.stroke(); } c.restore();
-        c.font = "900 16px sans-serif"; c.fillStyle = "#ff3b3b"; c.fillText("!", 0, top - 8);
+        c.font = `900 18px ${BFONT}`; c.fillStyle = "#ff3b3b"; c.fillText("!", 0, top - 8);
       }
     }
     c.restore();
@@ -1064,8 +1060,10 @@ function drawBattle() {
   c.globalAlpha = 1; c.textAlign = "center";
   for (const x of B.texts) {   // pop in, overshoot, settle, then fade
     const p = x.t, k = p < 0.1 ? 0.5 + p * 8 : p < 0.2 ? 1.3 - (p - 0.1) * 3 : 1;
-    c.globalAlpha = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4; c.font = `italic 900 ${x.size}px -apple-system, sans-serif`; c.lineWidth = 3.5; c.strokeStyle = "#000";
-    c.save(); c.translate(x.x, x.y - p * 24); c.scale(k, k); c.strokeText(x.text, 0, 0); c.fillStyle = x.color; c.fillText(x.text, 0, 0); c.restore();
+    c.globalAlpha = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4; const num = /^[-+]\d/.test(x.text), sz = x.size * (num ? 1.12 : 1.08);   // numbers in the plain face, words in the display face
+    c.font = num ? `900 ${sz}px ${BFONT}` : `800 ${sz}px ${DFONT}`; c.lineWidth = Math.max(3, sz * 0.24); c.lineJoin = "round"; c.strokeStyle = "#101635";
+    c.save(); c.translate(x.x, x.y - p * 24); c.scale(k, k); c.strokeText(x.text, 0, 0);
+    const g = c.createLinearGradient(0, -sz * 0.8, 0, sz * 0.1); g.addColorStop(0, "#fff"); g.addColorStop(0.65, x.color); c.fillStyle = g; c.fillText(x.text, 0, 0); c.restore();
   }
   c.globalAlpha = 1;
   c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
@@ -1077,9 +1075,9 @@ function drawBattle() {
     for (const [a, w] of rays) { c.beginPath(); c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a - w) * R, y + Math.sin(a - w) * R); c.lineTo(x + Math.cos(a + w) * R, y + Math.sin(a + w) * R); c.fill(); }
     c.restore(); }
   if (B.tot && B.tot.n > 1 && B.tot.age < 1.3) { const s = 1 + 0.3 * Math.max(0, 1 - B.tot.age * 6);
-    c.save(); c.globalAlpha = B.tot.age < 1 ? 1 : 1 - (B.tot.age - 1) / 0.3; c.translate(W - 16, H * 0.42); c.scale(s, s); c.textAlign = "right"; c.lineWidth = 4; c.strokeStyle = "#000";
-    c.font = "italic 900 12px -apple-system, sans-serif"; c.strokeText("TOTAL", 0, -22); c.fillStyle = "#ffe9a8"; c.fillText("TOTAL", 0, -22);
-    c.font = "italic 900 28px -apple-system, sans-serif"; c.strokeText(B.tot.sum, 0, 4); c.fillStyle = "#ffc93c"; c.fillText(B.tot.sum, 0, 4); c.restore(); }
+    c.save(); c.globalAlpha = B.tot.age < 1 ? 1 : 1 - (B.tot.age - 1) / 0.3; c.translate(W - 16, H * 0.42); c.scale(s, s); c.textAlign = "right"; c.lineWidth = 5; c.lineJoin = "round"; c.strokeStyle = "#101635";
+    c.font = `800 14px ${DFONT}`; c.strokeText("Total", 0, -24); c.fillStyle = "#ffe9a8"; c.fillText("Total", 0, -24);
+    c.font = `900 31px ${BFONT}`; c.strokeText(B.tot.sum, 0, 4); c.fillStyle = "#ffc93c"; c.fillText(B.tot.sum, 0, 4); c.restore(); }
   if (B.cut) { const { u, text, col, t } = B.cut, e = u.side === "e", bw = Math.min(W * 0.8, 340), h = 50, y = Math.min(H * 0.36, B.gTop - 134);   // just above the back row
    
     const ease = t < 0.16 ? 1 - Math.pow(1 - t / 0.16, 3) : t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.18) : 1, bx = e ? W - bw * ease : -bw + bw * ease;
@@ -1088,7 +1086,7 @@ function drawBattle() {
     c.fill(); c.fillStyle = col; c.fillRect(bx, y + h - 3, bw, 3); c.fillRect(bx, y, bw, 1.5);
     c.globalAlpha *= 0.25; for (let i = 0; i < 4; i++) c.fillRect(bx + ((t * 900 + i * 97) % bw), y + 8 + i * 10, 26, 1.5); c.globalAlpha = Math.min(1, ease * 1.4);
     const fx = e ? bx + bw - h - 6 : bx + 6; c.save(); c.beginPath(); c.rect(fx, y + 2, h - 4, h - 6); c.clip(); drawFace(c, u, fx, y + 2, h - 4); c.restore();
-    c.font = "italic 900 20px -apple-system, sans-serif"; c.textAlign = e ? "right" : "left"; c.lineWidth = 3; c.strokeStyle = "#000";
+    c.font = `800 22px ${DFONT}`; c.textAlign = e ? "right" : "left"; c.lineWidth = 4; c.lineJoin = "round"; c.strokeStyle = "#101635";
     const tx = e ? fx - 10 : fx + h + 6; c.strokeText(text, tx, y + 32); c.fillStyle = col; c.fillText(text, tx, y + 32); c.restore(); }
   HUD.boss(c);
   // turn order strip: the gold ring acts now, green = ours, red = enemy
