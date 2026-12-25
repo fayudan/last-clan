@@ -306,6 +306,9 @@
   .rbody { position: relative; z-index: 2; width: 100%; max-width: 440px; margin: -72px auto 0; padding: 64px 16px calc(20px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #1b244c 88px); }
   h2.rt { display: block; margin: 0 0 4px; font-size: 40px; line-height: 1.1; letter-spacing: 0; text-transform: none; color: var(--champ); text-shadow: 0 2px 0 #3b2808, 0 4px 16px #000; } h2.rt::before, h2.rt::after { display: none; } .bres.lose h2.rt { color: #b4bccd; text-shadow: 0 4px 16px #000; }
   .rstars { font-size: 44px; line-height: 1.1; } .rstars span { display: inline-block; color: #ffffff26; margin: 0 4px; } .rstars .on { color: var(--gold); text-shadow: 0 2px 0 #7a5200; animation: pop .3s ease-out backwards .35s; } .rstars .on:nth-child(2) { animation-delay: .55s; font-size: 54px; } .rstars .on:nth-child(3) { animation-delay: .75s; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .dealt { display: flex; justify-content: center; gap: 8px; margin: 16px 0 4px; } .dealt div { width: 48px; } .dealt span { display: flex; align-items: flex-end; height: 40px; margin-bottom: 4px; } .dealt i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--s3); } .dealt .top i { background: var(--champ); }
+  .dealt .av { display: block; margin: 0 auto; border-radius: 8px; } .dealt b { display: block; margin-top: 2px; font-size: 13px; font-variant-numeric: tabular-nums; } .dealt .top b { color: var(--champ); }
   .rrw { display: flex; justify-content: center; gap: 8px; margin: 12px 0; } .rrw span { flex: 1; max-width: 120px; padding: 8px 4px; border: 1px solid var(--edge); border-radius: 12px; background: #ffffff0a; } .rrw .ic { width: 28px; height: 28px; vertical-align: middle; }
   @keyframes fadein { from { opacity: 0; } } @keyframes rise { from { opacity: 0; transform: translateY(16px); } } @keyframes pop { from { opacity: 0; transform: scale(1.8); } }
 
@@ -433,8 +436,8 @@
   .dngl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; } .dngl button { min-height: 72px; padding: 8px 4px; border: 1px solid var(--champ); border-radius: 12px; background: #1f2854e6; color: var(--t1); } .dngl b, .dngl small { display: block; } .dngl b { font-size: 14px; margin: 4px 0; } .dngl small { font-size: 12px; color: var(--t2); } .dngl button:disabled { border-color: var(--edge); opacity: .6; }
 
   /* 30 Ki skill, shown on a hero's turn just above the portrait cards */
-  #bskill { position: absolute; left: 50%; bottom: calc(148px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 44px; padding: 0 20px; font-size: 15px; white-space: nowrap; border: 1px solid var(--c); border-left-width: 4px; background: rgba(24, 32, 70, .9); box-shadow: 0 4px 12px rgba(0, 0, 0, .45); }
-  #bskill[hidden] { display: none; } #bskill:disabled { opacity: .45; filter: grayscale(1); }
+  #bskill { position: absolute; left: 50%; bottom: calc(138px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 44px; padding: 0 20px; font-size: 15px; white-space: nowrap; border: 1px solid var(--c); border-left-width: 4px; background: rgba(24, 32, 70, .9); box-shadow: 0 4px 12px rgba(0, 0, 0, .45); }
+  #bskill[hidden] { display: none; } #bskill:disabled { background: rgba(24, 32, 70, .82); color: var(--t3); border-color: var(--edge2); }
 
   /* speed up sheet */
   .spd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
@@ -506,7 +509,7 @@
   .arow.un > img { filter: brightness(.3) saturate(.4); } .arow.un p { color: var(--t2); }
   .ppick.parts { margin-top: 0; } .parts img { display: block; margin: 0 auto; } .parts i { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto; border: 1px dashed var(--edge2); border-radius: 10px; font-style: normal; font-size: 20px; }
   /* ===== PC layout (js/state.js isPC has the same limits): menu on the left, windows as a side panel ===== */
-  #tip { display: none; }
+  #tip:not([hidden]) { display: block; position: fixed; z-index: 60; max-width: 300px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255, 200, 39, .38); background: #212b58f5; box-shadow: 0 8px 20px rgba(0, 0, 0, .5); pointer-events: none; } #tip b { display: block; font-size: 14px; color: var(--champ); } #tip p { margin: 2px 0 8px; font-size: 13px; line-height: 1.45; color: var(--t1); } #tip p:last-child { margin-bottom: 0; }
   @media (min-width: 1000px) and (min-height: 560px) {
     #app { display: grid; grid-template: auto 1fr auto / 104px 1fr; }
     #tabs { grid-area: 1 / 1 / 4 / 2; flex-direction: column; justify-content: center; gap: 4px; border: 0; border-right: 1px solid rgba(255, 200, 39, .38); background: linear-gradient(90deg, #212a58, #313c6d); box-shadow: 6px 0 16px rgba(0, 0, 0, .35); }
@@ -544,7 +547,6 @@
     #story { padding: 0 0 32px; } #stBox { width: min(960px, 100% - 64px); margin: 0 auto; padding: 32px 28px 16px; } #stText { font-size: 20px; } #stName { font-size: 18px; } #stPic { height: 74vh; bottom: 96px; } #stTitle { left: 40px; font-size: 28px; }
     #battle:has(#bresult:not([hidden])) #bheroes { visibility: hidden; } .rbody { max-width: 520px; background: none; } h2.rt { font-size: 56px; }
     .stap { font-size: 20px; } .ncard { max-width: 400px; }
-    #tip:not([hidden]) { display: block; position: fixed; z-index: 60; max-width: 300px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255, 200, 39, .38); background: #212b58f5; box-shadow: 0 8px 20px rgba(0, 0, 0, .5); pointer-events: none; } #tip b { display: block; font-size: 14px; color: var(--champ); } #tip p { margin: 2px 0 8px; font-size: 13px; line-height: 1.45; color: var(--t1); } #tip p:last-child { margin-bottom: 0; }
     ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { border-radius: 5px; background: #435082; border: 2px solid var(--bg); } ::-webkit-scrollbar-track { background: transparent; }
   }
   @media (min-width: 1000px) and (min-height: 560px) and (hover: hover) {

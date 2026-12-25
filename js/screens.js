@@ -206,13 +206,14 @@ function stageSheet(n) {
     const cl = clanLevel(), nl = needLevel(n), got = S.stars[n] || 0;
     return `<div class="stitle2">${campName(n)}${isBossCamp(n) ? `<span class="tag team">Boss</span>` : ""}${replay ? `<span class="tag">Replay</span>` : ""}</div>
       <div class="vsbar"><div><small>Clan Level</small><b style="color:${cl >= nl ? "#7be08a" : "#ff8a8a"}">${cl}</b></div><div class="vsl"><i style="width:${Math.max(6, Math.min(100, cl / nl * 100))}%"></i></div><div><small>Needed</small><b>${nl}</b></div></div>
-      ${cl >= nl ? `<div class="desc" style="margin:-4px 0 12px">Your clan is ready for this camp</div>` : tipsHtml(n)}
+      ${cl >= nl ? `<div class="desc" style="margin:-4px 0 12px">Your clan is ready for this camp</div>` : got === 3 ? "" : tipsHtml(n)}
       ${enemyRows(en)}${isBossCamp(n) ? `<div class="desc">Unleashes a big attack every 3rd round</div>` : ""}
-      <div class="goals">${["Win the battle", "At most one hero falls", `Win within ${STAR_ROUNDS} rounds`].map((t, i) => `<div><span class="${got > i ? "on" : ""}">★</span>${t}</div>`).join("")}</div>
+      ${got === 3 ? "" : `<div class="goals">${["Win the battle", "At most one hero falls", `Win within ${STAR_ROUNDS} rounds`].map((t, i) => `<div><span class="${got > i ? "on" : ""}">★</span>${t}</div>`).join("")}</div>`}
       ${rwChips(rw)}${unlock && !replay ? `<div class="fbond">${avatar(unlock, 40)}<div class="grow"><b>${HEROES[unlock].name} joins your clan</b><div class="desc">${HEROES[unlock].role}</div></div></div>` : ""}
       ${busy.length ? `<div class="desc" style="margin-bottom:8px">${busy.join(", ")} cannot fight: out gathering</div>` : ""}
       ${n === 1 ? `<div class="desc" style="margin-bottom:8px">On each hero's turn tap an enemy. Tap a glowing hero card to use the ult</div>` : ""}
       ${energy() < enCost(n) ? `<button class="b teal full" style="margin-bottom:8px" data-act="enbuy" ${(S.daily.enbuy || 0) < EN_BUY.perDay && S.res.crystal >= EN_BUY.cost ? "" : "disabled"}>Refill ⚡${EN_BUY.gain} for 💠${EN_BUY.cost} (${EN_BUY.perDay - (S.daily.enbuy || 0)} left today)</button>` : ""}
+      ${replay && got === 3 ? `<div class="two">${[1, 5].map(k => `<button class="b alt" data-act="sweep" data-arg="${n}:${k}" ${energy() >= enCost(n) * k ? "" : "disabled"}>Quick clear x${k} · ⚡${enCost(n) * k}</button>`).join("")}</div>` : replay ? `<div class="desc" style="margin-bottom:8px">Earn 3 stars here to unlock Quick clear</div>` : ""}
       <button class="b full" data-act="attack" data-arg="${n}" ${team.length && energy() >= enCost(n) ? "" : "disabled"}>Attack · ⚡${enCost(n)}</button>`;
   });
 }
@@ -361,6 +362,15 @@ const ACT = {
     const sh = hid === "shiden";
     S.gathers[hid] = { nodeId: nd.id, type: nd.type, amount: Math.round(nd.amount * (sh ? 1.5 : 1)), start: Date.now(), end: Date.now() + GATHER_TIME * (sh ? 0.6 : 1) * 1000 };
     qAdd("gather"); toast(`${HEROES[hid].name} went gathering`); closeSheet(); render(); save();
+  },
+  // a camp beaten with 3 stars pays its replay reward without a fight: same stamina, same drops, no troops lost
+  sweep(arg) {
+    const [n, k] = arg.split(":").map(Number); if (!campDone(n) || S.stars[n] !== 3 || energy() < enCost(n) * k) return;
+    const sum = {}, items = [], had = Object.fromEntries(Object.keys(S.heroes).map(id => [id, S.heroes[id].shards || 0])); S.en.v -= enCost(n) * k;
+    for (let i = 0; i < k; i++) { const rw = evBoost(stageReward(n, true), true); for (const r in rw) { S.res[r] += rw[r]; sum[r] = (sum[r] || 0) + rw[r]; } if (Math.random() < 0.5) items.push(dropItem(n, 0)); giveShards(1); qAdd("win"); }
+    const sh = Object.keys(had).filter(id => S.heroes[id].shards > had[id]).map(id => `⭐ ${HEROES[id].name} shard x${S.heroes[id].shards - had[id]}`).join(" · ");
+    SND.play("coin"); save(); render();
+    openSheet(() => `<div class="stitle2">${campName(n)} cleared x${k}</div>${rwChips(sum)}${items.map(it => itemRow(it)).join("")}<div class="desc" style="margin:12px 0">${sh}</div><button class="b full" data-act="stage" data-arg="${n}">Continue</button>`);
   },
   attack(n) { formSheet("stage", +n); },
   enbuy() {

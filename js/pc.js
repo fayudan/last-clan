@@ -11,16 +11,14 @@ function showTip(txt, x, y) {
 }
 function unitTip(e) {
   if (!B || B.over) return ""; const x = e.clientX / B.zoom, y = e.clientY / B.zoom;
-  const u = B.units.filter(u => u.hp > 0 && Math.abs(u.x - x) < 32 && y < u.y + 8 && y > u.y - 84 * usc(u)).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]; if (!u) return "";
-  const el = ELEM_OF[u.kind], weak = weakTo(u.kind), state = [u.stun > 0 && (u.frozen ? "Frozen" : "Stunned"), u.burn > 0 && "Burning", u.poison > 0 && "Poisoned", u.silence > 0 && "Silenced", u.broken && "Broken"].filter(Boolean).join(", ");
-  return `${u.isHero ? HEROES[u.kind].name : u.name || ENEMIES[u.kind]?.name || ""}|HP ${fmt(Math.ceil(u.hp))}/${fmt(u.maxHp)}${el ? ` · ${ELEM[el].name}` : ""}${weak ? `<br>Weak to ${weak}` : ""}${state ? `<br>${state}` : ""}`;
+  const u = HUD.at(x, y); return u ? HUD.card(u) : "";
 }
 let hover = null;   // the fighter card follows the fight while the mouse rests
 addEventListener("pointermove", e => {
-  hover = null; if (e.pointerType !== "mouse" || !isPC()) return showTip("");
+  hover = null; if (e.pointerType !== "mouse") return; if (!isPC()) return showTip("");   // a finger holding a fighter keeps its card
   const t = e.target.closest && e.target.closest("[data-tip]"); if (e.target === bc) hover = e; showTip(t ? t.dataset.tip : hover ? unitTip(e) : "", e.clientX, e.clientY);
 });
-addEventListener("pointerdown", () => { hover = null; showTip(""); });
+addEventListener("pointerdown", () => { hover = null; showTip(""); }, true);
 setInterval(() => { if (hover) showTip($("battle").hidden ? "" : unitTip(hover), hover.clientX, hover.clientY); }, 250);
 
 // what a key does right now, from the top layer down; true when it was used

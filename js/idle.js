@@ -87,7 +87,13 @@ const IDLE = (() => {
     to("v", still ? 0 : dizzy ? .8 : hurt ? 1.6 : turn ? 1.35 : 1); to("l", still ? 0 : hurt ? 1.35 : turn ? 1.4 : 1); to("w", still ? 0 : dizzy ? 3.2 : 1); to("b", hurt || dizzy ? 1 : 0); to("on", 1);
     m.a += dt * d.v * 6.283 * m.v; return m;
   }
-  const waits = u => u.hp > 0 && u.anim < 0 && !u.walk && !u.lunge && !heroPose(u) && K[u.art || u.kind] && ART.IMG[u.art || u.kind]?.naturalWidth;
+  // enemies have no drawn poses, so a blow bends them: lean back, throw the weight forward, settle. A hit rocks them back
+  function bend(u) {
+    const p = u.anim, e = x => x * x * (3 - 2 * x);
+    if (p >= 0) return p < .3 ? [-.1 * e(p / .3), .05 * e(p / .3)] : p < .5 ? [-.1 + .22 * e((p - .3) / .2), .05 - .07 * e((p - .3) / .2)] : [.12 * (1 - e((p - .5) / .5)), -.02 * (1 - e((p - .5) / .5))];
+    return u.hurtT > 0 ? [-.11 * Math.sin(u.hurtT / .35 * Math.PI), .015] : [0, 0];
+  }
+  const waits = u => u.hp > 0 && (!u.isHero && !isTroop(u) || u.anim < 0 && !u.walk && !u.lunge && !heroPose(u)) && K[u.art || u.kind] && ART.IMG[u.art || u.kind]?.naturalWidth;
   // before the field is drawn: bend every waiting fighter once, side by side on one hidden canvas
   function frame() {
     slot.clear(); if (ready) ready(); if (!ok) return;
@@ -104,7 +110,7 @@ const IDLE = (() => {
       const d = K[kind], m = mood(u, now), T = texture(kind, im); let a = m.a; if (d.step) { const q = a / 1.571, f = q - Math.floor(q); a = (Math.floor(q) + Math.min(1, f * f * (3 - 2 * f) * 1.6)) * 1.571; }   // machines move in ticks
       gl.uniform4f(U.box, x / cv.width * 2 - 1, 1 - (y + h) / cv.height * 2, w / cv.width * 2, h / cv.height * 2); gl.uniform1f(U.asp, T.asp); gl.uniform4fv(U.body, T.body); gl.uniform4fv(U.so, T.so); gl.uniform4fv(U.st, T.st);
       gl.uniform1f(U.t, m.a / (d.v * 6.283) + (u.cell || 0)); gl.uniform1f(U.gust, m.v < .1 ? 0 : Math.max(0, Math.sin(now * .55 - u.x * .006)) ** 3);   // a gust crosses the field from left to right
-      gl.uniform4f(U.mv, breath(a) * d.l * m.l * m.on, breath(a - .9) * d.l * m.l * m.on, Math.sin(a * .5 + 1) * d.w * m.w * m.on, 0); gl.uniform2f(U.low, .035 * m.b, .03 * m.b);
+      gl.uniform4f(U.mv, breath(a) * d.l * m.l * m.on, breath(a - .9) * d.l * m.l * m.on, Math.sin(a * .5 + 1) * d.w * m.w * m.on, 0); { const [x, y] = u.isHero ? [0, 0] : bend(u); gl.uniform2f(U.low, .035 * m.b + x, .03 * m.b + y); }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   }

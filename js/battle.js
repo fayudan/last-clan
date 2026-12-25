@@ -122,6 +122,7 @@ function openBattleUI() {
   if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
   $("bresult").hidden = true; $("battle").hidden = false; placeOrder(); SND.music(B.mode === "arena" || B.mode === "pvp" ? "arena" : B.units.some(u => u.side === "e" && (u.boss || u.kind === "colossus")) ? "boss" : "battle"); SND.play("taiko");
   floatText(B.W / 2, B.H * 0.32, B.mode === "arena" || B.mode === "pvp" ? "ARENA" : "FIGHT", "#ffd76a", 22);
+  for (const u of B.units) faceImg(u.art || u.kind);   // the turn order needs them at once
   B.clock = 0; B.roundAt = 100;
   // first turns come at half a cycle; ties go to our side, then the front column
   for (const u of B.units) { u.av = 5000 / u.spd + (u.side === "e" ? 0.3 : 0) + (8 - u.cell) * 0.01; if (u.side === "e" || B.mode === "pvp") u.tough = u.tMax = TOUGH(u); }
@@ -243,7 +244,11 @@ $("bheroes").addEventListener("click", e => {
 });
 $("bskill").onclick = () => { if (B && B.cur) B.net ? B.net.send("skill", B.cur) : castSkill(B.cur); };
 // tap an enemy to attack it with the hero whose turn it is
-bc.addEventListener("pointerdown", e => {
+// (on release, because holding a fighter opens its card instead)
+let down = null;
+bc.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; HUD.press(e, () => { const r = bc.getBoundingClientRect(), u = B && !B.over && HUD.at((e.clientX - r.left) / B.zoom, (e.clientY - r.top) / B.zoom); return u && HUD.card(u); }); });
+bc.addEventListener("pointerup", e => {
+  if (HUD.held || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 24) return;
   if (!B || !B.cur || B.over || B.paused || B.wait > 0 || B.timers.length) return;
   const r = bc.getBoundingClientRect(), x = (e.clientX - r.left) / B.zoom, y = (e.clientY - r.top) / B.zoom;
   const near = foes(B.cur).filter(t => Math.hypot(t.x - x, t.y - 40 * usc(t) - y) < 60).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
@@ -271,9 +276,9 @@ const cutIn = (u, text, col) => { B.cut = { u, text, col, t: 0 }; };
 // anime impact frame: one inverted blink, then speed lines; at most every 0.6s so it never strobes
 const impact = (x, y) => { if (B.imp || B.time - (B.impAt ?? -9) < 0.6) return; B.impAt = B.time; B.imp = { x, y, t: 0, rays: Array.from({ length: 22 }, () => [Math.random() * ART.TAU, 0.012 + Math.random() * 0.025]) }; };
 
-function dmg(src, t, amount, color) {
-  if (!t || t.hp <= 0) return;
-  let d = amount, counter = false, em = 1;
+// what a hit is multiplied by, for the blow itself and for the forecast above a target. adv: element and class advantage alone
+function dmgMul(src, t) {
+  let d = 1, counter = false, em = 1, adv = 1;
   if (src && src.side) {
     if (B.st[src.side].seal > 0) d *= 1.3;
     if (B.link && B.link.t > 0 && B.link.side === src.side) d *= 1.2;
@@ -282,16 +287,22 @@ function dmg(src, t, amount, color) {
     if (src.kind === "kagari" && t.burn > 0) d *= 1.2 + (src.rel === "kagari" ? src.rv : 0);
     if (src.rel === "shiden" && t.stun > 0) d *= 1 + src.rv;
     const a = CLASS[src.kind], b = CLASS[t.kind];
-    if (a && b && BEATS[a] === b) { d *= 1.5; counter = true; }
-    em = elemMul(src.kind, t.kind); d *= em; if (em > 1) counter = true;
+    if (a && b && BEATS[a] === b) { d *= 1.5; adv = 1.5; counter = true; }
+    em = elemMul(src.kind, t.kind); d *= em; adv *= em; if (em > 1) counter = true;
   }
   const ts = B.st[t.side];
   if (t.broken) d *= 1.5;
-  if (t.frozen) { const y = src && src.side && findHero("yuki", src.side); d *= 1.3 + (y && y.rel === "yuki" ? y.rv : 0); t.frozen = false; floatText(t.x, t.y - 90 * usc(t), "Shatter!", "#bdefff", 14); }
+  if (t.frozen) { const y = src && src.side && findHero("yuki", src.side); d *= 1.3 + (y && y.rel === "yuki" ? y.rv : 0); }
   if (ts.shield > 0) d *= 0.6;
   if (t.kind === "iwao" && ts.taunt > 0) d *= 0.2;
   if (t.kind === "miku" && t.isHero) d *= 0.85;   // Kurogane Heir
   if (t.rel === "miku" && t.hp < t.maxHp / 2) d *= 1 - t.rv;
+  return { k: d, counter, em, adv };
+}
+function dmg(src, t, amount, color) {
+  if (!t || t.hp <= 0) return;
+  const { k, counter, em } = dmgMul(src, t); let d = amount * k;
+  if (t.frozen) { t.frozen = false; floatText(t.x, t.y - 90 * usc(t), "Shatter!", "#bdefff", 14); }
   d = Math.max(1, Math.round(d * (0.9 + Math.random() * 0.2)));
   if (t.ward > 0) { const w = Math.min(t.ward, d); t.ward -= w; d -= w; addFx({ k: "ring", x: t.x, y: t.y, dur: 0.5, col: "#ffd76a", r: 40 }); }
   if (B.net) d = B.net.hit(t, d);   // online the server rolls the damage, the phones only show it
@@ -978,7 +989,7 @@ function drawBattle() {
     c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
     c.strokeStyle = `rgba(226,58,78,${0.55 + 0.45 * Math.sin(B.time * 6)})`; for (const t of validTargets(B.cur)) { c.beginPath(); c.ellipse(t.hx, t.hy, 30, 11, 0, 0, ART.TAU); c.stroke(); }
     c.font = "700 14px 'Zen Kaku Gothic New', sans-serif"; c.textAlign = "center"; 
-    const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : ""), msg = `${HEROES[B.cur.kind].name}: ${pcWords("tap a target")}${tip || ""}`, mw = c.measureText(msg).width + 28; c.fillStyle = "#182046e0"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
+    const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : "") || S.stage < 9 && !isPC() && ", hold it for info", my = (B.orderY || 88) + 34, msg = `${HEROES[B.cur.kind].name}: ${pcWords("tap a target")}${tip || ""}`, mw = c.measureText(msg).width + 28; c.fillStyle = "#182046e0"; c.beginPath(); c.roundRect(W / 2 - mw / 2, my, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, my + 19);
   }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
@@ -1019,13 +1030,10 @@ function drawBattle() {
       pill(top, 5, u.lag / u.maxHp, "#fff4d8"); pill(top, 5, u.hp / u.maxHp, u.side === "p" ? "#5fd36e" : "#e8483a");
       if (u.isHero) pill(top + 6, 3, u.energy / 100, u.energy >= 100 ? "#ffd76a" : "#3fe0d0");
       c.font = "11px sans-serif"; c.textAlign = "center";
-      if (u.burn > 0) ICON.draw(c, "fire", -w / 2 - 7, top + 2, 12);
-      if (u.stun > 0) ICON.draw(c, "stun", 0, top - 8, 14);
+      const signs = HUD.states(c, u, top - 10);
       if (u.tMax) { const pw = w / u.tMax; for (let i = 0; i < u.tMax; i++) { c.fillStyle = i < u.tough ? "#e8f4ff" : "#ffffff26"; c.fillRect(-w / 2 + i * pw + 0.5, top + (u.isHero ? 12 : 8), pw - 1, 2.5); } }
-      if (u.poison > 0) { c.fillStyle = "#7dff4a"; c.beginPath(); c.arc(w / 2 + 6, top + 2, 4, 0, ART.TAU); c.fill(); if (u.pStack > 1) { c.font = "800 9px sans-serif"; c.fillText(u.pStack, w / 2 + 14, top + 5); } }
-      if (u.silence > 0) { c.font = "900 10px sans-serif"; c.fillStyle = "#c09aff"; c.fillText("✕Ki", -w / 2 - 12, top + 12); }
+      HUD.forecast(c, u, top - (signs ? 28 : 13), w, top);
       if (u.frozen) { c.fillStyle = "#bdefff40"; c.strokeStyle = "#bdefffaa"; c.beginPath(); c.ellipse(0, -32 * usc(u), 20 * usc(u), 36 * usc(u), 0, 0, ART.TAU); c.fill(); c.stroke(); }
-      if (u.broken) { c.font = "900 10px sans-serif"; c.fillStyle = "#e8f4ff"; c.fillText("BROKEN", 0, top - 4); }
       if (u.warn > 0) {   // enemy is about to hit this one: a closing red reticle
         const r = 20 * sc * (1 + u.warn * 0.8); c.save(); c.translate(0, -34 * sc); c.strokeStyle = "#ff3b3b"; c.lineWidth = 2.5; c.shadowColor = "#ff0000"; c.shadowBlur = 8;
         c.rotate(B.time * 4); for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, r, i * 1.571 + 0.25, i * 1.571 + 1.32); c.stroke(); } c.restore();
@@ -1082,6 +1090,7 @@ function drawBattle() {
     const fx = e ? bx + bw - h - 6 : bx + 6; c.save(); c.beginPath(); c.rect(fx, y + 2, h - 4, h - 6); c.clip(); drawFace(c, u, fx, y + 2, h - 4); c.restore();
     c.font = "italic 900 20px -apple-system, sans-serif"; c.textAlign = e ? "right" : "left"; c.lineWidth = 3; c.strokeStyle = "#000";
     const tx = e ? fx - 10 : fx + h + 6; c.strokeText(text, tx, y + 32); c.fillStyle = col; c.fillText(text, tx, y + 32); c.restore(); }
+  HUD.boss(c);
   // turn order strip: the gold ring acts now, green = ours, red = enemy
   if (!B.over) { const q = turnQueue(7), r = 18, gap = 43, x0 = W / 2 - (q.length - 1) * gap / 2, y0 = B.orderY || 88;
     q.forEach((u, i) => { const x = x0 + i * gap, rr = i ? r : r + 3; c.save(); c.beginPath(); c.arc(x, y0, rr, 0, ART.TAU); c.fillStyle = "#101635d0"; c.fill();
@@ -1110,6 +1119,7 @@ const rwChips = rw => `<div class="rrw">${Object.keys(rw).map(k => `<span>${RES[
 function showResult(win, html) {
   const team = B.units.filter(u => u.side === "p" && u.isHero).sort((x, y) => (y.kind === "miku") - (x.kind === "miku"));
   setHTML($("bresult"), `<div class="bres ${win ? "win" : "lose"}"><div class="rteam${team.length > 3 ? " six" : ""}">${team.map(u => `<img src="art/${u.kind}-${win ? "win" : "hurt"}-big.webp" alt="">`).join("")}</div><div class="rbody">${html}</div></div>`);
+  if (typeof HUD !== "undefined") $("bresult").querySelector(".b.full, .b")?.insertAdjacentHTML("beforebegin", HUD.report(team));
   $("bresult").hidden = false; save();
   // the balance tools run without js/finale.js
   if (typeof FINALE !== "undefined" && !B.left) { const mvp = team.reduce((a, u) => (u.dealt || 0) > (a.dealt || 0) ? u : a); FINALE.play(win, mvp.kind, mvp.dealt || 0, B.mode === "boss" || B.mode === "pvp" && B.net.end.win === "draw"); }
