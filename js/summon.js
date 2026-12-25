@@ -1,6 +1,6 @@
 // =====================================================================
-//  SUMMON SCENE — a brush draws a circle on black paper, the clan seal is stamped into it, and its colour tells what is coming:
-//  grey, violet, red (artifact) or gold (hero). The seal breaks; heroes and new artifacts step out of the ink one by one.
+//  SUMMON SCENE — a brush draws a circle on black paper, a seal is stamped into it, and its sign and colour tell what is coming:
+//  grey arms, violet power, red treasure (artifact) or the gold clan sign (hero). The seal breaks; heroes and new artifacts step out of the ink one by one.
 //  Rewards are already saved when it starts. A tap moves on, Skip ends it.
 // =====================================================================
 const RITUAL = (() => {
@@ -12,7 +12,7 @@ const RITUAL = (() => {
   // the circle, the ten small marks around it and the seal. gold lands red first and turns gold with a second blow
   const HIT = 1, END = g => g === 3 ? 2.75 : 2.05;
   function ritual(c, W, H, t, all, g) {
-    const u = Math.min(W, H * 0.7), x = W / 2, y = H * 0.44, R = u * 0.36, f = Math.floor(t * 12), late = g === 3 ? 0.7 : 0, col = GRADE[g === 3 && t < HIT + 0.6 ? 2 : g];
+    const u = Math.min(W, H * 0.7), x = W / 2, y = H * 0.44, R = u * 0.36, f = Math.floor(t * 12), late = g === 3 ? 0.7 : 0, now = g === 3 && t < HIT + 0.6 ? 2 : g, col = GRADE[now];
     if (t < 0.22) { for (let i = 0; i < 5; i++) { const q = H * (i + 0.5) / 5, d = i % 2; brush(c, d ? W * 1.1 : -W * 0.1, q, d ? -W * 0.2 : W * 1.2, q + (d ? 24 : -24), H / 5 * 1.6, out((t - i * 0.02) / 0.13), C.ink, i * 50); } return; }
     c.fillStyle = C.ink; c.fillRect(0, 0, W, H);
     const blow = t >= HIT + 0.6 && late ? t - HIT - 0.6 : t - HIT, sh = blow >= 0 && blow < 0.22 ? u * 0.03 * (1 - blow / 0.22) : 0;
@@ -20,14 +20,21 @@ const RITUAL = (() => {
     if (t >= HIT) rays(c, W, H, x, y, R * (1.5 - 0.25 * Math.min(1, blow * 3)), 46, col, f % 3 * 7 + 2);
     const k = out((t - 0.22) / 0.6);   // the brushed circle, each bristle runs dry at its own point
     c.lineCap = "round"; c.strokeStyle = C.paper;
-    for (let i = 0; i < 16; i++) { const e = Math.abs(i / 15 - 0.5) * 2, a = -2 - rnd(i) * 0.12, len = 6.05 * k * (1 - rnd(i * 3.1) * 0.1 * (0.3 + e)); if (len < 0.02) continue; c.lineWidth = u * 0.0065 * (1.5 - e * 0.7); c.beginPath(); c.arc(x, y, R + (i / 15 - 0.5) * u * 0.075, a, a + len); c.stroke(); }
+    for (let i = 0; i < 26; i++) {   // full where the brush lands, thinner on the way round, dry and lifting at the end
+      const o = i / 25 - 0.5, e = Math.abs(o) * 2, stop = k * (1 - rnd(i * 3.1) * 0.13 * (0.25 + e)); let on = false; c.lineWidth = u * 0.0046 * (1.5 - e * 0.8); c.beginPath();
+      for (let j = rnd(i) * 1.6; j / 72 < stop; j++) {
+        const p = j / 72, w = u * (0.05 + 0.045 * (1 - p) ** 2 + 0.012 * Math.sin(p * 9)), a = -2.05 + p * 6.35, q = R * (1.035 - 0.07 * p) + o * w; if (p > 0.45 && rnd(i * 7 + Math.floor(j / 7) * 3.3) < (p - 0.45) * 0.95) { on = false; continue; }
+        c[on ? "lineTo" : "moveTo"](x + Math.cos(a) * q, y + Math.sin(a) * q); on = true;
+      }
+      c.stroke();
+    }
     if (all.length > 1) all.forEach((r, i) => { const s = t - 0.5 - i * 0.04, a = -Math.PI / 2 + i / all.length * 6.2832; if (s > 0) disc(c, x + Math.cos(a) * R * 1.3, y + Math.sin(a) * R * 1.3, u * 0.017 * (s < 0.08 ? 1.7 : 1), GRADE[t < HIT ? 0 : gradeOf(r) === 3 && t < HIT + 0.6 ? 2 : gradeOf(r)]); });
     if (t > 0.8) {
-      const s = u * 0.36 * (t < HIT ? 2.3 - 1.3 * ((t - 0.8) / 0.2) ** 2 : late && blow < 0.09 && t > HIT + 0.5 ? 1.18 : 1), split = Math.max(0, t - HIT - 0.55 - late), gap = Math.min(1, split / 0.4) ** 2 * u * 0.7;
+      const s = u * (now % 2 ? 0.52 : 0.46) * (t < HIT ? 2.3 - 1.3 * ((t - 0.8) / 0.2) ** 2 : late && blow < 0.09 && t > HIT + 0.5 ? 1.18 : 1), split = Math.max(0, t - HIT - 0.55 - late), gap = Math.min(1, split / 0.4) ** 2 * u * 0.7;
       if (t < HIT) c.globalAlpha = (t - 0.8) / 0.2;
-      if (split <= 0) { c.save(); c.translate(x, y); c.rotate(-0.07); mark(c, s, col); if (blow > 0.22 + (late && t < HIT + 0.6 ? 9 : 0)) { c.strokeStyle = C.ink; c.lineWidth = u * 0.006; c.lineJoin = "miter"; c.beginPath(); const l = jag(s * 0.42, -s * 0.52, -s * 0.36, s * 0.52, 7, s * 0.07, 4); l.slice(0, 2 + Math.floor((blow - 0.22) * 24)).forEach(([a, b]) => c.lineTo(a, b)); c.stroke(); } c.restore(); }
+      if (split <= 0) { c.save(); c.translate(x, y); c.rotate(-0.07); mark(c, s, now); if (blow > 0.22 + (late && t < HIT + 0.6 ? 9 : 0)) { c.strokeStyle = C.ink; c.lineWidth = u * 0.006; c.lineJoin = "miter"; c.beginPath(); const l = jag(s * 0.42, -s * 0.52, -s * 0.36, s * 0.52, 7, s * 0.07, 4); l.slice(0, 2 + Math.floor((blow - 0.22) * 24)).forEach(([a, b]) => c.lineTo(a, b)); c.stroke(); } c.restore(); }
       else for (const d of [-1, 1]) {   // broken along the crack, light in between
-        c.save(); c.translate(x + d * gap * 0.8, y + d * gap * 0.35); c.rotate(-0.07 + d * gap / u * 0.9); const l = jag(s * 0.42, -s * 0.52, -s * 0.36, s * 0.52, 7, s * 0.07, 4); c.beginPath(); l.forEach(([a, b]) => c.lineTo(a, b)); c.lineTo(d * s, s); c.lineTo(d * s, -s); c.closePath(); c.clip(); mark(c, s, col); c.restore();
+        c.save(); c.translate(x + d * gap * 0.8, y + d * gap * 0.35); c.rotate(-0.07 + d * gap / u * 0.9); const l = jag(s * 0.42, -s * 0.52, -s * 0.36, s * 0.52, 7, s * 0.07, 4); c.beginPath(); l.forEach(([a, b]) => c.lineTo(a, b)); c.lineTo(d * s, s); c.lineTo(d * s, -s); c.closePath(); c.clip(); mark(c, s, now); c.restore();
       }
       c.globalAlpha = 1;
       if (t >= HIT) drops(c, W, H, 40, blow / 0.25, col, 5);
