@@ -3,7 +3,7 @@
 //  Ki dolunca kahramanın kartına dokunarak ultiyi sen atarsın (veya "Oto ulti").
 // =====================================================================
 let B = null;
-const BS = 1.35;   // savaşta karakter büyüklüğü
+let BS = 1.35;   // savaşta karakter büyüklüğü
 const usc = u => (ART.SCALE[u.kind] || 1) * BS;
 const bc = $("bc");
 function sizeBattle() {
@@ -12,7 +12,8 @@ function sizeBattle() {
   if (!B) return;
   // on a PC the whole field is drawn larger, so fighters fill the bigger screen. B.zoom: screen pixels per field unit
   const z = isPC() ? Math.max(1, h / 640) : 1, old = B.W && { W: B.W, top: B.gTop, span: B.gBot - B.gTop };
-  B.zoom = z; B.W = w / z; B.H = h / z; B.dpr = dpr * z; B.gTop = B.H * 0.42; B.gBot = B.H - 150 / z;
+  B.zoom = z; B.W = w / z; B.H = h / z; B.dpr = dpr * z; B.gTop = B.H * (isPC() ? 0.38 : 0.42); B.gBot = B.H - 150 / z;
+  BS = isPC() ? 1.62 : 1.35 * Math.min(1.14, Math.max(1, h / 720));   // fighters: larger on a PC, a little larger on tall phones; a short phone has no room
   // the window changed size during a fight: everyone keeps their place on the field
   if (old) for (const u of B.units) { const fy = y => B.gTop + (y - old.top) * (B.gBot - B.gTop) / old.span; u.x *= B.W / old.W; u.hx *= B.W / old.W; u.y = fy(u.y); u.hy = fy(u.hy); if (u.lunge) { u.lunge.tx *= B.W / old.W; u.lunge.ty = fy(u.lunge.ty); } }
 }
@@ -60,8 +61,8 @@ const WIDE = ["boss", "warlord", "violet", "oni", "mirror", "titan", "emperor"];
 const isRanged = k => COMBAT[k].range > 60;
 const colOf = cell => Math.floor(cell / 3);
 function cellXY(side, cell) {
-  const half = B.W / 2, x = half * (0.18 + colOf(cell) * 0.275), y = B.gTop + 40 + (cell % 3) * (B.gBot - B.gTop - 40) / 2.4;
-  return [side === "p" ? x : B.W - x, y];
+  const half = B.W / 2, x = half * (0.18 + colOf(cell) * 0.275), y = B.gTop + 40 + (cell % 3) * (B.gBot - B.gTop - 40) / 2.2, slant = isPC() ? 30 * (1 - cell % 3) : 0;   // a PC has room to stand on a slant, so nobody hides the one behind
+  return [side === "p" ? x + slant : B.W - x - slant, y];
 }
 // how far apart two fighters stand, measured on a 390x844 phone: who gets hit must not depend on the screen, or a phone and the 1v1 server disagree
 function apart(a, b) {
@@ -987,6 +988,7 @@ function drawBattle() {
     c.save(); c.globalAlpha = 0.35 * (1 - g.a / 0.2); c.translate(g.x, g.y); if (g.rot) turn(c, g.rot * u.facing); c.scale((g.f || u.facing) * usc(u), usc(u));
     ART.unit(c, u.art || u.kind, { t: u.t, walk: false, atk: u.anim, pose: g.pz || heroPose(u) || "atk" }); c.restore();
   }
+  IDLE.frame();
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
     if (u.hp <= 0 && u.deadT > 0.6) continue;
     const hop = B.over && B.win && u.side === "p" && u.hp > 0 ? Math.abs(Math.sin(B.endT * 7 + u.cell)) * 16 : u.hop || 0;   // victory hops, jumps and launches
@@ -1001,13 +1003,14 @@ function drawBattle() {
     c.translate(0, -hop);
     c.save();
     // dying: flare white and swell while fading out; alive: breathe when idle, squash when hit
-    const sq = Math.max(0, u.sq || 0) * 0.1, br = u.hp > 0 && u.anim < 0 && !u.walk ? 1 + 0.018 * Math.sin(u.t * 2.4 + u.x) : 1, die = u.hp <= 0 ? 1 + u.deadT * 0.4 : 1;
+    const sq = Math.max(0, u.sq || 0) * 0.1, die = u.hp <= 0 ? 1 + u.deadT * 0.4 : 1;
     if (u.rot) turn(c, u.rot * u.facing);
-    c.scale(u.facing * sc * (1 + sq) * die * (u.lunge?.cut ? u.tw ?? 1 : 1), sc * (1 - sq) * br * die);
+    c.scale(u.facing * sc * (1 + sq) * die * (u.lunge?.cut ? u.tw ?? 1 : 1), sc * (1 - sq) * die);
     if (u.hp <= 0) c.filter = "brightness(3)"; else if (u.flash > 0) c.filter = "brightness(2.2)"; else if (B.dim && !B.dim.on.has(u)) c.filter = "brightness(0.45)";
-    ART.unit(c, u.art || u.kind, { t: u.t, walk: u.walk, atk: u.anim, glow: u.kind === "miku" && st.seal > 0, pose: heroPose(u) });
+    const glow = u.kind === "miku" && st.seal > 0;
+    if (!IDLE.draw(c, u, glow)) ART.unit(c, u.art || u.kind, { t: u.t, walk: u.walk, atk: u.anim, glow, pose: heroPose(u) });
     c.filter = "none";
-    c.restore();
+    c.restore(); IDLE.motes(c, u, sc);
     if (st.shield > 0 && u.hp > 0) { c.strokeStyle = "#6ab8ffaa"; c.fillStyle = "#6ab8ff1a"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, -32 * sc, 22 * sc, 38 * sc, 0, 0, ART.TAU); c.fill(); c.stroke(); }
     if (u.hp > 0) {
       const top = -72 * sc - 6, w = isTroop(u) ? 22 : u.boss ? 64 : 44;
