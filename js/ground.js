@@ -30,7 +30,7 @@ const GROUND = (() => {
   // the middle of a fighter's stance on the field, for the rings of whose turn it is and who can be hit
   function spot(u, x = u.x, y = u.y) { const sc = usc(u), [a, b, m] = span(FEET[u.art || u.kind]?.idle || []); return [x + (a + b) / 2 * u.facing * sc, y + m * sc, Math.max(22, (b - a) / 2 + 9) * sc]; }
   const puff = (x, y, dir, s) => { if (dust.length < 24) dust.push({ x, y, dir, s, t: B.time }); };
-  const hopOf = u => B.over && B.win && u.side === "p" && u.hp > 0 ? Math.abs(Math.sin(B.endT * 7 + u.cell)) * 16 : u.hop || 0;
+  const hopOf = u => u.ch ? u.ch.hop : u.hop || 0;
   function draw(c) {
     const [dark, earth] = tone();
     for (const u of B.units) {

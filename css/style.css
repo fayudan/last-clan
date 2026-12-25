@@ -74,9 +74,9 @@
     background: repeating-linear-gradient(45deg, #ffffff04 0 2px, transparent 2px 20px), #232d5c; }
   #map.valley { background: repeating-linear-gradient(-45deg, #ffffff04 0 2px, transparent 2px 20px), #283262; }
   #map { background: #1c254e; border: 1px solid rgba(255,255,255,.09); border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
-  #map::before { content: ""; position: absolute; inset: 0; background: url(../art/map-waste.jpg) center / cover; filter: saturate(.92) brightness(.92); }
-  #map.valley::before { background-image: url(../art/map-valley.jpg); }
-  #map.snow::before { background-image: url(../art/map-snow.jpg); } #map.ash::before { background-image: url(../art/map-ash.jpg); }
+  #map::before { content: ""; position: absolute; inset: 0; background: url(../art/map-waste.webp) center / cover; filter: saturate(.92) brightness(.92); }
+  #map.valley::before { background-image: url(../art/map-valley.webp); }
+  #map.snow::before { background-image: url(../art/map-snow.webp); } #map.ash::before { background-image: url(../art/map-ash.webp); }
   #map::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(24, 32, 71,.5)); }
   #map > * { position: absolute; z-index: 1; }
   .node img.mi { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 3px 2px #000c); pointer-events: none; }

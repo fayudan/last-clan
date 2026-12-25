@@ -249,6 +249,7 @@ let down = null;
 bc.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; HUD.press(e, () => { const r = bc.getBoundingClientRect(), u = B && !B.over && HUD.at((e.clientX - r.left) / B.zoom, (e.clientY - r.top) / B.zoom); return u && HUD.card(u); }); });
 bc.addEventListener("pointerup", e => {
   if (HUD.held || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 24) return;
+  if (B && B.over) CHEER.skip();
   if (!B || !B.cur || B.over || B.paused || B.wait > 0 || B.timers.length) return;
   const r = bc.getBoundingClientRect(), x = (e.clientX - r.left) / B.zoom, y = (e.clientY - r.top) / B.zoom;
   const near = foes(B.cur).filter(t => Math.hypot(t.x - x, t.y - 40 * usc(t) - y) < 60).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
@@ -930,7 +931,7 @@ function updateBattle(dt) {
   if (!B.over && !(B.net && B.net.step)) {
     const win = !eSide().length, lose = !pSide().length || B.round > B.maxRounds;
     if (win || lose) { B.over = true; B.win = win; B.endT = 0; B.slow = 0.9; if (B.lastHit) camPunch(B.lastHit.x, B.lastHit.y - 40, 0.12, 1.1); SND.play(win ? "win" : "lose"); if (!win && B.round > B.maxRounds) floatText(B.W / 2, B.H * 0.32, "Out of rounds", "#ff6b5b", 32); }
-  } else if (B.over && (B.endT += dt / B.speed) > 1.1 && $("bresult").hidden) endBattle(B.win);
+  } else if (B.over && (B.endT += dt / B.speed) > (B.endAt || 1.1) && $("bresult").hidden) endBattle(B.win);
   for (const el of document.querySelectorAll("#bheroes .hb")) {
     const u = B.units.find(x => x.isHero && x.side === "p" && x.kind === el.dataset.ult);
     el.querySelector(".hp .fill").style.width = (u.hp / u.maxHp * 100) + "%";
@@ -948,7 +949,7 @@ function updateBattle(dt) {
 
 // which drawn pose a hero shows right now (null = the standing sprite)
 const turn = (c, a) => { c.translate(0, -32); c.rotate(a); c.translate(0, 32); };   // somersault round the body
-const heroPose = u => !u.isHero || u.hp <= 0 ? null : B.over && B.win && u.side === "p" ? "win" : u.pz ? u.pz : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
+const heroPose = u => !u.isHero || u.hp <= 0 ? null : u.ch ? u.ch.pose : u.pz ? u.pz : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
   : u.lunge?.cut ? u.lunge.pz : u.anim >= 0.18 && u.anim < 0.85 ? "atk" : u.hurtT > 0 ? "hurt" : null;
 // the painted background, scaled to the screen once: scaling it every frame halves the frame rate on a big screen
 let bgCache = null;
@@ -958,10 +959,12 @@ function scaledBg(bg) {
   x.imageSmoothingQuality = "high"; x.drawImage(bg, (w - bw) / 2, (h - bh) / 2, bw, bh); return bgCache = cv;
 }
 function drawBattle() {
+  CHEER.frame();
   const c = bc.getContext("2d"), { W, H } = B; c.imageSmoothingQuality = "high";
   c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
   if (B.cam) { const { t, dur, k, hold } = B.cam, e = v => v * v * (3 - 2 * v), s = 1 + k * (hold ? e(Math.min(1, t / dur * 4, (dur - t) / dur * 4)) : Math.sin(Math.PI * t / dur)); c.translate(B.cam.x, B.cam.y); c.scale(s, s); c.translate(-B.cam.x, -B.cam.y); }
   if (B.shake > 0) { const a = Math.min(1, B.shake / 0.3) * 9; c.translate((Math.random() - 0.5) * a + (B.shakeDir || 0) * a * 0.4, (Math.random() - 0.5) * a * 0.7); }
+  if (B.over && B.look) { const { x, y, z, dx, dy } = B.look; c.translate(x + dx, y + dy); c.scale(1 + z, 1 + z); c.translate(-x, -y); }
   const arena = B.mode === "arena" || B.mode === "pvp";
   const zone = regionOf(campOf(B.stage || 1)).key, valley = zone === "valley";
   const bg = ART.BG[arena ? "arena" : zone], painted = bg.complete && bg.naturalWidth > 0;
@@ -984,8 +987,8 @@ function drawBattle() {
   { const col = arena ? "#ffc8dc" : valley ? "#b8ffe8" : zone === "snow" ? "#e8f6ff" : "#ffd08a"; c.save(); c.globalCompositeOperation = "lighter";
     for (const m of B.amb) { c.globalAlpha = 0.35 + 0.35 * Math.sin(B.time * 2 + m.ph); ART.glowDot(c, m.x, m.y, m.r, col); } c.restore(); }
   if (B.dim) { const d = B.dim; c.fillStyle = `rgba(4,5,10,${(d.a || 0.6) * Math.max(0, Math.min(1, d.t / 0.25, (d.dur - d.t) / 0.4))})`; c.fillRect(-20, -20, W + 40, H + 40); }
-  GROUND.draw(c);
-  if (B.cur) {
+  CHEER.under(c); GROUND.draw(c);
+  if (B.cur && !B.over) {
     GROUND.ring(c, B.cur, "#ffc93c", 1, 2.5);
     for (const t of validTargets(B.cur)) GROUND.ring(c, t, "#ff4a4a", 0.6 + 0.35 * Math.sin(B.time * 6), 2);
     c.font = "700 14px 'Zen Kaku Gothic New', sans-serif"; c.textAlign = "center"; 
@@ -1001,7 +1004,7 @@ function drawBattle() {
   IDLE.frame();
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
     if (u.hp <= 0 && u.deadT > 0.6) continue;
-    const hop = B.over && B.win && u.side === "p" && u.hp > 0 ? Math.abs(Math.sin(B.endT * 7 + u.cell)) * 16 : u.hop || 0;   // victory hops, jumps and launches
+    const hop = u.ch ? u.ch.hop : u.hop || 0;   // cheers, jumps and launches
     const sc = usc(u), st = B.st[u.side];
     c.save(); c.translate(u.x + (u.push || 0) + (u.kb > 0 ? u.kbDir * 10 * u.kb : 0), u.y - hop);
     c.globalAlpha = u.hp <= 0 ? Math.max(0, 1 - u.deadT / 0.6) : u.fade ?? 1;
@@ -1011,7 +1014,7 @@ function drawBattle() {
     c.save();
     // dying: flare white and swell while fading out; alive: breathe when idle, squash when hit
     const sq = Math.max(0, u.sq || 0) * 0.1, die = u.hp <= 0 ? 1 + u.deadT * 0.4 : 1;
-    if (u.rot) turn(c, u.rot * u.facing);
+    if (u.ch) { if (u.ch.rot) turn(c, u.ch.rot * u.facing); c.scale(u.ch.sx, u.ch.sy); } else if (u.rot) turn(c, u.rot * u.facing);
     c.scale(u.facing * sc * (1 + sq) * die * (u.lunge?.cut ? u.tw ?? 1 : 1), sc * (1 - sq) * die);
     if (u.hp <= 0) c.filter = "brightness(3)"; else if (u.flash > 0) c.filter = "brightness(2.2)"; else if (B.dim && !B.dim.on.has(u)) c.filter = "brightness(0.45)";
     const glow = u.kind === "miku" && st.seal > 0;
@@ -1019,7 +1022,7 @@ function drawBattle() {
     c.filter = "none";
     c.restore(); GROUND.dirt(c, u, sc); IDLE.motes(c, u, sc);
     if (st.shield > 0 && u.hp > 0) { c.strokeStyle = "#6ab8ffaa"; c.fillStyle = "#6ab8ff1a"; c.lineWidth = 1.5; c.beginPath(); c.ellipse(0, -32 * sc, 22 * sc, 38 * sc, 0, 0, ART.TAU); c.fill(); c.stroke(); }
-    if (u.hp > 0) {
+    if (u.hp > 0 && !u.ch) {
       const top = -72 * sc - 6, w = isTroop(u) ? 22 : u.boss ? 64 : 44;
       const pill = (y, h, v, col) => { if (v <= 0) return; c.fillStyle = col; c.beginPath(); c.roundRect(-w / 2, y, Math.max(h, w * Math.min(1, v)), h, h / 2); c.fill(); };
       c.fillStyle = "#101635d9"; c.beginPath(); c.roundRect(-w / 2 - 1.5, top - 1.5, w + 3, u.isHero ? 12 : 8, 4); c.fill();
@@ -1065,7 +1068,7 @@ function drawBattle() {
     c.save(); c.translate(x.x, x.y - p * 24); c.scale(k, k); c.strokeText(x.text, 0, 0);
     const g = c.createLinearGradient(0, -sz * 0.8, 0, sz * 0.1); g.addColorStop(0, "#fff"); g.addColorStop(0.65, x.color); c.fillStyle = g; c.fillText(x.text, 0, 0); c.restore();
   }
-  c.globalAlpha = 1;
+  c.globalAlpha = 1; CHEER.over(c);
   c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
   const vg = c.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.4, W / 2, H * 0.55, Math.max(W, H) * 0.75); vg.addColorStop(0, "#0000"); vg.addColorStop(1, "#000000a0");
   c.fillStyle = vg; c.fillRect(0, 0, W, H);
