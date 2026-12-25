@@ -155,7 +155,7 @@ const VFX = (() => {
       ice(c, p, t) { glow(c, 0, 0, 34, "#6cd0ff", 0.6); paint(c, "shard", 0, 0, 24, t, { ax: 0.75, ay: 0.5 }); },
       light(c, p, t) { glow(c, 0, 0, 34, "#b8f04a", 0.6); paint(c, "orb", 0, 8, 46, t, { ax: 0.9, ay: 0.45 }); },
       kunai(c, p, t) { glow(c, 0, 0, 30, "#a66bff", 0.5); c.rotate(0.42); paint(c, "kunai", 0, 0, 46, t, { ax: 0.7, ay: 0.35 }); },
-      bullet(c) { glow(c, 0, 0, 20, "#ffb02e", 0.9); streak(c, -16, 0, 0, 24, 2.4, "#ffc93c"); c.fillStyle = "#fff8d8"; c.beginPath(); c.ellipse(4, 0, 5, 2, 0, 0, TAU); c.fill(); },
+      bullet(c) { streak(c, -30, 0, 0, 34, 2, "#9adfff88"); c.lineCap = "round"; for (const [w, col] of [[4, "#1b1510"], [2, "#d8b98a"]]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.moveTo(-26, 0); c.lineTo(18, 0); c.stroke(); } c.lineWidth = 1; c.strokeStyle = "#1b1510"; c.fillStyle = "#f4f8ff"; for (const d of [-1, 1]) { c.beginPath(); c.moveTo(-16, 0); c.lineTo(-22, d * 5); c.lineTo(-32, d * 5); c.lineTo(-27, 0); c.closePath(); c.fill(); c.stroke(); } c.fillStyle = "#cfe0ea"; c.beginPath(); c.moveTo(27, 0); c.lineTo(17, -3.6); c.lineTo(17, 3.6); c.closePath(); c.fill(); c.stroke(); },   // the masked archer's arrow
       lance(c, p, t) { glow(c, 0, 0, 62, "#6cd0ff", 0.6); paint(c, "lance", 0, 0, 46, t, { ax: 0.75, ay: 0.5 }); },   // Yuki's Frost Needle
       fist(c, p, t) { glow(c, -40, 0, 56, "#ff7a1e", 0.7); paint(c, "fist", 0, 0, 54 + 2 * sin(t * 50), t, { ax: 0.75, ay: 0.5 }); },   // Goro's rocket arm
       blade(c, p, t) { glow(c, 0, 0, 46, "#4fc3f0", 0.4); paint(c, "airblade", 0, 0, 76, t, { ax: 0.8, ay: 0.5 }); },   // Renji's Gale Cut

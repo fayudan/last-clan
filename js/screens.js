@@ -484,9 +484,10 @@ const ACT = {
     const n = arg === "10" ? 10 : 1, cost = arg === "free" ? 0 : n === 10 ? SUMMON10_COST : SUMMON_COST;
     if (arg === "free") { if (!freeSummon()) return; S.summon.free = new Date().toDateString(); }
     else if (S.res.crystal < cost) return;
-    S.res.crystal -= cost; SND.play("summon");
-    const res = Array.from({ length: n }, summonOnce);
-    openSheet(() => summonHtml(res)); if (S.tab === "heroes") render(); save();
+    S.res.crystal -= cost;
+    const res = Array.from({ length: n }, summonOnce); if (S.tab === "heroes") render(); save();
+    const show = () => { openSheet(() => summonHtml(res)); res.forEach((x, i) => setTimeout(() => { if (document.querySelector(".sm.open")) SND.play(RITUAL.gradeOf(x) > 1 ? "star" : "click"); }, cardAt(i) * 1000 + 180)); };
+    if (!RITUAL.play(res, show)) { SND.play("summon"); show(); }
   },
   // seven taps on the title ask for the test code
   ttap() { if (++taps < 7 || inTest()) return; taps = 0; const w = prompt("Code"); if (w === null) return; if (!codeOk(w)) return toast("Wrong code"); testMode(true); toast("Test mode: everything is maxed. Your real save is safe"); },

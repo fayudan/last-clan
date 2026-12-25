@@ -33,6 +33,10 @@ const INKSCENE = (() => {
   function cutLine(c, W, H, k, w, col) {   // corner to corner, thin at both ends
     const n = Math.hypot(W, H), a = Math.atan2(H, W); c.save(); c.rotate(a); c.fillStyle = col; const e = n * k; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(e * 0.55, -w, e, 0); c.quadraticCurveTo(e * 0.55, w, 0, 0); c.fill(); c.restore();
   }
+  function mark(c, s, col) {   // the clan seal: a blade inside a crescent
+    c.fillStyle = col; c.beginPath(); c.roundRect(-s / 2, -s / 2, s, s, s * 0.12); c.fill(); c.fillStyle = C.paper; c.beginPath(); c.arc(0, 0, s * 0.36, 0.9, Math.PI * 2 - 0.9); c.arc(s * 0.1, 0, s * 0.27, Math.PI * 2 - 1.1, 1.1, true); c.fill();
+    c.beginPath(); c.moveTo(0, -s * 0.33); c.lineTo(s * 0.045, -s * 0.24); c.lineTo(s * 0.045, s * 0.1); c.lineTo(s * 0.13, s * 0.1); c.lineTo(s * 0.13, s * 0.15); c.lineTo(s * 0.035, s * 0.15); c.lineTo(s * 0.035, s * 0.3); c.lineTo(-s * 0.035, s * 0.3); c.lineTo(-s * 0.035, s * 0.15); c.lineTo(-s * 0.13, s * 0.15); c.lineTo(-s * 0.13, s * 0.1); c.lineTo(-s * 0.045, s * 0.1); c.lineTo(-s * 0.045, -s * 0.24); c.fill();
+  }
   function title(c, W, H, t, who, name) {
     let fs = Math.min(W, H * 0.62) * 0.115; const x = Math.max(20, W * 0.06), y = H * 0.84;
     const fam = getComputedStyle(document.body).getPropertyValue("--disp") || "serif"; c.font = `800 100px ${fam}`; const em = c.measureText(name).width / 100;
@@ -40,9 +44,8 @@ const INKSCENE = (() => {
     brush(c, x - fs * 0.4, y - fs * 0.32, x + w + fs * 1.1, y - fs * 0.42, fs * 1.9, out((t - 2.1) / 0.2), C.ink, 40);
     if (t < 2.25) return; c.textAlign = "left"; c.fillStyle = C.paper; c.fillText(name, x, y);
     c.font = c.font.replace(/[\d.]+px/, `${fs * 0.42}px`); c.fillStyle = C.paper; c.fillText(who, x + 2, y - fs * 0.92);
-    if (t < 2.4) return; const s = fs * 0.95 * (t < 2.46 ? 1.35 : 1), sx = x + w + fs * 0.75, sy = y - fs * 0.38;   // the clan seal: a blade inside a crescent
-    c.save(); c.translate(sx, sy); c.rotate(-0.07); c.fillStyle = C.red; c.beginPath(); c.roundRect(-s / 2, -s / 2, s, s, s * 0.12); c.fill(); c.fillStyle = C.paper; c.beginPath(); c.arc(0, 0, s * 0.36, 0.9, Math.PI * 2 - 0.9); c.arc(s * 0.1, 0, s * 0.27, Math.PI * 2 - 1.1, 1.1, true); c.fill();
-    c.beginPath(); c.moveTo(0, -s * 0.33); c.lineTo(s * 0.045, -s * 0.24); c.lineTo(s * 0.045, s * 0.1); c.lineTo(s * 0.13, s * 0.1); c.lineTo(s * 0.13, s * 0.15); c.lineTo(s * 0.035, s * 0.15); c.lineTo(s * 0.035, s * 0.3); c.lineTo(-s * 0.035, s * 0.3); c.lineTo(-s * 0.035, s * 0.15); c.lineTo(-s * 0.13, s * 0.15); c.lineTo(-s * 0.13, s * 0.1); c.lineTo(-s * 0.045, s * 0.1); c.lineTo(-s * 0.045, -s * 0.24); c.fill(); c.restore();
+    if (t < 2.4) return; const s = fs * 0.95 * (t < 2.46 ? 1.35 : 1), sx = x + w + fs * 0.75, sy = y - fs * 0.38;
+    c.save(); c.translate(sx, sy); c.rotate(-0.07); mark(c, s, C.red); c.restore();
   }
   function shot(c, W, H, t, who, name, kind = "miku") {
     if (kind !== "miku") return heroShot(c, W, H, t, who, name, kind);
@@ -192,5 +195,6 @@ const INKSCENE = (() => {
     box.onclick = end; stop = play(box, who, name, end, kind); const mine = box; open(kind).then(() => { if (box !== mine) drop(kind); }, () => { if (box === mine) end(); });
     return true;
   }
-  return { load, ult, open, shot, leave, ready, get on() { return !!box; } };
+  const tools = { C, rnd, out, brush, rays, drops, title, mark, jag, disc, col: kind => K[kind].col || C.red };   // shared with js/summon.js
+  return { load, ult, open, shot, leave, ready, tools, get on() { return !!box; } };
 })();

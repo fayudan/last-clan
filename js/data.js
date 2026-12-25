@@ -132,14 +132,14 @@ const STORY = {
     ["shiden", "...and you kill me. I know. Maybe I deserve it."],
   ] },
   goro8: { title: "Scrap King", lines: [
-    [null, "Behind the camp, a mountain of scrap. On top of it, a man is shouting at a raider robot."],
+    [null, "Behind the camp, a mountain of scrap. On top of it, a man is shouting at a karakuri guard."],
     ["goro", "That arm is MINE! I built it, you walking toaster!"],
-    [null, "One rocket punch later, the robot is part of the mountain."],
+    [null, "One rocket punch later, the guard is part of the mountain."],
     ["goro", "Oh. An audience. Name's Goro. If it has bolts, I can fix it or break it."],
     ["iwao", "Loud."],
-    ["goro", "Big! I like you too. Look, these raider machines? Not raider work. Every plate has an old imperial stamp."],
+    ["goro", "Big! I like you too. Look, these walking puppets? Not raider work. Every plate has an old imperial stamp."],
     ["kagari", "Imperial? There hasn't been an empire here for three hundred years."],
-    ["goro", "Tell that to the robot. Light the Summon shrine if you need me. I'll hear it. I hear everything over my own voice."],
+    ["goro", "Tell that to the puppet. Light the Summon shrine if you need me. I'll hear it. I hear everything over my own voice."],
   ] },
   boss10: { title: "The Second Mask", lines: [
     ["shiden", "I know this camp well. The Crimson Mask's brother runs it. Stronger, crueler."],
@@ -408,7 +408,7 @@ const STORY = {
     [null, "The Endless Tower, the Expedition and the weekly Colossus are still waiting. Thank you for playing."],
   ] },
   colossus: { title: "Iron Colossus", lines: [
-    [null, "The ground shakes. Something enormous walks out of the old factory ruins, red eyes burning."],
+    [null, "The ground shakes. Something enormous walks out of the old foundry ruins, red eyes burning."],
     ["colossus", "TARGETS DETECTED. CLAN SIGNATURE: KUROGANE. ORDER: ERASE."],
     ["shiden", "A war machine from before the fall. The Violet Shadow found it, but he never built it. Someone much older did."],
     ["iwao", "It is made of iron. So is my will."],
@@ -607,6 +607,7 @@ function summonOnce() {
   const k = rnd(["scrap", "food", "crystal"]), amt = k === "crystal" ? 15 : worth(k, 0.5, 250);
   S.res[k] += amt; return { res: k, n: amt };
 }
+const cardAt = i => 0.35 + i * 0.16;   // seconds until card i of the results turns over
 function summonHtml(results) {
   const buy = `<div class="hact"><button class="b alt" data-act="summon" data-arg="1" ${needAttr({ crystal: SUMMON_COST })}>Summon x1<br>💠${SUMMON_COST}</button>
     <button class="b" data-act="summon" data-arg="10" ${needAttr({ crystal: SUMMON10_COST })}>Summon x10<br>💠${SUMMON10_COST}</button></div>`;
@@ -614,7 +615,7 @@ function summonHtml(results) {
     const star = results.find(x => x.isNew);
     const card = (x, i) => { const [pic, name, sub, col] = x.art ? [artPic(x.art, 48), ARTS[x.art].name, x.sub, x.fresh ? "#ff9a6b" : "#d8a48a"] : x.item ? [SLOTS[x.item.slot].icon, x.item.name, RARITY[x.item.rarity].name, RARITY[x.item.rarity].color]
       : x.hero ? [`<img src="${ART.portrait(x.hero)}" alt="">`, HEROES[x.hero].name, x.isNew ? "New hero" : `Shards x${x.n}`, x.isNew || x.n > 3 ? "#f1d28a" : "#b08cff"] : [RES[x.res].icon, RES[x.res].name, "+" + fmt(x.n), "#8b93a7"];
-      return `<div class="scard" style="--c:${col};animation-delay:${(star ? 0.7 : 0.25) + i * 0.09}s"><div>${pic}</div><b>${name}</b><small>${sub}</small></div>`; };
+      return `<div class="scard g${RITUAL.gradeOf(x)}" style="--c:${col};--d:${cardAt(i)}s"><div>${pic}</div><b>${name}</b><small>${sub}</small></div>`; };
     return `<div class="sm open">${star ? `<div class="snew"><img src="art/${star.hero}-big.webp" alt=""><div><small>New hero</small><b>${HEROES[star.hero].name}</b></div></div>` : ""}
       <div class="sgrid ${results.length > 1 ? "" : "one"}">${results.map(card).join("")}</div><div class="sfoot">${buy}<button class="b alt full" style="margin-top:8px" data-act="shrine">Done</button></div></div>`;
   }
@@ -625,9 +626,9 @@ function summonHtml(results) {
 }
 
 const ENEMIES = {
-  raider: { name: "Raider", hp: 80, atk: 10 }, dog: { name: "Mutant Hound", hp: 60, atk: 14 }, robot: { name: "Rusted Robot", hp: 130, atk: 9 },
-  sniper: { name: "Sniper", hp: 55, atk: 18 }, boss: { name: "Crimson Mask", hp: 320, atk: 20 },
-  toxic: { name: "Toxic Mutant", hp: 150, atk: 14 }, shade: { name: "Shadow Ninja", hp: 70, atk: 20 }, warlord: { name: "Venom Warlord", hp: 360, atk: 24 },
+  raider: { name: "Raider", hp: 80, atk: 10 }, dog: { name: "Cursed Hound", hp: 60, atk: 14 }, robot: { name: "Karakuri Guard", hp: 130, atk: 9 },
+  sniper: { name: "Masked Archer", hp: 55, atk: 18 }, boss: { name: "Crimson Mask", hp: 320, atk: 20 },
+  toxic: { name: "Venom Oni", hp: 150, atk: 14 }, shade: { name: "Shadow Ninja", hp: 70, atk: 20 }, warlord: { name: "Venom Warlord", hp: 360, atk: 24 },
   violet: { name: "Violet Shadow", hp: 600, atk: 30 },
   frost: { name: "Frost Raider", hp: 110, atk: 17 }, ash: { name: "Ash Soldier", hp: 140, atk: 16 },
   oni: { name: "White Oni", hp: 420, atk: 26 }, mirror: { name: "Miku's Shadow", hp: 480, atk: 30 }, titan: { name: "Iron Colossus II", hp: 640, atk: 24 }, emperor: { name: "Ashen Emperor", hp: 680, atk: 32 },
@@ -722,7 +723,7 @@ const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,3
 const STAGE_POS2 = [[78,92],[45,87],[18,77],[40,68],[76,62],[62,50],[28,47],[14,35],[42,29],[74,24],[56,13],[26,7]];
 const mirrored = p => p.map(([x, y]) => [100 - x, y]);
 const REGIONS = [{ name: "The Wastelands", key: "waste", short: "Wastelands", from: 1, pos: STAGE_POS, note: "Attack the red camps, send heroes to gather from the green spots." },
-                 { name: "The Poison Valley", key: "valley", short: "Valley", from: 13, pos: STAGE_POS2, note: "Toxic mist, mutants and the Violet Shadow's ninjas. His fortress waits at the end." },
+                 { name: "The Poison Valley", key: "valley", short: "Valley", from: 13, pos: STAGE_POS2, note: "Toxic mist, venom oni and the Violet Shadow's ninjas. His fortress waits at the end." },
                  { name: "The Frozen North", key: "snow", short: "North", from: 25, pos: mirrored(STAGE_POS), note: "The ice clan forged the seal here. Something in it has started to whisper." },
                  { name: "The Ashen Throne", key: "ash", short: "Throne", from: 37, pos: mirrored(STAGE_POS2), note: "The old capital, still burning. The Ashen Emperor waits on his throne." }];
 const regionOf = n => REGIONS.filter(r => r.from <= n).pop() || REGIONS[0];
