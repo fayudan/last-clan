@@ -75,8 +75,8 @@ const VFX = (() => {
     },
     // ---- Kagari: Phoenix Awakening ----
     phoenix(c, f, t) {
-      const b = cl(t / 0.3), p = Math.pow(span(t, 0.22, f.hit), 1.5), q = 1 - p, cx = (f.x0 + f.x1) / 2, cy = min(f.y0, f.y1) - 120; if (t >= f.hit) return;
-      const X = q * q * f.x0 + 2 * q * p * cx + p * p * f.x1, Y = q * q * f.y0 + 2 * q * p * cy + p * p * f.y1, ang = Math.atan2(2 * q * (cy - f.y0) + 2 * p * (f.y1 - cy), 2 * q * (cx - f.x0) + 2 * p * (f.x1 - cx)), S = (0.35 + 0.65 * back(b)) * 1.15, fl = sin(t * 15);
+      const b = cl(t / 0.3), p = Math.pow(span(t, 0.22, f.hit), 1.5), q = 1 - p, cx = (f.x0 + f.x1) / 2, z = f.s || 1, cy = min(f.y0, f.y1) - 120 * z; if (t >= f.hit) return;
+      const X = q * q * f.x0 + 2 * q * p * cx + p * p * f.x1, Y = q * q * f.y0 + 2 * q * p * cy + p * p * f.y1, ang = Math.atan2(2 * q * (cy - f.y0) + 2 * p * (f.y1 - cy), 2 * q * (cx - f.x0) + 2 * p * (f.x1 - cx)), S = (0.35 + 0.65 * back(b)) * 1.15 * z, fl = sin(t * 15);
       glow(c, X, Y, 120 * S, "#ff6a1a", 0.5);
       for (const [lag, al] of [[34, 0.3], [0, 1]]) { c.save(); c.globalAlpha = al; c.translate(X - cos(ang) * lag, Y - sin(ang) * lag); c.rotate(ang); c.scale(1, f.dir); c.rotate(0.22); c.scale(1, 1 + fl * 0.13); paint(c, "phoenix", 0, 0, 205 * S, t, { ax: 0.62, ay: 0.6 }); c.restore(); }   // fl beats the wings
       if (B.parts.length < 160) for (let i = 0; i < 2; i++) B.parts.push({ x: X - cos(ang) * 50 + R(f, t * 900 + i) * 20 - 10, y: Y - sin(ang) * 50 + R(f, t * 700 + i) * 20 - 10, vx: -50 * cos(ang), vy: -20, life: 0.55, t: 0, color: i ? "#ffc93c" : "#ff6a1a", r: 2.5, g: -30 });
@@ -163,29 +163,46 @@ const VFX = (() => {
     fireBoom(c, f, t, k) {
       const s = f.s || 1; c.globalAlpha = 1 - k * k; glow(c, f.x, f.y, 70 * s * (1 - k), "#ffb12e", 0.9); c.translate(f.x, f.y); c.rotate((R(f, 1) - 0.5) * 1.4); c.scale(R(f, 2) > 0.5 ? 1 : -1, 1); paint(c, "boom", 0, 0, (44 + 62 * out(k * 1.6)) * s, t, { ay: 0.5 });
     },
-    iceBreak(c, f, t, k) { c.globalAlpha = 1 - k * k; paint(c, "shatter", f.x, f.y, 42 + 46 * out(k * 1.5), t, { ay: 0.5 }); },
+    iceBreak(c, f, t, k) { c.globalAlpha = 1 - k * k; paint(c, "shatter", f.x, f.y, (42 + 46 * out(k * 1.5)) * (f.s || 1), t, { ay: 0.5 }); },
     lightPop(c, f, t, k) { c.globalAlpha = 1 - k * k; glow(c, f.x, f.y, 52 * (1 - k), "#b8f04a"); c.translate(f.x, f.y); c.rotate(k * 0.5); paint(c, "bloom", 0, 0, 36 + 50 * out(k * 1.5), t, { ay: 0.5 }); },
     spark(c, f, t, k) { c.globalAlpha = 1 - k; glow(c, f.x, f.y, 34, f.col); for (let i = 0; i < 6; i++) { const a = f.a + (R(f, i) - 0.5) * 2.4 + (i % 2 ? PI : 0); streak(c, f.x + cos(a) * 22 * out(k), f.y + sin(a) * 22 * out(k), a, 12 * (1 - k) + 3, 2, i % 2 ? "#ffffff" : f.col); } },
     cut(c, f, t) {   // every sword, claw and cleaver swing, in the fighter's colour (f.core: Miku's moon slash)
       swing(c, f.core ? "moon" : tint(f.col), f.x, f.y, 108 * (f.s || 1), f.a ?? -0.5, t, f.dir);
     },
     glint(c, f, t, k) { const r = 20 * sin(k * PI); glow(c, f.x, f.y, r * 1.3, "#ffe9b0", 0.8); streak(c, f.x, f.y, 0.5, r, 1.6, "#ffffff"); streak(c, f.x, f.y, 0.5 + PI / 2, r * 0.6, 1.6, "#ffffff"); },
-    // Miku's three cuts: black ink, a crimson edge and paper white, with the painted moon on top
+    // the heroes' basic attacks: black ink, an edge in the hero's colour (f.col) and paper white
     inkLine(c, f, t) {
       const a = Math.atan2(f.y2 - f.y1, f.x2 - f.x1), L = Math.hypot(f.x2 - f.x1, f.y2 - f.y1) / 2, p = out(t / 0.08), q = 1 - span(t, 0.1, f.dur), x = (f.x1 + f.x2) / 2, y = (f.y1 + f.y2) / 2;
-      streak(c, x, y, a, L * 1.1 * p, 7 * q, "#140d1c"); streak(c, x, y + 2, a, L * 1.02 * p, 4 * q, "#d8283c"); streak(c, x, y, a, L * p, 2 * q, "#fff4d8");
+      streak(c, x, y, a, L * 1.1 * p, 7 * q, "#140d1c"); streak(c, x, y + 2, a, L * 1.02 * p, 4 * q, f.col); streak(c, x, y, a, L * p, 2 * q, "#fff4d8");
     },
     moonHit(c, f, t) {
-      const q = 1 - span(t, 0.08, f.dur); glow(c, f.x, f.y, 46 * f.s * q, "#fff0c0", 0.8); swing(c, "moon", f.x, f.y, 124 * f.s, f.a, t, f.dir);
-      for (let i = 0; i < 6; i++) { const b = R(f, i) * TAU, d = (16 + 46 * R(f, i + 9)) * out(t / 0.2); streak(c, f.x + cos(b) * d, f.y + sin(b) * d, b, 10 * q, 1.8 * q, i % 2 ? "#140d1c" : "#d8283c"); }
+      const q = 1 - span(t, 0.08, f.dur); glow(c, f.x, f.y, 46 * f.s * q, "#fff0c0", 0.8); swing(c, f.col === "#d8283c" ? "moon" : tint(f.col), f.x, f.y, 124 * f.s, f.a, t, f.dir);
+      for (let i = 0; i < 6; i++) { const b = R(f, i) * TAU, d = (16 + 46 * R(f, i + 9)) * out(t / 0.2); streak(c, f.x + cos(b) * d, f.y + sin(b) * d, b, 10 * q, 1.8 * q, i % 2 ? "#140d1c" : f.col); }
     },
     moonFall(c, f, t) {   // the last cut falls from behind the target and breaks on the ground
       const p = out(t / 0.09), q = 1 - span(t, 0.16, f.dur), a = f.dir > 0 ? 1.05 : PI - 1.05, y = f.y - f.h;
-      glow(c, f.x, y, 90 * q, "#fff0c0", 0.7 * (1 - span(t, 0, 0.3))); streak(c, f.x, y, a, 128 * p, 13 * q, "#140d1c"); streak(c, f.x + 3 * f.dir, y, a, 118 * p, 7 * q, "#d8283c"); streak(c, f.x, y, a, 112 * p, 3.4 * q, "#fff4d8");
-      swing(c, "moon", f.x, y, 176, 0.35, t, f.dir);
-      c.translate(f.x, f.y); c.scale(1, 0.34); for (let i = 0; i < 14; i++) { const b = i / 14 * TAU + R(f, i) * 0.4, d = (24 + 62 * R(f, i + 20)) * out(t / 0.22); streak(c, cos(b) * d, sin(b) * d, b, (12 + 16 * R(f, i + 40)) * q, 4.5 * q, i % 3 ? "#140d1c" : "#d8283c"); }
+      glow(c, f.x, y, 90 * q, "#fff0c0", 0.7 * (1 - span(t, 0, 0.3))); streak(c, f.x, y, a, 128 * p, 13 * q, "#140d1c"); streak(c, f.x + 3 * f.dir, y, a, 118 * p, 7 * q, f.col); streak(c, f.x, y, a, 112 * p, 3.4 * q, "#fff4d8");
+      swing(c, f.col === "#d8283c" ? "moon" : tint(f.col), f.x, y, 176, 0.35, t, f.dir);
+      VFX.crack(c, f, t);
     },
-    bash(c, f, t, k) { c.globalAlpha = 1 - k * k; glow(c, f.x, f.y, 60 * (1 - k), f.col); c.translate(f.x, f.y); c.rotate(R(f, 1) * 2); paint(c, "impact", 0, 0, 52 + 50 * out(t / 0.12), t, { ay: 0.5 }); },   // Iwao's shield, Goro's fist
+    // broken ground under the last hit
+    crack(c, f, t) {
+      const q = 1 - span(t, 0.18, f.dur), z = f.s || 1; c.translate(f.x, f.y); c.scale(z, z * 0.34);
+      for (let i = 0; i < 14; i++) { const b = i / 14 * TAU + R(f, i) * 0.4, d = (24 + 62 * R(f, i + 20)) * out(t / 0.22); streak(c, cos(b) * d, sin(b) * d, b, (12 + 16 * R(f, i + 40)) * q, 4.5 * q, i % 3 ? "#140d1c" : f.col); }
+    },
+    // power drawn into one point
+    gather(c, f, t, k) {
+      glow(c, f.x, f.y, 34 * k, f.col, 0.9);
+      for (let i = 0; i < 12; i++) { const a = R(f, i) * TAU, p = cl(k * 1.5 - R(f, i + 20) * 0.5), d = (30 + 34 * R(f, i + 40)) * (1 - p * p); if (p > 0 && p < 1) streak(c, f.x + cos(a) * d, f.y + sin(a) * d, a, 7 * p + 2, 1.6, i % 3 ? f.col : "#fff8e0"); }
+    },
+    // something thrown that lands exactly when f.dur is over, on every screen; f.bow bends its path
+    fly(c, f, t, k) {
+      const x = f.x1 + (f.x2 - f.x1) * k, y = f.y1 + (f.y2 - f.y1) * k - sin(k * PI) * f.bow, a = Math.atan2(f.y2 - f.y1 - cos(k * PI) * PI * f.bow, f.x2 - f.x1);
+      streak(c, x - cos(a) * 26, y - sin(a) * 26, a, 34 * min(1, k * 4), 2.6, f.col || "#fff8e0"); c.translate(x, y); c.rotate(a);
+      if (f.s) c.scale(f.s, f.s);
+      if (f.what === "cres") { VFX.shot.fire(c, f, t); c.rotate(t * 26 * Math.sign(f.bow)); paint(c, "moon", 0, 0, 84, t, { ay: 0.5 }); } else VFX.shot[f.what](c, f, t);
+    },
+    bash(c, f, t, k) { c.globalAlpha = 1 - k * k; glow(c, f.x, f.y, 60 * (1 - k), f.col); c.translate(f.x, f.y); c.rotate(R(f, 1) * 2); paint(c, "impact", 0, 0, (52 + 50 * out(t / 0.12)) * (f.s || 1), t, { ay: 0.5 }); },   // Iwao's shield, Goro's fist
     // ================= skills (30 Ki) =================
     shadowCut(c, f, t) {   // Miku: an X of shadow opens behind the blade
       const q = span(t, 0, f.dur); c.globalAlpha = (1 - q) * 0.8; paint(c, "smoke", f.x, f.y, 70 + 80 * out(q), t, { ay: 0.5 }); c.globalAlpha = 1 - span(t, 0.26, 0.55); glow(c, f.x, f.y, 70, "#8a3cff", 0.5); paint(c, "xcut", f.x, f.y, 70 + 95 * out(t / 0.1), t, { ay: 0.5 });

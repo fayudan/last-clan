@@ -489,8 +489,8 @@ const SHOT_HIT = { fire: ["fireBoom", 0.45], ice: ["iceBreak", 0.4], light: ["li
 function strike(u) {
   const t = u.strikeT; if (!t || t.hp <= 0) return;
   if (u.isHero) u.energy = Math.min(100, u.energy + 25 * u.kiMul);
-  SND.play(u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
-  if (u.proj) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 44 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : u.proj === "kunai" ? 520 : 400, src: u, amt: u.atk });
+  SND.play(u.lunge?.cut ? COMBO[u.kind].snd : u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
+  if (u.proj && !u.lunge?.cut) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 44 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : u.proj === "kunai" ? 520 : 400, src: u, amt: u.atk });
   else { dmg(u, t, u.atk); onHit(u, t); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u) && !u.lunge?.cut) meleeFx(u, t);
     if (u.rel === "renji") { u.cnt = (u.cnt || 0) + 1; if (u.cnt % 2 === 0 && t.hp > 0) after(0.18, () => { if (u.hp > 0 && t.hp > 0) { SND.play("slash"); dmg(u, t, u.atk * u.rv); meleeFx(u, t); } }); } }
 }
@@ -575,36 +575,173 @@ function act(u, t, go) {
   B.cur = null; if (!t) return;
   B.actor = u;
   u.facing = t.x > u.x ? 1 : -1; u.strikeT = t; u.anim = 0;
-  if (!isRanged(u.kind)) u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0, f: u.facing, cut: u.isHero && u.kind === "miku" };
+  const cut = u.isHero && !!COMBO[u.kind]; if (cut || !isRanged(u.kind)) u.lunge = { tx: t.x - u.facing * 36, ty: t.y, t: 0, f: u.facing, cut };
   B.wait = u.lunge?.cut ? CUT_S + 0.05 : 0.85;
 }
 // Miku's basic attack, three cuts: up (the target leaves the ground), a spin through it, a dive that brings it down. Only the dive does damage, so the numbers are those of one blow
 const CUT_S = 1.5, CUT_HIT = 0.94;
-function moonCombo(u, dt) {
-  const L = u.lunge, f = L.f, t = u.strikeT, a = L.t, s = L.t = Math.min(CUT_S, a + dt), at = v => a < v && s >= v, pt = (x, y) => Math.max(0, Math.min(1, (s - x) / (y - x))), out = v => 1 - Math.pow(1 - v, 3);
-  const near = L.tx - f * 6, far = Math.max(26, Math.min(B.W - 26, L.tx + f * 84)), x0 = u.hx - f * 12, z = usc(u), ty = t.y - 36 * usc(t), y1 = L.ty + 1;
-  const mark = (ang, size) => { SND.play("slash"); t.flash = 0.08; t.hurtT = 0.4; t.sq = 0.8; B.hs = Math.max(B.hs || 0, 0.04 / B.speed); addFx({ k: "moonHit", x: t.x, y: ty - (t.hop || 0), dir: u.facing, a: ang, s: size, dur: 0.36 }); };
-  if (!a) { B.cam = { x: (u.hx + t.x) / 2 + f * 20, y: L.ty - 46, k: B.speed > 1 ? 0.1 : 0.2, dur: 1.42 / B.speed, t: 0, hold: 1 }; B.dim = { t: 0, dur: 1.3, a: 0.42, on: new Set(B.units), who: new Set() }; }
-  u.hop = 0; u.facing = f;
-  if (s < 0.24) { L.pz = "crouch"; u.x = u.hx - f * 12 * out(pt(0, 0.2)); u.y = u.hy; u.sq = 0.5 * pt(0.1, 0.24); }
-  else if (s < 0.38) { L.pz = "run"; const k = out(pt(0.24, 0.38)); u.x = x0 + (near - x0) * k; u.y = u.hy + (y1 - u.hy) * k; }
-  else if (s < 0.56) { L.pz = "rise"; u.x = near + f * 5 * out(pt(0.38, 0.5)); u.y = y1; u.hop = 5 * out(pt(0.38, 0.5)); }
-  else if (s < 0.76) { L.pz = "spin"; const k = out(pt(0.56, 0.72)); u.x = near + (far - near) * k; u.y = y1; u.hop = 5 + 30 * k; u.facing = s < 0.64 ? f : -f; }
-  else if (s < CUT_HIT) { L.pz = "dive"; const k = pt(0.82, CUT_HIT); u.facing = -f; u.x = far + (near - f * 12 - far) * k * k; u.y = y1; u.hop = 35 + 26 * out(pt(0.76, 0.84)) - 61 * k * k; }
-  else if (s < 1.12) { L.pz = "land"; u.facing = -f; u.x = near - f * 12 - f * 10 * out(pt(CUT_HIT, 1.12)); u.y = y1; }
-  else if (s < 1.28) { L.pz = "sheath"; u.facing = -f; u.x = near - f * 22; u.y = y1; }
-  else { L.pz = "leap"; const k = pt(1.28, CUT_S); u.x = near - f * 22 + (u.hx - near + f * 22) * k; u.y = y1 + (u.hy - y1) * k; u.hop = Math.sin(k * Math.PI) * 26; }
-  if (dt > 0 && !u.ghosts?.some(g => g.a < 0.035) && (L.pz === "run" || L.pz === "spin" || L.pz === "dive")) (u.ghosts ||= []).push({ x: u.x, y: u.y - u.hop, a: 0, pz: L.pz, f: u.facing });
-  // the target hangs in the air between the first cut and the last; the heavy ones only shake
-  if (t.hp > 0 && s >= 0.4 && s < CUT_HIT) t.hop = (t.boss || t.kind === "colossus" ? 3 : 30) * out(pt(0.4, 0.6)) * (1 - Math.pow(pt(0.84, CUT_HIT), 2)); else t.hop = 0;
-  if (at(0.08)) addFx({ k: "glint", x: u.x - f * 22 * z, y: u.y - 14 * z, dur: 0.18 });
-  if (at(0.26)) addFx({ k: "inkLine", x1: x0 - f * 10, y1: u.hy - 26 * z, x2: near, y2: y1 - 26 * z, dur: 0.3 });
-  if (at(0.4)) mark(-1.2, 0.85);
-  if (at(0.62)) { mark(0.5, 1); addFx({ k: "inkLine", x1: near - f * 30, y1: ty - 26, x2: far + f * 16, y2: ty - 26, dur: 0.28 }); }
-  if (at(0.8)) addFx({ k: "glint", x: u.x + f * 14 * z, y: u.y - u.hop - 66 * z, dur: 0.14 });
-  if (at(CUT_HIT)) { addFx({ k: "moonFall", x: t.x, y: t.y, h: 36 * usc(t), dir: -f, dur: 0.4 }); strike(u); t.kb = 0; B.hs = Math.max(B.hs || 0, 0.11 / B.speed); B.shake = Math.max(B.shake, 0.2); }
-  if (at(1.2)) addFx({ k: "glint", x: u.x - f * 6 * z, y: u.y - 34 * z, dur: 0.16 });
-  if (s >= CUT_S) { u.x = u.hx; u.y = u.hy; u.hop = 0; u.anim = -1; u.lunge = null; }
+// every hero's basic attack: 1.5 s, two light hits for show, then the real one (strike) at CUT_HIT. Each entry moves its hero for one frame.
+// k: s = seconds, at(v) = just passed v, pt(a, b) = 0..1 between two moments, near/far = in front of / behind the target, lift = target's height
+const eOut = v => 1 - Math.pow(1 - v, 3), eIn = v => v * v * v, mix = (a, b, k) => a + (b - a) * k;
+const COMBO = {
+  miku: { snd: "slash", kb: 0, ghosts: ["run", "spin", "dive"], run(u, t, k) {
+    const { s, f, at, pt, z, near, far, y1, ty } = k, x0 = u.hx - f * 12, col = "#d8283c";
+    if (s < 0.24) { k.pz = "crouch"; u.x = mix(u.hx, x0, eOut(pt(0, 0.2))); u.sq = 0.5 * pt(0.1, 0.24); }
+    else if (s < 0.38) { k.pz = "run"; k.go(x0, near, y1, eOut(pt(0.24, 0.38))); }
+    else if (s < 0.56) { k.pz = "rise"; u.x = near + f * 5 * eOut(pt(0.38, 0.5)); u.y = y1; u.hop = 5 * eOut(pt(0.38, 0.5)); }
+    else if (s < 0.76) { k.pz = "spin"; const p = eOut(pt(0.56, 0.72)); u.x = mix(near, far, p); u.y = y1; u.hop = 5 + 30 * p; u.facing = s < 0.64 ? f : -f; }
+    else if (s < CUT_HIT) { k.pz = "dive"; const p = pt(0.82, CUT_HIT); u.facing = -f; u.x = mix(far, near - f * 12, p * p); u.y = y1; u.hop = 35 + 26 * eOut(pt(0.76, 0.84)) - 61 * p * p; }
+    else if (s < 1.12) { k.pz = "land"; u.facing = -f; u.x = near - f * 12 - f * 10 * eOut(pt(CUT_HIT, 1.12)); u.y = y1; }
+    else if (s < 1.28) { k.pz = "sheath"; u.facing = -f; u.x = near - f * 22; u.y = y1; }
+    else { k.pz = "leap"; k.home(near - f * 22, y1, 1.28, 26); }
+    k.lift = 30 * eOut(pt(0.4, 0.6)) * (1 - Math.pow(pt(0.84, CUT_HIT), 2));
+    if (at(0.08)) addFx({ k: "glint", x: u.x - f * 22 * z, y: u.y - 14 * z, dur: 0.18 });
+    if (at(0.26)) addFx({ k: "inkLine", x1: x0 - f * 10, y1: u.hy - 26 * z, x2: near, y2: y1 - 26 * z, col, dur: 0.3 });
+    if (at(0.4)) k.mark("moonHit", { a: -1.2, s: 0.85, col });
+    if (at(0.62)) { k.mark("moonHit", { a: 0.5, s: 1, col }); addFx({ k: "inkLine", x1: near - f * 30, y1: ty - 26, x2: far + f * 16, y2: ty - 26, col, dur: 0.28 }); }
+    if (at(0.8)) addFx({ k: "glint", x: u.x + f * 14 * z, y: u.y - u.hop - 66 * z, dur: 0.14 });
+    if (at(CUT_HIT)) addFx({ k: "moonFall", x: t.x, y: t.y, h: 36 * usc(t), dir: -f, col, dur: 0.4 });
+    if (at(1.2)) addFx({ k: "glint", x: u.x - f * 6 * z, y: u.y - 34 * z, dur: 0.16 });
+  } },
+  // two spins throw two crescents of fire, then the fan comes down and a small phoenix dives
+  kagari: { snd: "fire", kb: 1, ghosts: ["turn"], run(u, t, k) {
+    const { s, f, at, pt, z, ty } = k, x0 = u.hx - f * 10, x1 = u.hx + f * 26, hand = [x1 + f * 26 * z, u.hy - 46 * z];
+    u.x = s < 0.22 ? mix(u.hx, x0, eOut(pt(0, 0.2))) : mix(x0, x1, eOut(pt(0.22, 0.5)));
+    if (s < 0.22) { k.pz = "win"; u.sq = 0.5 * pt(0.1, 0.22); }
+    else if (s < 0.64) { k.pz = "atk"; const p = s < 0.44 ? pt(0.22, 0.36) : pt(0.44, 0.56); u.tw = Math.cos(p * Math.PI * 2); u.hop = 7 * Math.sin(p * Math.PI); }
+    else if (s < 0.82) { k.pz = "ult"; u.hop = 12 * eOut(pt(0.64, 0.8)); }
+    else if (s < 1.22) { k.pz = "atk"; u.hop = 12 * (1 - pt(0.82, 0.9)); u.x = x1 + f * 6 * eOut(pt(0.86, 1)); }
+    else { k.pz = "win"; k.home(x1 + f * 6, u.hy, 1.22, 10); }
+    if (at(0.06)) addFx({ k: "gather", x: x0 - f * 14 * z, y: u.hy - 56 * z, col: "#ff8a2a", dur: 0.26 });
+    for (const [a, i] of [[0.34, 1], [0.54, -1]]) {
+      if (at(a)) { SND.play("shoot"); addFx({ k: "fly", what: "cres", x1: hand[0], y1: hand[1], x2: t.x, y2: ty, bow: 26 * i, dur: 0.15 }); }
+      if (at(a + 0.14)) k.mark("fireBoom", { s: 0.7 });
+    }
+    if (at(0.66)) addFx({ k: "gather", x: x1, y: u.hy - 86 * z, col: "#ffb13b", dur: 0.2 });
+    if (at(0.6)) addFx({ k: "phoenix", x0: x1, y0: u.hy - 92 * z, x1: t.x, y1: ty, dir: f, hit: 0.34, s: 0.55, dur: 0.34 });
+    if (at(CUT_HIT)) { addFx({ k: "firePillar", x: t.x, y: t.y, s: 0.6 * usc(t), dur: 0.55 }); addFx({ k: "crack", x: t.x, y: t.y, col: "#ff7a1e", dur: 0.45 }); addFx({ k: "fireBoom", x: t.x, y: ty, s: 1.1, dur: 0.36 }); }
+  } },
+  // rams with the shield, lifts it over his head and breaks the ground
+  iwao: { snd: "hit", kb: 0, ghosts: ["charge"], run(u, t, k) {
+    const { s, f, at, pt, z, near, y1, ty } = k, x0 = u.hx - f * 14, x = near - f * 16, col = "#3fe0d0";
+    if (s < 0.24) { k.pz = "smash"; u.x = mix(u.hx, x0, eOut(pt(0, 0.2))); u.sq = 0.4 * pt(0.1, 0.24); }
+    else if (s < 0.4) { k.pz = "charge"; k.go(x0, x, y1, pt(0.24, 0.4) ** 1.4); }
+    else if (s < 0.6) { k.pz = "bash"; u.x = x + f * 8 * eOut(pt(0.4, 0.5)); u.y = y1; }
+    else if (s < 0.88) { k.pz = "lift"; u.x = x + f * 8; u.y = y1; u.hop = 7 * eOut(pt(0.62, 0.8)); }
+    else if (s < 1.24) { k.pz = "smash"; u.x = x + f * 8; u.y = y1; u.hop = 7 * (1 - pt(0.88, CUT_HIT)); }
+    else k.home(x + f * 8, y1, 1.24, 12);
+    k.lift = 12 * Math.sin(Math.PI * pt(0.42, 0.6)); k.push = 9 * eOut(pt(0.4, 0.5)) * (1 - pt(1.1, 1.3));
+    if (at(0.27)) addFx({ k: "inkLine", x1: x0, y1: u.hy - 30 * z, x2: x, y2: y1 - 30 * z, col, dur: 0.3 });
+    if (at(0.4)) { k.mark("bash", { col, s: 0.7, dur: 0.26 }, "hit"); B.shake = Math.max(B.shake, 0.16); }
+    if (at(0.76)) addFx({ k: "glint", x: u.x + f * 12 * z, y: u.y - u.hop - 92 * z, dur: 0.16 });
+    if (at(CUT_HIT)) { SND.play("taiko"); addFx({ k: "stomp", x: t.x - f * 12, y: t.y, dur: 0.7 }); addFx({ k: "crack", x: t.x - f * 12, y: t.y, col, s: 1.5, dur: 0.6 }); addFx({ k: "bash", x: t.x, y: ty, col, s: 0.8, dur: 0.3 }); B.shake = Math.max(B.shake, 0.34); }
+  } },
+  // gathers fireflies, sends three lights one after another, and a flower of light opens under the target
+  hotaru: { snd: "shoot", kb: 0.6, ghosts: [], run(u, t, k) {
+    const { s, f, at, pt, z, ty } = k, col = "#b8f04a", hx = u.hx + f * 24 * z, hy = u.hy - 52 * z;
+    k.pz = s < 0.3 ? "ult" : s < 0.68 ? "atk" : s < 1.1 ? "ult" : "win"; u.hop = 9 * eOut(pt(0.04, 0.3)) * (1 - pt(1.24, CUT_S)) + 1.5 * Math.sin(s * 9) * pt(0, 0.3) * (1 - pt(1.2, 1.4));
+    u.x = u.hx + f * 8 * eOut(pt(0.3, 0.44)) * (1 - pt(1.24, CUT_S));
+    k.lift = 16 * eOut(pt(0.66, 0.88)) * (1 - pt(0.88, CUT_HIT));
+    if (at(0.03)) addFx({ k: "gather", x: u.hx, y: u.hy - 50 * z, col, dur: 0.3 });
+    for (const [a, bow] of [[0.32, 44], [0.42, -30], [0.52, 60]]) {
+      if (at(a)) { SND.play("shoot"); addFx({ k: "fly", what: "light", x1: hx, y1: hy, x2: t.x, y2: ty, bow, dur: 0.17 }); }
+      if (at(a + 0.16)) k.mark("lightPop", {}, null);
+    }
+    if (at(0.7)) addFx({ k: "gather", x: t.x, y: t.y - 6, col, dur: 0.24 });
+    if (at(0.8)) addFx({ k: "lotus", x: t.x, y: t.y, dur: 0.72, under: 1 });
+    if (at(CUT_HIT)) { SND.play("heal"); addFx({ k: "lightPillar", x: t.x, y: t.y, dur: 0.5 }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.45 }); addFx({ k: "lightPop", x: t.x, y: ty, dur: 0.4 }); }
+  } },
+  // throws a kunai, appears beside it, cuts upwards and lets the lightning fall behind his back
+  shiden: { snd: "slash", kb: 0, ghosts: ["rise", "atk"], run(u, t, k) {
+    const { s, f, at, pt, z, near, far, y1, ty } = k, col = "#9a5aff";
+    if (s < 0.14) { k.pz = "crouch"; u.x = u.hx - f * 8 * eOut(pt(0, 0.12)); u.sq = 0.4 * pt(0.04, 0.14); }
+    else if (s < 0.4) { k.pz = "throw"; u.x = u.hx - f * 8 + f * 12 * eOut(pt(0.14, 0.22)); k.fade = 1 - pt(0.34, 0.4); }
+    else if (s < 0.52) { k.pz = "crouch"; u.x = far; u.y = y1; u.facing = -f; k.fade = pt(0.4, 0.45); }
+    else if (s < 0.78) { k.pz = "rise"; const p = eOut(pt(0.52, 0.7)); u.x = mix(far, behind(t, f, 14), p); u.y = y1; u.facing = -f; u.hop = 34 * p; }
+    else if (s < 0.88) { k.pz = "atk"; const p = pt(0.78, 0.88); u.x = mix(behind(t, f, 14), near - f * 22, p); u.y = y1; u.facing = -f; u.hop = 34 * (1 - p * p); }
+    else if (s < 1.28) { k.pz = "done"; u.x = near - f * 22 - f * 8 * eOut(pt(0.88, 1)); u.y = y1; u.facing = -f; k.fade = 1 - pt(1.2, 1.28); }
+    else { k.pz = "crouch"; k.fade = pt(1.28, 1.36); }
+    k.lift = 32 * eOut(pt(0.54, 0.68)) * (1 - Math.pow(pt(0.84, CUT_HIT), 2));
+    if (at(0.16)) { SND.play("shoot"); addFx({ k: "fly", what: "kunai", x1: u.x + f * 34 * z, y1: u.hy - 46 * z, x2: t.x, y2: ty, bow: 0, dur: 0.17 }); }
+    if (at(0.32)) k.mark("spark", { col: "#b07aff", a: 0, dur: 0.28 }, null);
+    if (at(0.36) || at(1.22)) addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.36 });
+    if (at(0.4)) addFx({ k: "vanish", x: far, y: y1, dur: 0.2 });
+    if (at(1.28)) addFx({ k: "vanish", x: u.hx, y: u.hy, dur: 0.3 });
+    if (at(0.55)) { k.mark("moonHit", { a: -1.2, s: 0.95, col }); addFx({ k: "arc", x1: far, y1: y1 - 10, x2: t.x, y2: ty - 20, dur: 0.24 }); }
+    if (at(0.8)) addFx({ k: "inkLine", x1: behind(t, f, 40), y1: ty - 34, x2: near - f * 40, y2: y1 - 16, col, dur: 0.3 });
+    if (at(CUT_HIT)) { SND.play("bolt"); addFx({ k: "strike", x: t.x, y: t.y, dur: 0.5 }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.45 }); }
+  } },
+  // passes through twice like the wind, then comes down spinning
+  renji: { snd: "slash", kb: 0, ghosts: ["run", "pass", "wheel"], run(u, t, k) {
+    const { s, f, at, pt, z, near, far, y1, ty } = k, x0 = u.hx - f * 14, a = near - f * 26, b = far + f * 6, col = "#58c4ee";
+    if (s < 0.2) { k.pz = "land"; u.x = mix(u.hx, x0, eOut(pt(0, 0.16))); u.sq = 0.5 * pt(0.08, 0.2); }
+    else if (s < 0.3) { k.pz = "run"; k.go(x0, near, y1, pt(0.2, 0.3)); }
+    else if (s < 0.46) { k.pz = "pass"; u.x = mix(near, b, eOut(pt(0.3, 0.42))); u.y = y1; }
+    else if (s < 0.6) { k.pz = "pass"; u.facing = -f; u.x = mix(b, a, eOut(pt(0.46, 0.58))); u.y = y1; }
+    else if (s < CUT_HIT) { k.pz = "wheel"; const p = pt(0.6, 0.8), q = pt(0.8, CUT_HIT); u.x = mix(a, t.x - f * 12, eOut(p)); u.y = y1; u.hop = 74 * eOut(p) * (1 - q * q); u.rot = (p * 1.2 + q * 1.8) * Math.PI * 2; }
+    else if (s < 1.22) { k.pz = "land"; u.x = t.x - f * 34; u.y = y1; }
+    else { k.pz = "run"; u.facing = -f; k.home(t.x - f * 34, y1, 1.22, 0, 1); }
+    k.lift = 16 * eOut(pt(0.3, 0.42)) + 14 * eOut(pt(0.5, 0.62)); k.lift *= 1 - Math.pow(pt(0.84, CUT_HIT), 2);
+    if (at(0.22)) addFx({ k: "dash", x1: x0, y1: u.hy - 34 * z, x2: b, y2: y1 - 34 * z, dur: 0.34 });
+    if (at(0.32)) k.mark("moonHit", { a: 0.4, s: 0.85, col });
+    if (at(0.48)) { k.mark("moonHit", { a: -0.7, s: 0.95, col }); addFx({ k: "inkLine", x1: b, y1: ty - 20, x2: a, y2: ty - 20, col, dur: 0.3 }); }
+    if (at(0.66)) addFx({ k: "gather", x: t.x - f * 12, y: y1 - 110, col, dur: 0.2 });
+    if (at(CUT_HIT)) { addFx({ k: "moonFall", x: t.x, y: t.y, h: 36 * usc(t), dir: f, col, dur: 0.4 }); addFx({ k: "gale", x: t.x, y: t.y - 20, a: 0.2, dir: f, dur: 0.35 }); }
+  } },
+  // skates in, spikes follow her hand over the ground, then she throws an ice lance
+  yuki: { snd: "ice", kb: 0.8, ghosts: ["glide", "twirl"], run(u, t, k) {
+    const { s, f, at, pt, z, ty } = k, d = Math.abs(t.x - u.hx), m = u.hx + f * d * 0.3, yy = mix(u.hy, t.y, 0.3);
+    if (s < 0.14) { k.pz = "glide"; u.x = u.hx - f * 10 * eOut(pt(0, 0.14)); }
+    else if (s < 0.46) { k.pz = "glide"; k.go(u.hx - f * 10, m, yy, eOut(pt(0.14, 0.44))); }
+    else if (s < 0.64) { k.pz = "twirl"; u.x = m; u.y = yy; u.tw = Math.cos(pt(0.46, 0.64) * Math.PI * 2); u.hop = 16 * Math.sin(Math.PI * pt(0.46, 0.66)); }
+    else if (s < 0.8) { k.pz = "aim"; u.x = m - f * 8 * eOut(pt(0.64, 0.78)); u.y = yy; }
+    else if (s < 1.2) { k.pz = "cast"; u.x = m + f * 8 * eOut(pt(0.8, 0.9)); u.y = yy; }
+    else { k.pz = "twirl"; k.home(m + f * 8, yy, 1.2, 14); }
+    k.lift = 20 * eOut(pt(0.5, 0.64)) * (1 - pt(0.88, CUT_HIT));
+    for (let i = 0; i < 3; i++) if (at(0.28 + i * 0.07)) addFx({ k: "iceSpikes", x: mix(m, t.x, 0.35 + i * 0.22), y: mix(yy, t.y, 0.35 + i * 0.22), s: 0.32 + i * 0.1, dur: 0.6 });
+    if (at(0.5)) { k.mark("iceBreak", {}, "ice"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: 0.5, dur: 0.55 }); }
+    if (at(0.66)) addFx({ k: "glint", x: m + f * 20 * z, y: yy - 78 * z, dur: 0.16 });
+    if (at(0.81)) { SND.play("shoot"); addFx({ k: "fly", what: "lance", x1: m + f * 30 * z, y1: yy - 58 * z, x2: t.x, y2: ty, bow: 0, dur: 0.13 }); }
+    if (at(CUT_HIT)) { addFx({ k: "iceBreak", x: t.x, y: ty, s: 1.15, dur: 0.42 }); addFx({ k: "crack", x: t.x, y: t.y, col: "#6cd0ff", dur: 0.5 }); addFx({ k: "inkLine", x1: t.x - f * 50, y1: ty - 8, x2: t.x + f * 60, y2: ty + 10, col: "#6cd0ff", dur: 0.3 }); }
+  } },
+  // jab, uppercut, then the rocket arm meets the target in the air
+  goro: { snd: "hit", kb: 1.4, ghosts: ["wind", "upper"], run(u, t, k) {
+    const { s, f, at, pt, z, near, y1, ty } = k, x0 = u.hx - f * 14, x = near - f * 12, b = near - f * 34, col = "#ff9a3a";
+    if (s < 0.2) { k.pz = "wind"; u.x = mix(u.hx, x0, eOut(pt(0, 0.18))); u.sq = 0.4 * pt(0.08, 0.2); }
+    else if (s < 0.31) { k.pz = "wind"; k.go(x0, x, y1, eOut(pt(0.2, 0.31))); }
+    else if (s < 0.46) { k.pz = "jab"; u.x = x + f * 6 * eOut(pt(0.31, 0.38)); u.y = y1; }
+    else if (s < 0.64) { k.pz = "upper"; u.x = x + f * 10; u.y = y1; u.hop = 20 * Math.sin(Math.PI * pt(0.46, 0.64)); }
+    else if (s < 0.86) { k.pz = "wind"; u.x = mix(x + f * 10, b, eOut(pt(0.64, 0.78))); u.y = y1; u.sq = 0.5 * pt(0.72, 0.86); }
+    else if (s < 1.22) { k.pz = "rocket"; u.x = b + f * 20 * eOut(pt(0.86, CUT_HIT)) - f * 8 * eOut(pt(CUT_HIT, 1.1)); u.y = y1; u.hop = 5 * (1 - pt(CUT_HIT, 1.02)) * pt(0.86, CUT_HIT); }
+    else k.home(b + f * 12, y1, 1.22, 14);
+    k.lift = 42 * eOut(pt(0.48, 0.66)) * (1 - 0.6 * pt(0.72, CUT_HIT) ** 2) * (1 - eIn(pt(0.98, 1.12)));
+    if (at(0.32)) { k.mark("bash", { col, s: 0.6, dur: 0.22 }, "hit"); }
+    if (at(0.49)) { k.mark("bash", { col, s: 0.75, dur: 0.26 }, "hit"); addFx({ k: "inkLine", x1: t.x - f * 8, y1: y1, x2: t.x + f * 4, y2: y1 - 110, col, dur: 0.3 }); B.shake = Math.max(B.shake, 0.12); }
+    if (at(0.68)) { SND.play("fire"); addFx({ k: "gather", x: b - f * 30 * z, y: y1 - 44 * z, col: "#ff7a1e", dur: 0.2 }); }
+    if (at(0.86)) addFx({ k: "fly", what: "fist", s: 0.6, x1: b + f * 46, y1: y1 - 48 * z, x2: t.x - f * 8, y2: ty - 16, bow: 0, dur: 0.09 });
+    if (at(CUT_HIT)) { const y = ty - (t.hop || 0); SND.play("fire"); addFx({ k: "fireBoom", x: t.x, y, s: 1.35, dur: 0.42 }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.45 }); B.shake = Math.max(B.shake, 0.3); }
+  } },
+};
+const behind = (t, f, d) => t.x + f * d;   // d behind the target
+function combo(u, dt) {
+  const G = u.lunge, C = COMBO[u.kind], f = G.f, t = u.strikeT, a = G.t, s = G.t = Math.min(CUT_S, a + dt), pt = (x, y) => Math.max(0, Math.min(1, (s - x) / (y - x)));
+  const near = G.tx - f * 6, y1 = G.ty + 1, ty = t.y - 36 * usc(t), big = t.boss || t.kind === "colossus";
+  if (!a) {   // zoom in, but only as far as both fighters stay on the screen
+    const l = Math.min(u.hx, t.x), h = Math.max(u.hx, t.x), z = Math.min(B.speed > 1 ? 0.1 : 0.2, (B.W - 68) / (h - l) - 1);
+    if (z > 0.02) B.cam = { x: Math.max((h * (1 + z) - B.W + 34) / z, Math.min((l * (1 + z) - 34) / z, (u.hx + t.x) / 2 + f * 20)), y: G.ty - 46, k: z, dur: 1.42 / B.speed, t: 0, hold: 1 };
+    B.dim = { t: 0, dur: 1.3, a: 0.42, on: new Set(B.units), who: new Set() };
+  }
+  u.x = u.hx; u.y = u.hy; u.hop = u.rot = 0; u.tw = 1; u.facing = f;
+  const k = { s, f, pt, z: usc(u), near, far: Math.max(26, Math.min(B.W - 26, G.tx + f * 84)), y1, ty, at: v => a < v && s >= v, pz: null, lift: 0, push: 0, fade: 1,
+    go(from, to, y, p) { u.x = mix(from, to, p); u.y = mix(u.hy, y, p); },
+    home(x, y, from, hop, back) { const p = pt(from, CUT_S); u.x = mix(x, u.hx, back ? eOut(p) : p); u.y = mix(y, u.hy, p); u.hop = Math.sin(p * Math.PI) * hop; },
+    mark(fx, o, snd = "slash") { if (snd) SND.play(snd); t.flash = 0.08; t.hurtT = 0.4; t.sq = 0.8; B.hs = Math.max(B.hs || 0, 0.04 / B.speed); addFx({ k: fx, x: t.x, y: ty - (t.hop || 0), dir: u.facing, dur: 0.36, ...o }); } };
+  C.run(u, t, k); G.pz = k.pz; u.fade = k.fade;
+  if (k.at(CUT_HIT)) { strike(u); t.kb = C.kb; B.hs = Math.max(B.hs || 0, 0.11 / B.speed); B.shake = Math.max(B.shake, 0.2); }
+  // the target hangs in the air between the hits; the heavy ones only shake
+  t.hop = t.hp > 0 ? k.lift * (big ? 0.1 : 1) : 0; t.push = t.hp > 0 && !big ? k.push * f : 0;
+  if (dt > 0 && !u.ghosts?.some(g => g.a < 0.035) && (C.ghosts.includes(k.pz) || C.ghosts.includes("turn") && u.tw < 0.9)) (u.ghosts ||= []).push({ x: u.x, y: u.y - u.hop, a: 0, pz: k.pz, f: u.facing * u.tw, rot: u.rot });
+  if (s >= CUT_S) { u.x = u.hx; u.y = u.hy; u.hop = u.rot = t.hop = t.push = 0; u.tw = u.fade = 1; u.facing = f; u.anim = -1; u.lunge = null; }
 }
 function updUnit(u, dt) {
   u.t += dt;
@@ -616,12 +753,12 @@ function updUnit(u, dt) {
   if (u.lag === undefined || u.hp >= u.lag) { u.lag = u.hp; u.lagT = 0; } else if ((u.lagT += dt) > 0.35) u.lag = Math.max(u.hp, u.lag - u.maxHp * 0.9 * dt);
   if (u.hp <= 0) {   // dissolve upward into motes of its element
     if (dt > 0 && u.deadT < 0.55) for (let i = 0; i < 2; i++) B.parts.push({ x: u.x + (Math.random() - 0.5) * 26 * usc(u), y: u.y - Math.random() * 64 * usc(u), vx: (Math.random() - 0.5) * 24, vy: -30 - Math.random() * 50, life: 0.8, t: 0, color: ELEM[ELEM_OF[u.kind]]?.col || "#e8e8f0", r: 1 + Math.random() * 1.8, g: -40 });
-    u.deadT += dt; return;
+    u.deadT += dt; if (u.lunge?.cut) { u.strikeT.hop = u.strikeT.push = 0; u.lunge = null; } return;   // killed by its own hit coming back
   }
   if (u.flash > 0) u.flash -= dt;
   if (u.kb > 0) u.kb -= dt * 4;
   if (u.anim >= 0 && !u.lunge?.cut) { const pr = u.anim; u.anim += dt / 0.45; if (pr < 0.5 && u.anim >= 0.5) strike(u); if (u.anim >= 1) u.anim = -1; }
-  if (u.lunge?.cut) moonCombo(u, dt);
+  if (u.lunge?.cut) combo(u, dt);
   else if (u.lunge) {
     // wind up (step back and crouch), dash in leaving afterimages, hold for the hit, hop home
     const L = u.lunge; L.t += dt / 0.5; const p = Math.min(1, L.t);
@@ -682,6 +819,7 @@ function updateBattle(dt) {
 }
 
 // which drawn pose a hero shows right now (null = the standing sprite)
+const turn = (c, a) => { c.translate(0, -32); c.rotate(a); c.translate(0, 32); };   // somersault round the body
 const heroPose = u => !u.isHero || u.hp <= 0 ? null : B.over && B.win && u.side === "p" ? "win" : u.pz ? u.pz : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
   : u.lunge?.cut ? u.lunge.pz : u.anim >= 0.18 && u.anim < 0.85 ? "atk" : u.hurtT > 0 ? "hurt" : null;
 // the painted background, scaled to the screen once: scaling it every frame halves the frame rate on a big screen
@@ -730,15 +868,15 @@ function drawBattle() {
   for (const f of B.fx) if (f.under) { c.save(); VFX[f.k](c, f, f.t, f.t / f.dur); c.restore(); }
   for (const u of B.units) if (u.overdrive && u.hp > 0) VFX.aura(c, u, u.t);
   for (const u of B.units) if (u.ghosts) for (const g of u.ghosts) {
-    c.save(); c.globalAlpha = 0.35 * (1 - g.a / 0.2); c.translate(g.x, g.y); c.scale((g.f || u.facing) * usc(u), usc(u));
+    c.save(); c.globalAlpha = 0.35 * (1 - g.a / 0.2); c.translate(g.x, g.y); if (g.rot) turn(c, g.rot * u.facing); c.scale((g.f || u.facing) * usc(u), usc(u));
     ART.unit(c, u.art || u.kind, { t: u.t, walk: false, atk: u.anim, pose: g.pz || heroPose(u) || "atk" }); c.restore();
   }
   for (const u of [...B.units].sort((a, b) => a.y - b.y)) {
     if (u.hp <= 0 && u.deadT > 0.6) continue;
     const hop = B.over && B.win && u.side === "p" && u.hp > 0 ? Math.abs(Math.sin(B.endT * 7 + u.cell)) * 16 : u.hop || 0;   // victory hops, jumps and launches
     const sc = usc(u), st = B.st[u.side], el = ELEM[ELEM_OF[u.kind]];
-    c.save(); c.translate(u.x + (u.kb > 0 ? u.kbDir * 10 * u.kb : 0), u.y - hop);
-    c.globalAlpha = u.hp <= 0 ? Math.max(0, 1 - u.deadT / 0.6) : 1;
+    c.save(); c.translate(u.x + (u.push || 0) + (u.kb > 0 ? u.kbDir * 10 * u.kb : 0), u.y - hop);
+    c.globalAlpha = u.hp <= 0 ? Math.max(0, 1 - u.deadT / 0.6) : u.fade ?? 1;
     c.translate(0, hop);   // the shadow stays on the ground
     const sg = c.createRadialGradient(0, 0, 1, 0, 0, 17 * sc); sg.addColorStop(0, u.side === "e" && u.isHero ? "#e8483a88" : "#000000a0"); sg.addColorStop(1, "#0000");
     c.fillStyle = sg; c.beginPath(); c.ellipse(0, 0, 17 * sc, 6 * sc, 0, 0, ART.TAU); c.fill();
@@ -748,7 +886,8 @@ function drawBattle() {
     c.save();
     // dying: flare white and swell while fading out; alive: breathe when idle, squash when hit
     const sq = Math.max(0, u.sq || 0) * 0.1, br = u.hp > 0 && u.anim < 0 && !u.walk ? 1 + 0.018 * Math.sin(u.t * 2.4 + u.x) : 1, die = u.hp <= 0 ? 1 + u.deadT * 0.4 : 1;
-    c.scale(u.facing * sc * (1 + sq) * die, sc * (1 - sq) * br * die);
+    if (u.rot) turn(c, u.rot * u.facing);
+    c.scale(u.facing * sc * (1 + sq) * die * (u.lunge?.cut ? u.tw ?? 1 : 1), sc * (1 - sq) * br * die);
     if (u.hp <= 0) c.filter = "brightness(3)"; else if (u.flash > 0) c.filter = "brightness(2.2)"; else if (B.dim && !B.dim.on.has(u)) c.filter = "brightness(0.45)";
     ART.unit(c, u.art || u.kind, { t: u.t, walk: u.walk, atk: u.anim, glow: u.kind === "miku" && st.seal > 0, pose: heroPose(u) });
     c.filter = "none";
