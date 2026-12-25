@@ -52,7 +52,7 @@ function pcKey(k) {
 // the weakest enemy in reach
 const aiPick = u => validTargets(u).reduce((a, b) => !a || b.hp < a.hp ? b : a, null);
 addEventListener("keydown", e => {
-  if (!isPC() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (!isPC() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.type === "range" && e.key === "Escape")) return;
   // Enter on a button reached with Tab keeps its normal meaning
   if (e.key === "Enter" && e.target.tagName === "BUTTON" && e.target.matches(":focus-visible") && e.target.id !== "splash") return;
   if (pcKey(e.key.length === 1 ? e.key.toLowerCase() : e.key)) e.preventDefault();

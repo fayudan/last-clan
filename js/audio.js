@@ -14,7 +14,9 @@ const SND = (() => {
     applyOpts(); start(1.2); loadFx();
   }
   ["pointerdown", "touchstart", "keydown"].forEach(e => addEventListener(e, init, { passive: true }));
-  function applyOpts() { if (!ac) return; sfxBus.gain.value = opts().sfx ? 1 : 0; musBus.gain.value = opts().music ? 0.32 : 0; }
+  // 0 to 100 from the settings; 80 is the level the sounds were mixed for, squared because ears are not linear
+  const vol = k => opts()[k] ? Math.pow((opts()[k + "Vol"] ?? 80) / 80, 2) : 0;
+  function applyOpts() { if (!ac) return; sfxBus.gain.value = vol("sfx"); musBus.gain.value = 0.32 * vol("music"); }
 
   function tone(f, dur, { type = "sine", vol = 0.3, slide = 0, t = 0, bus = sfxBus, attack = 0.005 } = {}) {
     const t0 = ac.currentTime + t, o = ac.createOscillator(), g = ac.createGain();
@@ -93,6 +95,6 @@ const SND = (() => {
     track = name; start(1.2);
   }
   document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });   // no sound from a hidden game
-  return { play, music, applyOpts, init, get now() { return cur && { name: cur.name, at: pos(), end: cur.end, state: ac.state }; } };
+  return { play, music, applyOpts, init, get level() { return ac && { sfx: sfxBus.gain.value, music: musBus.gain.value }; }, get now() { return cur && { name: cur.name, at: pos(), end: cur.end, state: ac.state }; } };
 })();
 

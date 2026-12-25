@@ -494,7 +494,7 @@ const ACT = {
   testoff() { testMode(false); toast("Welcome back to your real save"); },
   settings() {
     taps = 0;
-    openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"], ["scenes", "Ultimate scenes"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}</span><i></i></button>`).join("")}${window.desktop ? `<button role="switch" aria-checked="${desktop.isFull()}" data-act="dfull"><span>Full screen (F11)</span><i></i></button>` : ""}</div>
+    openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"], ["scenes", "Ultimate scenes"]].map(([k, t]) => `<button role="switch" aria-checked="${!!S.opts[k]}" data-act="opt" data-arg="${k}"><span>${t}${k === "scenes" ? "" : ` <small>${S.opts[k + "Vol"] ?? 80}%</small>`}</span><i></i></button>${k === "scenes" ? "" : `<input class="vol" type="range" min="0" max="100" step="5" value="${S.opts[k + "Vol"] ?? 80}" style="--v:${S.opts[k + "Vol"] ?? 80}%" data-vol="${k}" aria-label="${t} volume">`}`).join("")}${window.desktop ? `<button role="switch" aria-checked="${desktop.isFull()}" data-act="dfull"><span>Full screen (F11)</span><i></i></button>` : ""}</div>
       ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>Move to another device</span></button>`}
       ${window.desktop ? `<button class="b alt upb" data-act="dquit"><span>Quit game</span></button>` : ""}
       <button class="rst" data-act="resetask">Delete all progress</button>${inTest() ? "" : `<button class="rst" style="margin-top:4px" data-act="delask">Delete account</button>`}`);
@@ -530,5 +530,12 @@ const ACT = {
   reset() { if (store) { store.removeItem(SAVE_KEY); store.removeItem(BAK_KEY); } S = newState(); fillNodes(); closeSheet(); render(); intro(); },
   bdone() { SND.music("base"); const post = B && B.post, arena = B && (B.mode === "arena" || B.mode === "pvp"), exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
 };
+// volume sliders: heard while dragging, saved on release; moving one also turns its sound on
+document.addEventListener("input", e => {
+  const k = e.target.dataset.vol; if (!k) return; const v = +e.target.value, b = e.target.previousElementSibling;
+  S.opts[k + "Vol"] = v; S.opts[k] = true; SND.init(); SND.applyOpts();
+  e.target.style.setProperty("--v", v + "%"); b.setAttribute("aria-checked", "true"); b.querySelector("small").textContent = v + "%";
+});
+document.addEventListener("change", e => { if (!e.target.dataset.vol) return; if (e.target.dataset.vol === "sfx") SND.play("coin"); save(); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled) return; SND.play("click"); ACT[b.dataset.act](b.dataset.arg); });
 
