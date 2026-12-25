@@ -60,6 +60,7 @@ const VFX = (() => {
   function rise(c, k, x, y, h, p, o) { c.save(); c.beginPath(); c.rect(x - h * 2, y - h * 2, h * 4, h * 2 + 6); c.clip(); paint(c, k, x, y + 6 + h * (1 - p), h, 0, o); c.restore(); }
 
   return {
+    pics: Object.values(FX),
     glow,
     // ---- Miku: Seal Awakening ----
     seal(c, f, t) {   // the Kurogane seal burning on the ground

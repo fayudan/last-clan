@@ -24,7 +24,7 @@ function frame(now) {
 }; img.src = ART.portrait("miku"); })();
 
 // Çevrimdışı çalışma (yalnızca HTTPS sitede)
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") ONLINE.loaded.then(() => navigator.serviceWorker.register("sw.js")).catch(() => {});   // it downloads everything again for later visits, so not before the first pictures are in
 
 setHTML($("tabs"), $("tabs").innerHTML);
 load();

@@ -473,6 +473,7 @@ const ART = (() => {
   }
 
   const ahead = kind => { const im = IMG[kind], s = SPRITE[kind]; return im && s && im.naturalHeight ? s[1] * im.naturalWidth / im.naturalHeight * (1 - s[0]) : 0; };   // how far a sprite reaches in front of its feet
-  return { ahead, BG, BIMG, chibi, unit, portrait, SCALE, PAL, rr, TAU, shade, glowDot };
+  const pics = [IMG, BG, BIMG, CHIBI, ...Object.values(PIMG)].flatMap(o => Object.values(o));   // the splash waits for these
+  return { pics, ahead, BG, BIMG, chibi, unit, portrait, SCALE, PAL, rr, TAU, shade, glowDot };
 })();
 

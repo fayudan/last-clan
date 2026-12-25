@@ -399,6 +399,8 @@
   .strio img { position: absolute; bottom: 25%; left: 50%; height: 56%; transform: translateX(-50%); filter: drop-shadow(0 8px 16px #000a); } .strio img:nth-child(1) { left: 16%; height: 50%; } .strio img:nth-child(2) { left: 84%; height: 54%; }
   #splash::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, #0f0e0c 42%); }
   .slogo, .stap { position: absolute; z-index: 1; left: 0; right: 0; text-align: center; } .slogo { bottom: 17%; font-size: clamp(52px, 17vw, 96px); line-height: 1; font-weight: 800; color: var(--champ); text-shadow: 0 2px 0 #3b2808, 0 4px 20px #000; } .stap { bottom: 9%; font-size: 16px; font-weight: 500; }
+  .sload { position: absolute; z-index: 1; left: 50%; bottom: calc(9% - 24px); width: min(240px, 60%); height: 12px; margin-left: calc(min(240px, 60%) / -2); padding: 2px; box-sizing: border-box; border-radius: 6px; background: #ffffff2e; overflow: hidden; } .sload[hidden] { display: none; }
+  .sload i { display: block; height: 100%; border-radius: 4px; background: var(--champ); transform: scaleX(0); transform-origin: left; transition: transform .2s; }
 
   /* base: buttons float in the sky above the castle */
   .vhud { align-items: center; gap: 8px; top: 12px; left: 12px; right: 12px; } .vhud .b { min-height: 40px; background: #0f0e0ca8; } .vhud span { font-size: 12px; text-align: right; text-shadow: 0 1px 3px #000; }

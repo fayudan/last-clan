@@ -20,7 +20,14 @@ const ONLINE = (() => {
   // ---- the full-screen panel: name, connection, waiting for a rival ----
   const panel = html => { setHTML(net, `<div class="ncard">${html}</div>`); net.hidden = false; };
   const unpanel = () => { net.hidden = true; net.innerHTML = ""; };
-  const setState = s => { state = s; const t = document.querySelector(".stap"); if (t) t.textContent = pcWords(s === "connecting" ? "Connecting…" : s === "down" ? "No connection. Tap to try again" : "Tap to start"); };
+  const setState = s => { state = s; const t = document.querySelector(".stap"); if (!t) return;
+    const wait = s === "ready" && got < pics.length; t.textContent = pcWords(s === "connecting" ? "Connecting…" : s === "down" ? "No connection. Tap to try again" : wait ? `Loading ${Math.floor(got / pics.length * 100)}%` : "Tap to start");
+    const b = document.querySelector(".sload"); b.hidden = !wait; b.firstChild.style.transform = `scaleX(${got / pics.length})`; };
+  // the splash waits for the battle pictures, or a first fight would start without poses and effects
+  const pics = [...ART.pics, ...VFX.pics, VBG]; let got = 0, quiet = 0, allIn; const loaded = new Promise(r => { allIn = r; });
+  const count = () => { quiet = 0; if (got < pics.length && ++got === pics.length) allIn(); setState(state); };
+  for (const p of pics) if (p.complete) count(); else { p.addEventListener("load", count); p.addEventListener("error", count); }
+  const stall = setInterval(() => { if (got >= pics.length) clearInterval(stall); else if (++quiet > 12) { got = pics.length - 1; count(); } }, 1000);   // nothing arrived for 12 s: play with what is here
 
   // ---- account and save ----
   function takeSave(raw) {
@@ -84,7 +91,7 @@ const ONLINE = (() => {
     if (r.status === 401) return "This is not a valid code"; if (r.status !== 200) return "No connection. Try again"; if (r.save && !takeSave(r.save)) return "This save could not be opened";
     acc = { ...a, name: r.name, rev: r.rev }; sent = r.save || ""; keep(); return "";
   }
-  const start = done => { if (state === "down") { boot(); return false; } if (state !== "ready") return false; if (!acc) { askName(done); return false; } return true; };
+  const start = done => { if (state === "down") { boot(); return false; } if (state !== "ready" || got < pics.length) return false; if (!acc) { askName(done); return false; } return true; };
 
   // ---- the Arena sheet: team, rivals, ranking ----
   const mine = () => { const P = S.pvp ||= { team: [], cell: {}, date: "", paid: 0 }; P.team = P.team.filter(id => HEROES[id]).slice(0, PVP.team);
@@ -202,5 +209,5 @@ const ONLINE = (() => {
     pfind() { enter("rank"); }, pfriend: friend,
   });
   boot();
-  return { remove, start, html, open() { sel = null; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
+  return { loaded, remove, start, html, open() { sel = null; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
 })();
