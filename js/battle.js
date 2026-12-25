@@ -977,7 +977,7 @@ function drawBattle() {
     c.strokeStyle = "#ffc93c"; c.lineWidth = 3; c.beginPath(); c.ellipse(B.cur.hx, B.cur.hy, 30, 11, 0, 0, ART.TAU); c.stroke();
     c.strokeStyle = `rgba(226,58,78,${0.55 + 0.45 * Math.sin(B.time * 6)})`; for (const t of validTargets(B.cur)) { c.beginPath(); c.ellipse(t.hx, t.hy, 30, 11, 0, 0, ART.TAU); c.stroke(); }
     c.font = "700 14px 'Zen Kaku Gothic New', sans-serif"; c.textAlign = "center"; 
-    const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : ""), msg = `${HEROES[B.cur.kind].name}: ${pcWords("tap a target")}${tip || ""}`, mw = c.measureText(msg).width + 28; c.fillStyle = "#0f0e0ccc"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
+    const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : ""), msg = `${HEROES[B.cur.kind].name}: ${pcWords("tap a target")}${tip || ""}`, mw = c.measureText(msg).width + 28; c.fillStyle = "#182046e0"; c.beginPath(); c.roundRect(W / 2 - mw / 2, 122, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, 141);
   }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const u of B.units) if (u.kind === "miku" && u.hp > 0) { c.strokeStyle = "#ffc93c"; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 26, 9, 0, 0, ART.TAU); c.stroke(); }
@@ -1012,7 +1012,7 @@ function drawBattle() {
     if (u.hp > 0) {
       const top = -72 * sc - 6, w = isTroop(u) ? 22 : u.boss ? 64 : 44;
       const pill = (y, h, v, col) => { if (v <= 0) return; c.fillStyle = col; c.beginPath(); c.roundRect(-w / 2, y, Math.max(h, w * Math.min(1, v)), h, h / 2); c.fill(); };
-      c.fillStyle = "#0f0e0cd9"; c.beginPath(); c.roundRect(-w / 2 - 1.5, top - 1.5, w + 3, u.isHero ? 12 : 8, 4); c.fill();
+      c.fillStyle = "#101635d9"; c.beginPath(); c.roundRect(-w / 2 - 1.5, top - 1.5, w + 3, u.isHero ? 12 : 8, 4); c.fill();
       pill(top, 5, u.lag / u.maxHp, "#fff4d8"); pill(top, 5, u.hp / u.maxHp, u.side === "p" ? "#5fd36e" : "#e8483a");
       if (u.isHero) pill(top + 6, 3, u.energy / 100, u.energy >= 100 ? "#ffd76a" : "#3fe0d0");
       c.font = "11px sans-serif"; c.textAlign = "center";
@@ -1072,7 +1072,7 @@ function drawBattle() {
   if (B.cut) { const { u, text, col, t } = B.cut, e = u.side === "e", bw = Math.min(W * 0.8, 340), h = 50, y = Math.min(H * 0.36, B.gTop - 134);   // just above the back row
    
     const ease = t < 0.16 ? 1 - Math.pow(1 - t / 0.16, 3) : t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.18) : 1, bx = e ? W - bw * ease : -bw + bw * ease;
-    c.save(); c.globalAlpha = Math.min(1, ease * 1.4); c.fillStyle = "#0b0d14e6"; c.beginPath();
+    c.save(); c.globalAlpha = Math.min(1, ease * 1.4); c.fillStyle = "#101635e6"; c.beginPath();
     if (e) { c.moveTo(bx + 22, y); c.lineTo(bx + bw, y); c.lineTo(bx + bw, y + h); c.lineTo(bx, y + h); } else { c.moveTo(bx, y); c.lineTo(bx + bw, y); c.lineTo(bx + bw - 22, y + h); c.lineTo(bx, y + h); }
     c.fill(); c.fillStyle = col; c.fillRect(bx, y + h - 3, bw, 3); c.fillRect(bx, y, bw, 1.5);
     c.globalAlpha *= 0.25; for (let i = 0; i < 4; i++) c.fillRect(bx + ((t * 900 + i * 97) % bw), y + 8 + i * 10, 26, 1.5); c.globalAlpha = Math.min(1, ease * 1.4);
@@ -1081,7 +1081,7 @@ function drawBattle() {
     const tx = e ? fx - 10 : fx + h + 6; c.strokeText(text, tx, y + 32); c.fillStyle = col; c.fillText(text, tx, y + 32); c.restore(); }
   // turn order strip: the gold ring acts now, green = ours, red = enemy
   if (!B.over) { const q = turnQueue(7), r = 18, gap = 43, x0 = W / 2 - (q.length - 1) * gap / 2, y0 = B.orderY || 88;
-    q.forEach((u, i) => { const x = x0 + i * gap, rr = i ? r : r + 3; c.save(); c.beginPath(); c.arc(x, y0, rr, 0, ART.TAU); c.fillStyle = "#0b0d14d0"; c.fill();
+    q.forEach((u, i) => { const x = x0 + i * gap, rr = i ? r : r + 3; c.save(); c.beginPath(); c.arc(x, y0, rr, 0, ART.TAU); c.fillStyle = "#101635d0"; c.fill();
       c.lineWidth = 2; c.strokeStyle = !i ? "#ffc93c" : u.side === "p" ? "#5fd36e" : "#e8483a"; c.stroke(); c.clip();
       drawFace(c, u, x - rr, y0 - rr, rr * 2); c.restore(); }); }
 }

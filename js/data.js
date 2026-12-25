@@ -614,7 +614,7 @@ function summonHtml(results) {
   if (results) {
     const star = results.find(x => x.isNew);
     const card = (x, i) => { const [pic, name, sub, col] = x.art ? [artPic(x.art, 48), ARTS[x.art].name, x.sub, x.fresh ? "#ff9a6b" : "#d8a48a"] : x.item ? [SLOTS[x.item.slot].icon, x.item.name, RARITY[x.item.rarity].name, RARITY[x.item.rarity].color]
-      : x.hero ? [`<img src="${ART.portrait(x.hero)}" alt="">`, HEROES[x.hero].name, x.isNew ? "New hero" : `Shards x${x.n}`, x.isNew || x.n > 3 ? "#f1d28a" : "#b08cff"] : [RES[x.res].icon, RES[x.res].name, "+" + fmt(x.n), "#8b93a7"];
+      : x.hero ? [`<img src="${ART.portrait(x.hero)}" alt="">`, HEROES[x.hero].name, x.isNew ? "New hero" : `Shards x${x.n}`, x.isNew || x.n > 3 ? "#ffc53d" : "#b08cff"] : [RES[x.res].icon, RES[x.res].name, "+" + fmt(x.n), "#8b93a7"];
       return `<div class="scard g${RITUAL.gradeOf(x)}" style="--c:${col};--d:${cardAt(i)}s"><div>${pic}</div><b>${name}</b><small>${sub}</small></div>`; };
     return `<div class="sm open">${star ? `<div class="snew"><img src="art/${star.hero}-big.webp" alt=""><div><small>New hero</small><b>${HEROES[star.hero].name}</b></div></div>` : ""}
       <div class="sgrid ${results.length > 1 ? "" : "one"}">${results.map(card).join("")}</div><div class="sfoot">${buy}<button class="b alt full" style="margin-top:8px" data-act="shrine">Done</button></div></div>`;

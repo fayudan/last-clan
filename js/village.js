@@ -89,10 +89,10 @@ function drawVillage(now) {
   for (const k in VSPOT) {
     const [x, by] = VSPOT[k], y = by + 4;
     c.font = "700 13px 'Shippori Mincho B1', serif"; const nm = BUILDINGS[k].name + " ", lv = "Lv " + S.b[k], a = c.measureText(nm).width, w = a + c.measureText(lv).width;
-    c.fillStyle = "#14120fe6"; ART.rr(c, x - w / 2 - 10, y - 11, w + 20, 22, 4); c.fill(); c.strokeStyle = "#e2c27a73"; c.lineWidth = 1; c.stroke(); c.textAlign = "left"; c.fillStyle = "#f3ede1"; c.fillText(nm, x - w / 2, y + 0.5); c.fillStyle = "#e2c27a"; c.fillText(lv, x - w / 2 + a, y + 0.5); c.textAlign = "center";
+    c.fillStyle = "#182046e6"; ART.rr(c, x - w / 2 - 10, y - 11, w + 20, 22, 4); c.fill(); c.strokeStyle = "#ffc53d73"; c.lineWidth = 1; c.stroke(); c.textAlign = "left"; c.fillStyle = "#f3ede1"; c.fillText(nm, x - w / 2, y + 0.5); c.fillStyle = "#ffc53d"; c.fillText(lv, x - w / 2 + a, y + 0.5); c.textAlign = "center";
     if (S.build && S.build.key === k) {
-      const p = progress("build"); c.fillStyle = "#0f0e0cd0"; ART.rr(c, x - 34, y + 12, 68, 9, 4.5); c.fill();
-      c.fillStyle = "#f1d28a"; ART.rr(c, x - 33, y + 13, Math.max(7, 66 * (p ? p.frac : 0)), 7, 3.5); c.fill(); ICON.draw(c, "hammer", x + 32 + Math.sin(t * 10) * 2, y, 22);
+      const p = progress("build"); c.fillStyle = "#101635d0"; ART.rr(c, x - 34, y + 12, 68, 9, 4.5); c.fill();
+      c.fillStyle = "#ffc53d"; ART.rr(c, x - 33, y + 13, Math.max(7, 66 * (p ? p.frac : 0)), 7, 3.5); c.fill(); ICON.draw(c, "hammer", x + 32 + Math.sin(t * 10) * 2, y, 22);
     }
   }
   for (const p of V.pops) { const b = vbox(p.k), y = b.y + 34 - p.t * 14; c.globalAlpha = 1 - p.t / 1.6; c.font = "700 15px 'Zen Kaku Gothic New', sans-serif"; c.fillStyle = "#fff"; c.fillText("+", b.x + b.w / 2 - 8, y); ICON.draw(c, p.icon, b.x + b.w / 2 + 8, y, 20); c.globalAlpha = 1; }
