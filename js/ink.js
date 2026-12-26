@@ -1,6 +1,6 @@
 // =====================================================================
 //  ULT SCENE — a full-screen ink print when an ultimate starts: standing print, eyes, one breath, impact, strike, and an ending per hero.
-//  Drawn in code from four pictures a hero (art/ink-*). Poses change on 12 drawings a second, like hand-made animation. A tap skips it.
+//  Drawn in code from four pictures a hero (art/ink-*). Marks change on 12 drawings a second, like hand-made animation; the camera moves on every frame. A tap skips it.
 // =====================================================================
 const INKSCENE = (() => {
   const C = { ink: "#120f0e", paper: "#f0e8d6", red: "#c4201e" }, END = 3.2;
@@ -9,10 +9,9 @@ const INKSCENE = (() => {
   const rnd = s => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };   // same marks every time
   const out = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
   // fills the area, keeping the focus point (0..1 of the picture) near (cx, cy)
-  function cover(c, i, W, H, fx, fy, cx, cy, zoom) {
-    const s = Math.max(W / i.width, H / i.height) * zoom, w = i.width * s, h = i.height * s;
-    c.drawImage(i, Math.min(0, Math.max(W - w, cx * W - fx * w)), Math.min(0, Math.max(H - h, cy * H - fy * h)), w, h);
-  }
+  // a tall picture may hold only the band a wide screen shows: tall is its full height, top where the band starts
+  const spot = (i, W, H, fx, fy, cx, cy, zoom) => { const ih = i.tall || i.height, s = Math.max(W / i.width, H / ih) * zoom, w = i.width * s, h = ih * s; return { s, w, h, x: Math.min(0, Math.max(W - w, cx * W - fx * w)), y: Math.min(0, Math.max(H - h, cy * H - fy * h)) }; };
+  function cover(c, i, ...at) { const { s, w, x, y } = spot(i, ...at); c.drawImage(i, x, y + (i.top || 0) * s, w, i.height * s); }
   // a dry brush stroke from (x0,y0) to (x1,y1): a body and loose bristles that run out at different points
   function brush(c, x0, y0, x1, y1, w, k, col, seed) {
     const L = Math.hypot(x1 - x0, y1 - y0) * k, n = Math.max(14, Math.round(w / 5)); if (k <= 0) return;
@@ -48,12 +47,12 @@ const INKSCENE = (() => {
   }
   function shot(c, W, H, t, who, name, kind = "miku") {
     if (kind !== "miku") return heroShot(c, W, H, t, who, name, kind);
-    const wide = W > H, f = Math.floor(t * 12), T = f / 12, step = Math.floor(f / 2);
+    const wide = W > H, f = Math.floor(t * 12);
     if (t < 0.25) { for (let i = 0; i < 5; i++) { const y = H * (i + 0.5) / 5; brush(c, i % 2 ? W * 1.1 : -W * 0.1, y + (i % 2 ? 30 : -30), i % 2 ? -W * 0.2 : W * 1.2, y - (i % 2 ? 30 : -30), H / 5 * 1.5, out((t - i * 0.02) / 0.15), C.ink, i * 50); } return; }
-    if (t < 0.95) { cover(c, P.miku.start, W, H, 0.5, wide ? 0.2 : 0.35, 0.5, wide ? 0.42 : 0.4, 1.02 + step * 0.025); return; }
+    if (t < 0.95) { cover(c, P.miku.start, W, H, 0.5, wide ? 0.2 : 0.35, 0.5, wide ? 0.42 : 0.4, 1.02 + t * 0.15); return; }
     if (t < 1.45) {   // the eyes, in a slanted panel
       c.fillStyle = C.red; c.fillRect(0, 0, W, H); rays(c, W, H, W / 2, H / 2, Math.min(W, H) * 0.35, 54, C.ink, f * 7);
-      const k = out((T - 0.9) / 0.15), ph = (wide ? H * 0.62 : H * 0.36) * k, sl = H * 0.05, y = H / 2, pan = (T - 0.95) * W * 0.06;
+      const k = out((t - 0.9) / 0.15), ph = (wide ? H * 0.62 : H * 0.36) * k, sl = H * 0.05, y = H / 2, pan = (t - 0.95) * W * 0.06;
       c.beginPath(); c.moveTo(-10, y - ph / 2 + sl); c.lineTo(W + 10, y - ph / 2 - sl); c.lineTo(W + 10, y + ph / 2 - sl); c.lineTo(-10, y + ph / 2 + sl); c.closePath(); c.lineWidth = Math.min(W, H) * 0.035; c.strokeStyle = C.ink; c.stroke(); c.save(); c.clip();
       const i = P.miku.face, s = Math.max((W * 1.12) / i.width, (ph + sl * 2) * 1.05 / i.height), w = i.width * s, h = i.height * s; c.drawImage(i, (W - w) / 2 + pan - W * 0.02, Math.min(y - ph / 2 - sl, Math.max(y + ph / 2 + sl - h, y - h * 0.7)), w, h); c.restore(); return;
     }
@@ -63,7 +62,7 @@ const INKSCENE = (() => {
       const i = P.miku.cut, s = Math.min(W * 1.25 / i.width, H * 0.8 / i.height); c.save(); c.translate(W / 2, H / 2); c.scale(-1, 1); c.drawImage(i, -i.width * s / 2, -i.height * s / 2, i.width * s, i.height * s); c.restore();
       cutLine(c, W, H, 1, Math.min(W, H) * (neg ? 0.02 : 0.05), neg ? C.paper : C.red); return;
     }
-    const q = T - 1.83, sh = q < 0.35 ? Math.min(W, H) * 0.018 * (1 - q / 0.35) : 0, z = 1.2 - 0.17 * out(q / 0.25) + Math.max(0, step - 13) * 0.008;
+    const q = t - 1.83, sh = q < 0.35 ? Math.min(W, H) * 0.018 * (1 - q / 0.35) : 0, z = 1.2 - 0.17 * out(q / 0.25) + Math.max(0, t - 2.17) * 0.048;
     c.save(); c.translate((rnd(f) - 0.5) * 2 * sh, (rnd(f + 9) - 0.5) * 2 * sh); cover(c, P.miku.end, W, H, 0.56, wide ? 0.33 : 0.42, wide ? 0.6 : 0.52, wide ? 0.5 : 0.42, z); c.restore();
     drops(c, W, H, 46, q / 0.3, C.ink, 5); if (t > 2.1) title(c, W, H, t, who, name);
   }
@@ -85,15 +84,34 @@ const INKSCENE = (() => {
     yuki: ["Freeze in silence.", "Winter has come."], goro: ["Full throttle, here I go!", "Remember this fist!"],
   };
   const PICS = kind => kind === "miku" ? ["start", "end", "face", "cut"] : ["full", "face", "cut", "hit"];
-  // called when the battle opens, so no ult waits for the network
-  const load = kinds => { for (const kind of kinds) if (K[kind]) for (const n of PICS(kind)) { const f = `art/ink-${kind}-${n}.webp`; if (!SRC[f]) { SRC[f] = new Image(); SRC[f].onerror = () => { delete SRC[f]; }; SRC[f].src = f; } } };
+  // called when the battle opens, so no ult waits for the network. Computers get the 4K pictures, phones the lighter ones (also the way back when a 4K one fails)
+  const load = kinds => { for (const k in OPEN) drop(k); for (const kind of kinds) if (K[kind]) for (const n of PICS(kind)) { const f = `art/ink-${kind}-${n}.webp`; if (!SRC[f]) { const i = SRC[f] = new Image(), small = () => { i.onerror = () => { delete SRC[f]; }; i.src = f; }; if (isPC()) { i.onerror = small; i.src = f.replace(".webp", "-4k.webp"); } else small(); } } };
   const ready = kind => !!K[kind] && PICS(kind).every(n => { const i = SRC[`art/ink-${kind}-${n}.webp`]; return i && i.complete && i.naturalWidth; });
-  // opened during the first brush strokes and dropped after the scene: all heroes at once would fill a phone's memory
-  async function open(kind) {
-    const p = {}; await Promise.all(PICS(kind).map(async n => { const i = SRC[`art/ink-${kind}-${n}.webp`]; await i.decode(); p[n] = await createImageBitmap(i).catch(() => i); }));
-    P[kind] = p;
+  let res = 1;   // goes down for the next scenes when this machine cannot keep up
+  const dots = (W, H) => Math.min(3, devicePixelRatio || 1, Math.sqrt(8.3e6 / (W * H))) * res;   // every pixel of the screen, up to 4K
+  const OPEN = {};   // the running or finished opening of each hero, with the screen size it was made for
+  // opened at the size this screen needs, away from the main thread, and dropped after the scene: all heroes at once would fill a phone's memory
+  function open(kind) {
+    const size = innerWidth + "x" + innerHeight; if (OPEN[kind]?.size === size) return OPEN[kind].done; drop(kind);
+    const me = OPEN[kind] = { size }; return me.done = pictures(kind).then(p => { if (OPEN[kind] === me) P[kind] = p; else shut(p); });
   }
-  const drop = kind => { for (const i of Object.values(P[kind] || {})) { if (i.close) i.close(); } delete P[kind]; };
+  async function pictures(kind) {
+    const p = {}, W = innerWidth, H = innerHeight, wide = W > H; await Promise.all(PICS(kind).map(async n => {
+      const i = SRC[`art/ink-${kind}-${n}.webp`], file = await fetch(i.src).then(r => r.ok ? r.blob() : i).catch(() => i), w = i.naturalWidth, h = i.naturalHeight, at = { start: [0.2, 0.42], end: [0.33, 0.5], hit: K[kind].hit && [K[kind].hit[1], 0.42] }[n];
+      const k = Math.min(1, dots(W, H) * (at ? Math.max(W / w, H / h) * 1.2 : n === "cut" ? Math.min(W * 1.25 / w, H * 0.86 / h) : n === "face" ? Math.max(W * 1.12 / w, H * 1.15 / h) : H * (wide ? 2 : 1.5) / h));
+      let top = 0, end = h; if (at && wide) {   // half of a tall picture never shows on a wide screen
+        const see = z => { const q = spot(i, W, H, 0.5, at[0], 0.5, at[1], z); return [-q.y / q.s, (H - q.y) / q.s]; }, a = see(1), b = see(1.25); top = Math.max(0, Math.floor(Math.min(a[0], b[0]) - h * 0.03)); end = Math.min(h, Math.ceil(Math.max(a[1], b[1]) + h * 0.03)); }
+      p[n] = await createImageBitmap(file, 0, top, w, end - top, { resizeWidth: Math.round(w * k), resizeHeight: Math.round((end - top) * k), resizeQuality: "high" }).then(b => Object.assign(b, { top: top * k, tall: h * k }), () => i); }));
+    return p;
+  }
+  const shut = p => { for (const i of Object.values(p || {})) if (i.close) i.close(); };
+  const drop = kind => { shut(P[kind]); delete P[kind]; delete OPEN[kind]; };
+  // every frame of a fight: opens the pictures of the two heroes closest to an ultimate, one at a time, so the scene starts at once
+  function prep(b) {
+    const next = b.over || S.opts.scenes === false ? [] : b.units.filter(u => u.isHero && u.hp > 0 && u.energy >= 70 && ready(u.kind) && (b.net || !b.auto && b.speed === 1 || !seen.get(b)?.has(u.side + u.kind))).sort((x, y) => y.energy - x.energy).slice(0, 2).map(u => u.kind);
+    for (const k in OPEN) if (!next.includes(k)) drop(k);
+    const k = next.find(k => !OPEN[k]); if (k && Object.keys(OPEN).every(k => P[k])) open(k).catch(() => {});
+  }
   const poly = (c, pts) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); };
   const disc = (c, x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 7); c.fill(); };
   // a jagged line between two points, as a list of points
@@ -124,10 +142,10 @@ const INKSCENE = (() => {
   }
   // a standing cut-out, shown from the head down to the thighs
   function stand(c, i, W, H, zoom, fx, top) { const s = Math.max(H * 0.62 / (i.height * 0.62), 0) * 1.32 * zoom, w = i.width * s; c.drawImage(i, W / 2 - w * fx, H * top, w, i.height * s); }
-  function eyes(c, W, H, h, i, T, f, kind) {
-    const wide = W > H, k = out((T - 0.9) / 0.15), calm = kind === "yuki" || kind === "hotaru", full = calm && wide, slit = kind === "shiden", sl = { iwao: 0, shiden: 0, kagari: -0.05, yuki: 0, hotaru: 0 }[kind] ?? 0.05, S0 = H * sl, y = H / 2;
+  function eyes(c, W, H, h, i, t, f, kind) {
+    const wide = W > H, k = out((t - 0.9) / 0.15), calm = kind === "yuki" || kind === "hotaru", full = calm && wide, slit = kind === "shiden", sl = { iwao: 0, shiden: 0, kagari: -0.05, yuki: 0, hotaru: 0 }[kind] ?? 0.05, S0 = H * sl, y = H / 2;
     c.fillStyle = slit || calm ? C.ink : h.col; c.fillRect(0, 0, W, H); if (calm) flies(c, W, H, 1, 90, 3, W / 2, H / 2, kind); else if (!slit) rays(c, W, H, W / 2, H / 2, Math.min(W, H) * 0.35, 54, C.ink, f * 7);
-    const ph = (full ? H * 1.1 : slit ? H * (wide ? 0.34 : 0.15) : wide ? H * 0.62 : H * 0.36) * k, pan = (T - 0.95) * W * 0.05 * (kind === "renji" ? -1 : 1);
+    const ph = (full ? H * 1.1 : slit ? H * (wide ? 0.34 : 0.15) : wide ? H * 0.62 : H * 0.36) * k, pan = (t - 0.95) * W * 0.05 * (kind === "renji" ? -1 : 1);
     c.save(); poly(c, [[-10, y - ph / 2 + S0], [W + 10, y - ph / 2 - S0], [W + 10, y + ph / 2 - S0], [-10, y + ph / 2 + S0]]); if (!full && !slit) { c.lineWidth = Math.min(W, H) * 0.035; c.strokeStyle = C.ink; c.stroke(); } c.clip();
     const P0 = ph + Math.abs(S0) * 2, s = Math.max(W * 1.12 / i.width, P0 * 1.04 / i.height), w = i.width * s, hh = i.height * s; c.drawImage(i, (W - w) / 2 + pan - W * 0.02, Math.min(y - P0 / 2, Math.max(y + P0 / 2 - hh, y - hh * h.eyes[1])), w, hh); c.restore();
   }
@@ -141,16 +159,16 @@ const INKSCENE = (() => {
     if (h.breath === "fuse") { c.fillStyle = h.col; c.fillRect(0, cy - u * 0.005, W * k, u * 0.01); disc(c, W * k, cy, u * 0.03, C.paper); }
   }
   function heroShot(c, W, H, t, who, name, kind) {
-    const h = K[kind], p = P[kind], wide = W > H, u = Math.min(W, H), f = Math.floor(t * 12), T = f / 12, step = Math.floor(f / 2), black = kind === "shiden";
+    const h = K[kind], p = P[kind], wide = W > H, u = Math.min(W, H), f = Math.floor(t * 12);
     if (t < 0.25) return shot(c, W, H, t, who, name, "miku");
-    if (t < 0.95) { ground(c, W, H, kind, T, f); stand(c, p.full, W, H, (wide ? 1.35 : 1) * (1 + step * 0.02), { iwao: 0.42, renji: 0.62, goro: 0.62, shiden: 0.55, yuki: 0.5, hotaru: 0.45 }[kind] ?? 0.45, wide ? 0.06 : { iwao: 0.2, goro: 0.16, renji: 0.12 }[kind] ?? 0.08); return; }
-    if (t < 1.45) return eyes(c, W, H, h, p.face, T, f, kind);
+    if (t < 0.95) { ground(c, W, H, kind, t, f); stand(c, p.full, W, H, (wide ? 1.35 : 1) * (1 + t * 0.12), { iwao: 0.42, renji: 0.62, goro: 0.62, shiden: 0.55, yuki: 0.5, hotaru: 0.45 }[kind] ?? 0.45, wide ? 0.06 : { iwao: 0.2, goro: 0.16, renji: 0.12 }[kind] ?? 0.08); return; }
+    if (t < 1.45) return eyes(c, W, H, h, p.face, t, f, kind);
     if (t < 1.7) return breath(c, W, H, h, t);
     if (t < 1.86) {
       const neg = t >= 1.78, pale = kind === "yuki"; c.fillStyle = pale ? (neg ? C.ink : h.col) : neg ? h.col : C.paper; c.fillRect(0, 0, W, H); rays(c, W, H, W / 2, H / 2, u * 0.3, 40, pale && neg ? h.col : C.ink, neg ? 9 : 3);
       const i = p.cut, s = Math.min(W * 1.15 / i.width, H * 0.86 / i.height); c.drawImage(i, (W - i.width * s) / 2, (H - i.height * s) / 2, i.width * s, i.height * s); return;
     }
-    const q = T - 1.83, sh = q < 0.35 ? u * (kind === "iwao" || kind === "goro" ? 0.03 : 0.016) * (1 - q / 0.35) : 0, z = 1.2 - 0.17 * out(q / 0.25) + Math.max(0, step - 13) * 0.008;
+    const q = t - 1.83, sh = q < 0.35 ? u * (kind === "iwao" || kind === "goro" ? 0.03 : 0.016) * (1 - q / 0.35) : 0, z = 1.2 - 0.17 * out(q / 0.25) + Math.max(0, t - 2.17) * 0.048;
     c.fillStyle = C.ink; c.fillRect(0, 0, W, H); c.save(); c.translate((rnd(f) - 0.5) * 2 * sh, (rnd(f + 9) - 0.5) * 2 * sh);
     if (h.hit) { const [fx, fy, wy] = h.hit; cover(c, p.hit, W, H, fx, wide ? fy : wy, 0.5, wide ? 0.42 : 0.4, z); }
     else {   // no painted strike for these two: the pose stands in front of a drawing made here
@@ -174,15 +192,18 @@ const INKSCENE = (() => {
     }
   }
   function play(box, who, name, done, kind = "miku") {
-    const cv = document.createElement("canvas"), c = cv.getContext("2d"), old = document.createElement("canvas"), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    const cv = document.createElement("canvas"), c = cv.getContext("2d"), old = document.createElement("canvas"), W = innerWidth, H = innerHeight, dpr = dots(W, H);
     cv.width = old.width = W * dpr; cv.height = old.height = H * dpr; box.append(cv); c.scale(dpr, dpr); const o = old.getContext("2d"); o.scale(dpr, dpr); let last = false;
-    const snd = K[kind].snd.slice(), calm = matchMedia("(prefers-reduced-motion: reduce)").matches; let t0 = null, stop = false, drawn = -1, said = false;
-    const frame = now => { if (stop) return; t0 ??= now; if (now - t0 > 230 && !P[kind]) t0 = now - 230;   // the black screen holds until the pictures are open
+    const snd = K[kind].snd.slice(), calm = matchMedia("(prefers-reduced-motion: reduce)").matches; let t0 = null, warm = null, frames = 0, stop = false, said = false;
+    const frame = now => { if (stop) return; t0 ??= now;
+      if (P[kind]) warm ??= Object.values(P[kind]);
+      if (now - t0 > 230 && (!warm || warm.length)) t0 = now - 230;   // the black screen holds until the pictures are ready
       let t = (now - t0) / 1000; while (snd.length && t >= snd[0][0]) SND.play(snd.shift()[1]); if (calm && t > 1.45 && t < 1.86) t = 1.95;
       if (t >= 0.3 && !said) { said = true; const i = SND.voice(kind, "line"); if (i >= 0) box.insertAdjacentHTML("beforeend", `<p>${SAY[kind][i]}</p>`); }
-      if (t >= END) return done(); const d24 = t < 2.8 ? Math.floor(t * 24) : -2; if (d24 === drawn) return requestAnimationFrame(frame); drawn = d24 === -2 ? -1 : d24;   // 24 drawings a second are enough until the picture slides off
+      if (t > 0.25 && t < 2.8) frames++; if (t >= END) { if (frames < 60) res = Math.max(0.5, res * 0.7); return done(); }
       if (t > 1.46 && !last) { last = true; shot(o, W, H, 2.79, who, name, kind); }   // the closing picture is made while the screen is dark
       c.clearRect(0, 0, W, H);
+      if (warm?.length) c.drawImage(warm.pop(), 0, 0, 2, 2);   // sends one picture a frame to the graphics card behind the black strokes, so none of them stutters later
       if (t < 2.8) shot(c, W, H, t, who, name, kind);
       else if (kind !== "miku") leave(c, old, W, H, (t - 2.8) / 0.4, kind);
       else { const k = Math.pow((t - 2.8) / 0.4, 2) * 1.1, a = Math.atan2(H, W);   // the picture itself is cut in two and slides off the fight
@@ -202,5 +223,5 @@ const INKSCENE = (() => {
     return true;
   }
   const tools = { C, rnd, out, brush, rays, drops, title, mark, jag, disc, col: kind => K[kind].col || C.red };   // shared with js/summon.js
-  return { load, ult, open, shot, leave, ready, tools, get on() { return !!box; } };
+  return { load, ult, prep, open, shot, leave, ready, tools, get on() { return !!box; } };
 })();
