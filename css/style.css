@@ -580,3 +580,18 @@
 .ghost { display: inline-block; opacity: .45; filter: saturate(.3); }
 @media (min-width: 1000px) and (min-height: 560px) { .hpanel { justify-content: flex-start; } .hstage .info { display: none; } .hpanel > .skills { padding-bottom: 32px; } }
 .skills > div { margin: 0; }
+
+/* tutorial: Kagari's bubble and the ring round the next tap. Only its own button takes taps */
+#tutor { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; } #tutor[hidden] { display: none; }
+.tring { position: absolute; border-radius: 14px; border: 3px solid var(--champ); } .dim .tring { box-shadow: 0 0 0 200vmax rgba(10, 14, 38, .58); }
+.tring::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 3px solid var(--champ); animation: tring 1.3s cubic-bezier(.23, 1, .32, 1) infinite; }
+@keyframes tring { from { opacity: .9; } to { opacity: 0; transform: scale(1.16); } }
+.tbub { position: absolute; display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; border: 2px solid var(--champ); background: #212a58; box-shadow: 0 8px 24px rgba(8, 11, 32, .5); animation: tbub .24s cubic-bezier(.23, 1, .32, 1); }
+@keyframes tbub { from { opacity: 0; transform: translateY(8px); } }
+.tbub:is(.up, .down)::after { content: ""; position: absolute; left: var(--tx); width: 16px; height: 16px; margin-left: -8px; background: #212a58; border: solid var(--champ); border-width: 0 2px 2px 0; }
+.tbub.up::after { bottom: -10px; transform: rotate(45deg); } .tbub.down::after { top: -10px; transform: rotate(225deg); }
+.tbub > img { width: 60px; height: 60px; flex: none; border-radius: 12px; background: #7a2230; object-fit: cover; } .tbub > div { flex: 1; min-width: 0; }
+.tbub p { margin: 0; font-size: 15px; line-height: 1.4; font-weight: 500; color: var(--t1); } .tfoot { display: flex; align-items: center; justify-content: space-between; margin: 0 0 -8px; }
+.tfoot small { color: var(--t2); font-size: 12px; } .tfoot button { pointer-events: auto; min-height: 44px; padding: 0 4px 0 20px; border: 0; background: none; color: var(--t2); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tutask { text-align: center; } .tutask img { display: block; height: min(300px, 36vh); margin: 0 auto 8px; } .tutask .b { margin-top: 12px; } .tutask .stitle2 { text-align: center; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .tring::after, .tbub { animation: none; } }

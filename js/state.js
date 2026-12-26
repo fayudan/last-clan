@@ -313,21 +313,12 @@ function progress(key) {
   if (!t) return null;
   const now = Date.now(); return { frac: Math.min(1, (now - t.start) / (t.end - t.start)), left: (t.end - now) / 1000 };
 }
-// first steps for a new player: one goal at a time above the tabs. S.guide only moves forward; saves past Camp 6 skip it
-const GUIDE = [
-  ["Win your first battle", () => S.stage > 1, () => "stage:1"], ["Raise Miku to Lv 2", () => S.heroes.miku.lv > 1, () => "hsheet:miku"],
-  ["Give Miku a weapon", () => S.heroes.miku.eq.weapon, () => "slot:miku:weapon"], ["Upgrade the Scrap Workshop", () => S.build || S.b.scrap > 1, () => "bsheet:scrap"],
-  ["Train 5 troops", () => S.train || S.guideT, () => "tab:army"], ["Win Camp 2", () => S.stage > 2, () => "stage:2"],
-  ["Use your free summon", () => !freeSummon(), () => "shrine"], ["Claim your login gift", () => !loginReady(), () => "logintab"], ["Win Camp 3", () => S.stage > 3, () => "stage:3"],
-];
-function guideStep() { if (S.stage > 6) S.guide = GUIDE.length; if (S.train) S.guideT = true; while (S.guide < GUIDE.length && GUIDE[S.guide][1]()) S.guide++; return GUIDE[S.guide]; }
 const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 function live() {
   const chips = [...Object.keys(RES).map(r => `${RES[r].icon} ${fmt(S.res[r])}<small${netRate(r) < 0 ? ' style="color:var(--red)"' : ""}>${netRate(r) < 0 ? "" : "+"}${rateTxt(r)}</small>`),
     `⚡ ${energy()}/${EN_MAX}<small>${S.en.v >= EN_MAX ? "Stamina" : "+1 " + clock(enNext())}</small>`, `💪 ${clanLevel()}<small>Clan Level</small>`];
   // rebuild the bar only when its text changes, so the icon images are not recreated 4 times a second
   const top = chips.map(c => `<div class="chip">${c}</div>`).join(""); if (top !== live.top) { live.top = top; setHTML($("top"), top); }
-  const gs = guideStep(), gt = gs ? `${S.guide}:${gs[2]()}` : ""; if (gt !== live.guide) { live.guide = gt; $("guide").hidden = !gs; if (gs) setHTML($("guide"), `<button data-act="go" data-arg="${gs[2]()}"><small>Step ${S.guide + 1}/${GUIDE.length}</small><b>${gs[0]}</b><i>Go</i></button>`); }
   const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
   document.querySelectorAll("[data-fin]").forEach(b => {   // the crystal price falls with the time left
     const p = progress(b.dataset.fin), n = p && finishCost(p.left); if (!n || b.dataset.n === String(n)) return;
