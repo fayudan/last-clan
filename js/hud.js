@@ -3,8 +3,8 @@
 //  strikes. Drawn on the battle canvas by drawBattle; it only reads the fight and never changes it.
 // =====================================================================
 const HUD = (() => {
-  if (document.fonts) for (const f of ["900 20px 'Zen Kaku Gothic New'", "800 20px 'Shippori Mincho B1'"]) document.fonts.load(f, "Fight 0123").catch(() => {});   // the canvas does not ask for fonts by itself
-  const F = "'Zen Kaku Gothic New', sans-serif", TAU = Math.PI * 2;
+  if (document.fonts) for (const f of ["900 20px 'Zen Kaku Gothic New'", "800 20px 'Shippori Mincho B1'", "700 20px Mulish", "700 20px Baskervville"]) document.fonts.load(f, "Fight 0123ğ").catch(() => {});   // the canvas does not ask for fonts by itself
+  const F = "'Zen Kaku Gothic New', Mulish, sans-serif", TAU = Math.PI * 2;
   // every state a fighter can carry: [is it on, colour, sign, what it means, rounds or stacks left]
   const STATES = [
     [u => u.stun > 0 && !u.frozen && u.stun, "#ffc93c", "bolt", "Stunned", "Skips its next turn"],
@@ -64,7 +64,7 @@ const HUD = (() => {
     const u = theBoss(); if (!u || B.over) return;
     const pc = isPC(), w = pc ? 300 : Math.min(330, B.W - 32), x = pc ? B.W - w - 14 : (B.W - w) / 2, y = pc ? 74 : (B.orderY || 88) + 92, n = bigIn(u), el = ELEM[ELEM_OF[u.kind]];
     c.save(); c.textAlign = "left"; c.lineJoin = "round"; c.shadowColor = "#0a0e26"; c.shadowBlur = 7;
-    c.font = "800 15px 'Shippori Mincho B1', serif"; c.fillStyle = "#fff"; c.fillText(u.name || ENEMIES[u.kind]?.name || "Boss", x, y - 7);
+    c.font = "800 15px 'Shippori Mincho B1', Baskervville, serif"; c.fillStyle = "#fff"; c.fillText(u.name || ENEMIES[u.kind]?.name || "Boss", x, y - 7);
     if (n >= 0) { c.font = `800 12px ${F}`; c.textAlign = "right"; c.fillStyle = n ? "#ffd9a0" : `rgba(255,196,180,${.75 + .25 * Math.sin(B.time * 8)})`; c.fillText(n ? `Big attack in ${n} round${n > 1 ? "s" : ""}` : "Big attack this round", x + w, y - 7); }
     c.shadowBlur = 0; c.fillStyle = "#101635e6"; c.beginPath(); c.roundRect(x - 2, y - 2, w + 4, 20, 5); c.fill();
     const part = (v, col) => { if (v <= 0) return; c.fillStyle = col; c.beginPath(); c.roundRect(x, y, Math.max(6, w * Math.min(1, v)), 11, 3); c.fill(); };

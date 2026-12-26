@@ -115,7 +115,7 @@ function playStory(key, then) {
   $("stTitle").textContent = sc.title; $("story").style.setProperty("--bg", `url(../art/bg-${(SCENES.find(s => s[0] === key) || SCENES[0])[1]}.jpg)`); $("stPic").hidden = true; $("story").hidden = false; SND.music("story"); showLine();
 }
 function showLine() { $("stHint").textContent = pcWords("Tap to continue ▸");
-  const [who, text] = ST.sc.lines[ST.i];
+  const [who, line] = ST.sc.lines[ST.i], text = ICON.words ? ICON.words(line) : line;
   // the speaker stands over the scene; while the narrator talks, the last one steps back into the dark
   const pic = who && `art/${who}${HEROES[who] ? "-big" : ""}.webp`;
   if (pic && $("stPic").getAttribute("src") !== pic) { $("stPic").src = pic; $("stPic").style.animation = "none"; $("stPic").offsetWidth; $("stPic").style.animation = ""; }

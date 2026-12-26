@@ -6,7 +6,7 @@ const ONLINE = (() => {
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const SERVER = LOCAL ? "http://localhost:8787" : "https://last-clan-server.vibeq2026.workers.dev";
   const ACC_KEY = "lastClan.account", CODE = /^[0-9a-f]{48}\.[0-9a-f]{48}$/, WIN_CRYSTAL = 15, WIN_PAID = 5;
-  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), net = $("net"), wait = ms => new Promise(r => setTimeout(r, ms));
+  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`).replace(/^.+$/, "\u2063$&\u2063"), net = $("net"), wait = ms => new Promise(r => setTimeout(r, ms));
   let acc = null, state = "connecting", sent = "", pushing = false, lost = false, top = null, tab = "live", view = "", def = false, sel = null, going = false;
   try { const a = JSON.parse(store.getItem(ACC_KEY)); if (a && CODE.test(`${a.id}.${a.token}`)) acc = a; } catch {}
   const keep = () => store && store.setItem(ACC_KEY, JSON.stringify(acc)), auth = (a = acc) => `${a.id}.${a.token}`;

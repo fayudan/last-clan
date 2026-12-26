@@ -520,11 +520,12 @@ const ACT = {
     if (!RITUAL.play(res, show)) { SND.play("summon"); show(); }
   },
   // seven taps on the title ask for the test code
-  ttap() { if (++taps < 7 || inTest()) return; taps = 0; const w = prompt("Code"); if (w === null) return; if (!codeOk(w)) return toast("Wrong code"); testMode(true); toast("Test mode: everything is maxed. Your real save is safe"); },
+  lang(k) { if (LANG.on !== (k === "tr")) LANG.set(k); },
+  ttap() { if (++taps < 7 || inTest()) return; taps = 0; const w = prompt(LANG.say("Code")); if (w === null) return; if (!codeOk(w)) return toast("Wrong code"); testMode(true); toast("Test mode: everything is maxed. Your real save is safe"); },
   testoff() { testMode(false); toast("Welcome back to your real save"); },
   settings() {
     taps = 0; SND.loadVoices(["miku"]);   // the Voices slider lets Miku answer
-    openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"], ["vox", "Voices"], ["scenes", "Ultimate scenes"], ...(TUTOR.open ? [["tutor", "Tutorial"]] : [])].map(([k, t]) => `<button role="switch" aria-checked="${!!(S.opts[k] ?? k === "vox")}" data-act="opt" data-arg="${k}"><span>${t}${!/^(sfx|music|vox)$/.test(k) ? "" : ` <small>${S.opts[k + "Vol"] ?? 80}%</small>`}</span><i></i></button>${!/^(sfx|music|vox)$/.test(k) ? "" : `<input class="vol" type="range" min="0" max="100" step="5" value="${S.opts[k + "Vol"] ?? 80}" style="--v:${S.opts[k + "Vol"] ?? 80}%" data-vol="${k}" aria-label="${t} volume">`}`).join("")}${window.desktop ? `<button role="switch" aria-checked="${desktop.isFull()}" data-act="dfull"><span>Full screen (F11)</span><i></i></button>` : ""}</div>
+    openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="seg" role="group" aria-label="Language">${[["en", "English"], ["tr", "Türkçe"]].map(([k, t]) => `<button class="${LANG.on === (k === "tr") ? "on" : ""}" data-act="lang" data-arg="${k}">${t}</button>`).join("")}</div><div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"], ["vox", "Voices"], ["scenes", "Ultimate scenes"], ...(TUTOR.open ? [["tutor", "Tutorial"]] : [])].map(([k, t]) => `<button role="switch" aria-checked="${!!(S.opts[k] ?? k === "vox")}" data-act="opt" data-arg="${k}"><span>${t}${!/^(sfx|music|vox)$/.test(k) ? "" : ` <small>${S.opts[k + "Vol"] ?? 80}%</small>`}</span><i></i></button>${!/^(sfx|music|vox)$/.test(k) ? "" : `<input class="vol" type="range" min="0" max="100" step="5" value="${S.opts[k + "Vol"] ?? 80}" style="--v:${S.opts[k + "Vol"] ?? 80}%" data-vol="${k}" aria-label="${t} volume">`}`).join("")}${window.desktop ? `<button role="switch" aria-checked="${desktop.isFull()}" data-act="dfull"><span>Full screen (F11)</span><i></i></button>` : ""}</div>
       ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>${S.codeKept || window.desktop ? "Move to another device" : "Back up my clan"}</span></button>`}
       ${window.desktop ? `<button class="b alt upb" data-act="dquit"><span>Quit game</span></button>` : ""}
       <button class="rst" data-act="resetask">Delete all progress</button>${inTest() ? "" : `<button class="rst" style="margin-top:4px" data-act="delask">Delete account</button>`}`);
@@ -549,7 +550,7 @@ const ACT = {
     const t = $("svout"), ok = () => { S.codeKept = true; save(); toast("Code copied. Keep it somewhere safe"); }, old = () => { t.select(); document.execCommand("copy") ? ok() : toast("Hold the code and copy it"); };
     if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(ok, old); else old();
   },
-  codeshare() { navigator.share({ title: "Last Clan account code", text: ONLINE.code }).then(() => { S.codeKept = true; save(); toast("Keep it somewhere safe"); }, () => {}); },
+  codeshare() { navigator.share({ title: LANG.say("Last Clan account code"), text: ONLINE.code }).then(() => { S.codeKept = true; save(); toast("Keep it somewhere safe"); }, () => {}); },
   // browsers may clear a site that is not opened for a while, and the code is the only way back in
   keepsafe() {
     S.codeAsk = dayKey(); save(); const home = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;

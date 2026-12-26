@@ -116,6 +116,7 @@
   .hb .hp .fill { background: var(--ok); transition: none; } .hb .ki .fill { background: var(--ki); transition: none; }
   .hb.ready { border-color: var(--gold); background: #303b6c; }
   .hb.cur { transform: translateY(-6px); border-color: var(--t1); }
+  :lang(tr) .hb.ready::after { content: "ULTİ"; }
   .hb.ready::after { content: "ULT"; position: absolute; top: -10px; left: 50%; transform: translateX(-50%) rotate(-4deg); background: var(--gold); color: #2a1d00; border: 2px solid var(--ink); font-size: 10px; font-weight: 700; padding: 0 8px; border-radius: 4px; }
   .hb.dead { opacity: .3; filter: grayscale(1); }
   /* ult cut-in: slanted panel bottom-left, just above the hero cards; hero art, rays, then the ult lands */
@@ -196,8 +197,8 @@
   @keyframes tin { from { transform: translateY(-8px); opacity: 0; } }
 
   /* ===== lacquer skin: black lacquer panels, gold-leaf hairlines, vermilion for the one action that matters. Colour lives in the painted art ===== */
-  :root { --bg: #182046; --s1: #212b58; --s2: #293464; --s3: #343f70; --line: rgba(169, 184, 255, .08); --ink: #101635; --t1: #f7f6ff; --t2: #bcc3ec; --t3: #97a1d4; --red: #e0322f; --red-d: #971a28; --gold: #ffc53d; --gold-d: #d18a12; --edge: rgba(169, 184, 255, .10); --edge2: rgba(169, 184, 255, .18); --crim: #e0322f; --crim2: #971a28; --champ: #ffc53d; --champ2: #d18a12; --glass: rgba(33, 43, 88, .94); --glass2: #343f70; --glow: 0 4px 12px rgba(0, 0, 0, .35); --ki: #35d6d0; --disp: "Shippori Mincho B1", "Hiragino Mincho ProN", Georgia, serif; }
-  body { font-family: "Zen Kaku Gothic New", -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 500; letter-spacing: .1px; }
+  :root { --bg: #182046; --s1: #212b58; --s2: #293464; --s3: #343f70; --line: rgba(169, 184, 255, .08); --ink: #101635; --t1: #f7f6ff; --t2: #bcc3ec; --t3: #97a1d4; --red: #e0322f; --red-d: #971a28; --gold: #ffc53d; --gold-d: #d18a12; --edge: rgba(169, 184, 255, .10); --edge2: rgba(169, 184, 255, .18); --crim: #e0322f; --crim2: #971a28; --champ: #ffc53d; --champ2: #d18a12; --glass: rgba(33, 43, 88, .94); --glass2: #343f70; --glow: 0 4px 12px rgba(0, 0, 0, .35); --ki: #35d6d0; --disp: "Shippori Mincho B1", Baskervville, "Hiragino Mincho ProN", Georgia, serif; }
+  body { font-family: "Zen Kaku Gothic New", Mulish, -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 500; letter-spacing: .1px; }
   main:not(.full) { background: linear-gradient(rgba(27, 35, 84, .72), rgba(22, 28, 70, .94)), url(../art/bg-shrine.jpg) center / cover; }
   /* display face for titles, names and big numbers of the moment */
   h2, .stitle2, .stitle b, .snew b, .hname .name, .hcap b, .slogo, h2.rt, .wbh b, #stTitle, #btop .t, .arh b, .seg button, .mode b, .rival .name, .arh .name { font-family: var(--disp); }
@@ -207,7 +208,7 @@
   .chip .ic { width: 1.5em; height: 1.5em; vertical-align: -0.42em; }
   .ic { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .4)); }
   h2 { display: flex; align-items: center; gap: 8px; background: none; clip-path: none; border: none; padding: 0; margin: 20px 2px 8px; color: var(--t1); font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; }
-  h2 .lv { color: var(--t3); font-family: "Zen Kaku Gothic New", sans-serif; }
+  h2 .lv { color: var(--t3); font-family: "Zen Kaku Gothic New", Mulish, sans-serif; }
   /* signature: a gold-leaf corner on every panel */
   .card { position: relative; background: var(--glass); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--glow); }
   .ico { width: 52px; } .ico .ic { width: 46px; height: 46px; }
@@ -323,7 +324,7 @@
   .scard::after { content: ""; position: absolute; inset: -1px; border-radius: 12px; border: 1px solid var(--edge2); background: url(../art/seal.webp) center / 52px no-repeat #222c5a; animation: uncover 0s calc(var(--d) + .18s) both; } .scard:is(.g2, .g3) { border-width: 2px; border-color: var(--c); }
   @keyframes turn { 50% { transform: scaleX(0); } } @keyframes uncover { to { visibility: hidden; } }
   #ritual { position: fixed; inset: 0; z-index: 65; } #ritual > * { position: absolute; } #ritual canvas { inset: 0; width: 100%; height: 100%; } .rnext { inset: 0; width: 100%; height: 100%; border: 0; background: none; cursor: pointer; touch-action: none; }
-  .rskip { top: calc(12px + env(safe-area-inset-top)); right: 12px; min-width: 64px; min-height: 44px; border: 0; border-radius: 10px; background: #120f0ecc; color: #f0e8d6; font: 700 14px "Zen Kaku Gothic New", sans-serif; } #ritual > span { left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; font-weight: 700; color: #f0e8d6; text-shadow: 0 0 6px #000, 0 1px 3px #000; pointer-events: none; } #ritual > span[hidden] { display: none; }
+  .rskip { top: calc(12px + env(safe-area-inset-top)); right: 12px; min-width: 64px; min-height: 44px; border: 0; border-radius: 10px; background: #120f0ecc; color: #f0e8d6; font: 700 14px "Zen Kaku Gothic New", Mulish, sans-serif; } #ritual > span { left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; font-weight: 700; color: #f0e8d6; text-shadow: 0 0 6px #000, 0 1px 3px #000; pointer-events: none; } #ritual > span[hidden] { display: none; }
   #ritual > p { left: 16px; right: 16px; bottom: calc(6.5% + env(safe-area-inset-bottom)); margin: 0; color: #fff; font-size: clamp(15px, 2.6vmin, 28px); font-weight: 600; text-align: center; text-shadow: 0 0 8px #000, 0 1px 3px #000; pointer-events: none; }
   .scard > div { height: 52px; display: grid; place-items: center; } .scard .ic { width: 40px; height: 40px; } .scard img:not(.ic) { width: 48px; height: 48px; border-radius: 8px; } .scard b { display: block; font-size: 11px; line-height: 1.3; min-height: 2.6em; } .scard small { color: var(--c); font-size: 11px; font-weight: 700; }
   .sgrid.one .scard { padding: 16px 8px; } .sgrid.one .scard > div { height: 112px; } .sgrid.one .ic { width: 88px; height: 88px; } .sgrid.one .scard img:not(.ic) { width: 104px; height: 104px; } .sgrid.one b { font-size: 16px; min-height: 0; } .sgrid.one small { font-size: 13px; }
@@ -332,7 +333,7 @@
   #net { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(19, 26, 60, .82); } #net[hidden] { display: none; } #toasts { z-index: 70; }
   .ncard { width: 100%; max-width: 340px; max-height: 100%; overflow-y: auto; display: grid; gap: 12px; padding: 24px 20px 20px; border-radius: 14px; background: var(--s1); border: 1px solid var(--edge2); text-align: center; }
   .ncard h2 { display: block; margin: 0; font-size: 22px; line-height: 1.25; } .ncard .note { margin: 0; font-size: 14px; } .ncard form { display: grid; gap: 12px; } .ncard .rst { min-height: 44px; margin: 0; }
-  .ninp { width: 100%; height: 52px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--edge2); background: #182046; color: var(--t1); font: 500 18px "Zen Kaku Gothic New", sans-serif; text-align: center; user-select: text; -webkit-user-select: text; } .ninp:focus { outline: 2px solid var(--champ); } .ninp.code { font-size: 26px; letter-spacing: 6px; text-transform: uppercase; }
+  .ninp { width: 100%; height: 52px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--edge2); background: #182046; color: var(--t1); font: 500 18px "Zen Kaku Gothic New", Mulish, sans-serif; text-align: center; user-select: text; -webkit-user-select: text; } .ninp:focus { outline: 2px solid var(--champ); } .ninp.code { font-size: 26px; letter-spacing: 6px; text-transform: uppercase; }
   .nerr { min-height: 20px; margin: -4px 0; font-size: 14px; color: #ff9a8c; } .nclock { font: 800 44px/1 var(--disp); color: var(--champ); font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
   .nspin { justify-self: center; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--edge2); border-top-color: var(--champ); animation: nspin 1s linear infinite; } @keyframes nspin { to { transform: rotate(1turn); } }
   .ppick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; } .ppick button { padding: 8px 4px 6px; border: 1px solid var(--edge); border-radius: 12px; background: var(--s1); color: var(--t2); } .ppick small { display: block; margin-top: 4px; font-size: 12px; } .ppick .av { display: block; margin: 0 auto; opacity: .55; } .ppick .on { border-color: var(--champ); background: rgba(255, 200, 39, .14); color: var(--t1); } .ppick .on .av { opacity: 1; }
@@ -543,7 +544,7 @@
     #btop { top: 16px; left: 20px; right: 20px; } #btop .t { font-size: 18px; padding: 8px 16px; } #btop .b { min-width: 72px; min-height: 44px; font-size: 15px; } #btop #bstop { min-width: 48px; }
     #bheroes, #bheroes.six { gap: 12px; padding: 32px 20px 20px; } .hb, .six .hb { flex: 0 0 132px; height: 124px; padding: 0 10px 10px; } .hb img { height: 94px; } .six .hb .nm { font-size: 14px; justify-content: space-between; } .six .hb .nm span { display: inline; }
     #bskill { bottom: 176px; font-size: 17px; min-height: 52px; } #bskill::before { content: "Q"; } .hb::before { content: attr(data-key); position: absolute; z-index: 1; top: 6px; left: 6px; } #btop.t { flex: none; }
-    #bskill::before, .hb::before { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-right: 8px; border-radius: 5px; border: 1px solid var(--edge2); background: #182046d9; color: var(--t2); font: 700 12px "Zen Kaku Gothic New", sans-serif; }
+    #bskill::before, .hb::before { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-right: 8px; border-radius: 5px; border: 1px solid var(--edge2); background: #182046d9; color: var(--t2); font: 700 12px "Zen Kaku Gothic New", Mulish, sans-serif; }
     #bturn { top: 160px; font-size: 16px; } #banner { left: 20px; } .toast { font-size: 15px; }
     #story { padding: 0 0 32px; } #stBox { width: min(960px, 100% - 64px); margin: 0 auto; padding: 32px 28px 16px; } #stText { font-size: 20px; } #stName { font-size: 18px; } #stPic { height: 74vh; bottom: 96px; } #stTitle { left: 40px; font-size: 28px; }
     #battle:has(#bresult:not([hidden])) #bheroes { visibility: hidden; } .rbody { max-width: 520px; background: none; } h2.rt { font-size: 56px; }

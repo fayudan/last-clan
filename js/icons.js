@@ -136,5 +136,5 @@ const ICON = (() => {
   return { url, img, html, draw, nameOf, names: Object.keys(D) };
 })();
 const setHTML = (el, h) => { el.innerHTML = ICON.html(pcWords(h)); };
-const pcWords = h => isPC() && matchMedia("(hover: hover)").matches ? h.replace(/\bTap (?=\S)/g, "Click ").replace(/\btap (?=an? )/g, "click ") : h;   // a mouse clicks
+const pcWords = h => { h = ICON.words ? ICON.words(h) : h; return isPC() && matchMedia("(hover: hover)").matches ? h.replace(/\bTap (?=\S)/g, "Click ").replace(/\btap (?=an? )/g, "click ").replace(/([Dd])okun(?![\p{L}])/gu, (_, d) => d === "D" ? "Tıkla" : "tıkla") : h; };   // a mouse clicks
 

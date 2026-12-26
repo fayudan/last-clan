@@ -5,7 +5,7 @@
 let B = null;
 let BS = 1.35;   // savaşta karakter büyüklüğü
 const usc = u => (ART.SCALE[u.kind] || 1) * BS;
-const bc = $("bc"), BFONT = "'Zen Kaku Gothic New', sans-serif", DFONT = "'Shippori Mincho B1', serif";
+const bc = $("bc"), BFONT = "'Zen Kaku Gothic New', Mulish, sans-serif", DFONT = "'Shippori Mincho B1', Baskervville, serif";
 function sizeBattle() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, isPC() ? Math.max(1, 2560 / w) : 9);   // a PC canvas stays near 2560 px wide, more only costs frames
   bc.width = w * dpr; bc.height = h * dpr; bc.style.width = w + "px"; bc.style.height = h + "px";
@@ -968,8 +968,8 @@ function updateBattle(dt) {
     el.classList.toggle("cur", !!B.cur && B.cur === u);
   }
   const sk = $("bskill"), su = B.cur && !B.auto && !B.over && !B.timers.length && B.wait <= 0 ? B.cur : null; sk.hidden = !su;
-  if (su) { const txt = `${HEROES[su.kind].skills[0][0]} · ${SKILL_KI} Ki`; if (sk.textContent !== txt) { sk.textContent = txt; sk.style.setProperty("--c", ELEM[ELEM_OF[su.kind]].col); } sk.disabled = !skillReady(su); }
-  if (B.net && B.net.info) { const [t, c] = B.net.info(), el = $("bturn"); if (el.innerHTML !== t) el.innerHTML = t; if (el.className !== c) el.className = c; return setHTML($("btitle"), `vs ${B.title} · Round ${Math.min(B.round, B.maxRounds)}`); }
+  if (su) { const txt = `${HEROES[su.kind].skills[0][0]} · ${SKILL_KI} Ki`; if (sk.txt !== txt) { sk.textContent = sk.txt = txt; sk.style.setProperty("--c", ELEM[ELEM_OF[su.kind]].col); } sk.disabled = !skillReady(su); }
+  if (B.net && B.net.info) { const [t, c] = B.net.info(), el = $("bturn"); if (el.txt !== t) el.innerHTML = el.txt = t; if (el.className !== c) el.className = c; return setHTML($("btitle"), `vs ${B.title} · Round ${Math.min(B.round, B.maxRounds)}`); }
   setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`);
 }
 
@@ -1017,8 +1017,8 @@ function drawBattle() {
   if (B.cur && !B.over) {
     GROUND.ring(c, B.cur, "#ffc93c", 1, 2.5);
     for (const t of validTargets(B.cur)) GROUND.ring(c, t, "#ff4a4a", 0.6 + 0.35 * Math.sin(B.time * 6), 2);
-    c.font = "700 14px 'Zen Kaku Gothic New', sans-serif"; c.textAlign = "center"; 
-    const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : "") || S.stage < 9 && !isPC() && ", hold it for info", my = (B.orderY || 88) + 34, msg = `${HEROES[B.cur.kind].name}: ${pcWords("tap a target")}${tip || ""}`, mw = c.measureText(msg).width + 28; c.fillStyle = "#182046e0"; c.beginPath(); c.roundRect(W / 2 - mw / 2, my, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, my + 19);
+    c.font = "700 14px 'Zen Kaku Gothic New', Mulish, sans-serif"; c.textAlign = "center"; 
+    const tip = S.stage < 5 && (B.units.some(u => u.side === "p" && u.isHero && u.hp > 0 && u.energy >= 100) ? " or a glowing card for its ult" : B.cur.energy >= 30 ? " or use the skill below" : "") || S.stage < 9 && !isPC() && ", hold it for info", my = (B.orderY || 88) + 34, msg = pcWords(`${HEROES[B.cur.kind].name}: tap a target${tip || ""}`), mw = c.measureText(msg).width + 28; c.fillStyle = "#182046e0"; c.beginPath(); c.roundRect(W / 2 - mw / 2, my, mw, 28, 10); c.fill(); c.fillStyle = "#ffd98a"; c.fillText(msg, W / 2, my + 19);
   }
   for (const sd of ["p", "e"]) if (B.st[sd].seal > 0) for (const u of B.units.filter(x => x.side === sd && x.hp > 0)) { c.fillStyle = "#ffd76a33"; c.beginPath(); c.ellipse(u.x, u.y, 22, 8, 0, 0, ART.TAU); c.fill(); }
   for (const f of B.fx) if (f.under) { c.save(); VFX[f.k](c, f, f.t, f.t / f.dur); c.restore(); }
