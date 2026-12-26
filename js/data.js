@@ -21,7 +21,16 @@ const HEROES = {
   goro: { name: "Goro", role: "Bruiser · Mech", hp: 200, atk: 20, unlock: -1, bio: "A scrapyard brawler with a home-made rocket arm. Loud, stubborn and impossible to knock down.",
     skills: [["Rocket Punch", "Skill · 30 Ki", "2.4x damage and knocks the enemy back in the turn order"], ["Scrap Plating", "Passive", "Built tough: high HP"], ["Overdrive", "Ult · 100 Ki", "Heals 35% HP and gets +50% attack for the rest of the battle"]] },
 };
-const TEAM_MAX = 6;
+const TEAM_MAX = 4;
+// ---- Team styles ---- two heroes of a style open it, three make it stronger (v). Not in online 1v1
+const STYLES = {
+  hunter: { name: "Hunters", ids: ["miku", "renji", "shiden"], v: [0.15, 0.25], txt: x => `+${x}% damage to enemies below half HP` },
+  blaze: { name: "Wildfire", ids: ["kagari", "renji", "hotaru"], v: [0.5, 1], txt: x => `Burns deal ${x}% more damage` },
+  storm: { name: "Storm", ids: ["yuki", "shiden", "goro"], v: [0.15, 0.25], txt: x => `+${x}% damage to Broken, stunned and frozen enemies` },
+  wall: { name: "Bulwark", ids: ["iwao", "goro", "hotaru"], v: [0.12, 0.3], txt: x => `Starts with a barrier worth ${x}% of max HP, +${Math.round(x * 2 / 3)}% attack` },
+};
+const styleN = (k, ids) => STYLES[k].ids.filter(i => ids.includes(i)).length, styleTxt = (k, n) => STYLES[k].txt(Math.round(STYLES[k].v[n > 2 ? 1 : 0] * 100));
+const stylesOf = ids => Object.fromEntries(Object.keys(STYLES).map(k => [k, styleN(k, ids)]).filter(([, n]) => n > 1).map(([k, n]) => [k, STYLES[k].v[n > 2 ? 1 : 0]]));
 const SUMMON_HEROES = ["renji", "yuki", "goro"];
 // ---- Ekipman ----
 const RARITY = [
@@ -36,6 +45,18 @@ const SLOTS = {
   charm:  { name: "Charm",  icon: "📿", names: ["Scrap Necklace", "Ki Core", "Clan Seal", "Phoenix Feather"] },
 };
 
+// ---- Gear sets ---- every item belongs to one. Two pieces on a hero open the first bonus, three the second as well
+const SETS = {
+  gale:   { name: "Gale",   col: "#8dffa8", t2: "+8 speed", t3: "Takes the first turn much sooner" },
+  ember:  { name: "Ember",  col: "#ff8a4a", t2: "Burns deal 35% more damage", t3: "Basic attacks burn" },
+  claw:   { name: "Claw",   col: "#ff6f7d", t2: "+12% critical chance", t3: "+40% critical damage" },
+  hammer: { name: "Hammer", col: "#ffd76a", t2: "+20% damage to Broken enemies", t3: "Hits take 1 more toughness" },
+  blood:  { name: "Blood",  col: "#e05a7a", t2: "Heals 8% of the damage dealt", t3: "Twice as much below half HP" },
+  peak:   { name: "Peak",   col: "#8fb8ff", t2: "+12% HP", t3: "Starts with a barrier worth 12% of max HP" },
+};
+// extra stats rolled on an item: rare 1, epic 2, legendary 3. The number is the best roll, the worst is 60% of it
+const SUBS = { atk: [6, "% attack"], hp: [8, "% HP"], spd: [5, " speed"], crit: [6, "% critical chance"], cdmg: [12, "% critical damage"], ki: [8, "% Ki gain"] };
+const CRIT = 0.5;   // a critical hit deals this much more
 // ---- Artifacts ---- one per hero, found in Summon. A copy of an owned one raises it: level l needs l more copies, up to ART_MAX.
 // `of`: only this hero can wear it. v = effect at level 1 and what each level adds. Every artifact also gives ART_BASE HP and attack per level
 const ART_MAX = 5, ART_BASE = 0.01, ART_CHANCE = 0.1, ART_PITY = 10, ART_SPARE = 30;

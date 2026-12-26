@@ -597,3 +597,14 @@
 .tfoot small { color: var(--t2); font-size: 12px; } .tfoot button { pointer-events: auto; min-height: 44px; padding: 0 4px 0 20px; border: 0; background: none; color: var(--t2); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .tutask { text-align: center; } .tutask img { display: block; height: min(300px, 36vh); margin: 0 auto 8px; } .tutask .b { margin-top: 12px; } .tutask .stitle2 { text-align: center; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .tring::after, .tbub { animation: none; } }
+
+/* ---- team styles, bench and gear sets ---- */
+.fbench { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; overflow-x: auto; } .fbench small { flex: none; width: 72px; font-size: 12px; color: var(--t2); line-height: 1.3; }
+.fbench button { flex: none; width: 48px; height: 48px; padding: 0; border: 2px solid var(--edge); border-radius: 12px; background: #18204680; overflow: hidden; } .fbench button .av { width: 100%; height: 100%; border: 0; border-radius: 9px; } .fbench .go { border-color: var(--champ); }
+.fsty { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; } .fsty > div { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 12px; background: #ffffff08; } .fsty small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.35; color: var(--t2); opacity: .75; }
+.fsty .hd { display: flex; align-items: center; justify-content: space-between; gap: 4px; } .fsty b { font-size: 13px; color: var(--t2); } .fsty img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; margin-left: -6px; border: 1.5px solid var(--champ); } .fsty img.no { filter: grayscale(1) brightness(.55); border-color: #ffffff30; }
+.fsty .on { border-color: #ffd84180; background: #ffd8411a; } .fsty .on b { color: var(--champ); } .fsty .on small { opacity: 1; color: var(--t1, #fff); }
+.set { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--sc); background: color-mix(in srgb, var(--sc) 18%, transparent); }
+.subs { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px !important; color: #ffe2a0; }
+.sline { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 8px; padding: 6px 10px; border-radius: 8px; border-left: 3px solid var(--sc); background: color-mix(in srgb, var(--sc) 12%, transparent); font-size: 12px; line-height: 1.4; } .sline b { color: var(--sc); } .sline .off { opacity: .45; }
+.autog { width: 100%; margin-top: 8px; } .bgrid button > i { position: absolute; left: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; } .bdet .note { margin: 6px 0 0; font-size: 12px; } .svs { display: flex; flex: none; } .svs .av + .av { margin-left: -12px; }

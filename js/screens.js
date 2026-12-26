@@ -45,9 +45,11 @@ function heroPage(id) {
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), capped = own.lv >= heroCap();
   const need = STAR_SHARDS[own.stars - 1], sc = own.stars < 5 && starCost(own.stars);
   return `<div class="hpage" data-id="${id}" style="--c:${elCol(id)}">${stage}<div class="hpanel">
-    <div class="hstats"><div><small>Level</small><b>${own.lv}<i>/${heroCap()}</i></b></div><div><small>HP</small><b>${st.hp}</b></div><div><small>Attack</small><b>${Math.round(st.atk)}</b></div><div><small>Speed</small><b>${SPD[id]}</b></div>${st.ki ? `<div><small>Ki gain</small><b>+${st.ki}%</b></div>` : ""}</div>
+    <div class="hstats"><div><small>Level</small><b>${own.lv}<i>/${heroCap()}</i></b></div><div><small>HP</small><b>${st.hp}</b></div><div><small>Attack</small><b>${Math.round(st.atk)}</b></div><div><small>Speed</small><b>${SPD[id] + st.g.spd}</b></div>${st.g.crit ? `<div><small>Critical</small><b>${st.g.crit}%</b></div>` : ""}${st.ki ? `<div><small>Ki gain</small><b>+${st.ki}%</b></div>` : ""}</div>
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
       return `<button class="slot" data-tip="${it ? `${it.name}|${[it.atk && `Attack +${it.atk}`, it.hp && `HP +${it.hp}`, it.ki && `Ki gain +${it.ki}%`].filter(Boolean).join(", ")}` : `${SLOTS[sl].name}|Empty`}" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}${artSlot(id)}</div>
+    ${Object.entries(st.g.on).filter(([, n]) => n > 1).map(([k, n]) => setLine(k, n)).join("")}
+    ${gearBetter(id) ? `<button class="b alt upb autog" data-act="autogear" data-arg="${id}"><span>Equip best gear</span><span>${gearBetter(id)}</span></button>` : ""}
     ${artOf(id) ? `<button class="aline" data-act="artsheet" data-arg="${id}">${artTxt(...artOf(id))}</button>` : ""}
     ${S.gathers[id] ? bar("g:" + id, "Gathering:") : ""}
     ${sc ? `<div class="row hstar"><div class="grow"><div class="desc">⭐ Shards ${own.shards}/${need}</div><div class="bar"><div class="fill" style="width:${Math.min(100, own.shards / need * 100)}%"></div></div></div>
@@ -56,6 +58,8 @@ function heroPage(id) {
     ${id === "miku" ? "" : `<button class="b alt" data-act="team" data-arg="${id}">${inTeam ? "Remove from team" : "Add to team"}</button>`}</div>${isPC() ? `<h3 class="sh">Skills</h3>${heroSkills(id)}` : ""}</div></div>`;
 }
 
+// how much power the best free gear would add
+function gearBetter(id) { const h = S.heroes[id], was = h.eq, p = () => { const s = heroStats(id); return unitPower(s.hp, s.atk) * (Object.values(s.g.on).some(n => n > 2) ? 1.06 : Object.values(s.g.on).some(n => n > 1) ? 1.03 : 1); }, a = p(); h.eq = bestGear(id); const b = p(); h.eq = was; return b > a * 1.01 ? `+${Math.max(1, Math.round((b / a - 1) * 100))}% power` : ""; }
 const artSlot = id => { const a = artOf(id); return `<button class="slot art ${a ? "on" : ""}" data-tip="${a ? `${ARTS[a[0]].name} Lv ${a[1]}|${artTxt(...a)}` : "Artifact|Empty"}" data-act="artsheet" data-arg="${id}">${a ? artPic(a[0], 24) : `<span class="ghost">${artPic(id, 24)}</span>`}<small>${a ? `${ARTS[a[0]].name}` : "+ Artifact"}</small></button>`; };
 // one artifact: picture, level, effect and how close the next level is
 function artRow(k, button = "") {
@@ -72,7 +76,9 @@ function artsHtml(id) {
 function heroSkills(id) {
   const d = HEROES[id];
   const bonds = BONDS.filter(b => b.a === id || b.b === id).map(b => `<div class="bnd">${avatar(b.a === id ? b.b : b.a, 40)}<div><b>${HEROES[b.a === id ? b.b : b.a].name}</b><p>${b.text}</p><p>Link Ult: ${b.link}, when both have full Ki</p></div></div>`).join("");
+  const sty = Object.keys(STYLES).filter(k => STYLES[k].ids.includes(id)).map(k => `<div class="bnd"><span class="svs">${STYLES[k].ids.map(i => avatar(i, 32)).join("")}</span><div><b>${STYLES[k].name}</b><p>2 heroes: ${styleTxt(k, 2)}</p><p>3 heroes: ${styleTxt(k, 3)}</p></div></div>`).join("");
   return `<div class="skills">${[...d.skills].sort((a, b) => (a[1] === "Passive") - (b[1] === "Passive")).map(s => `<div class="${s[1].split(" ")[0].toLowerCase()}"><b>${s[0]}</b><i>${s[1]}</i><p>${s[2]}</p></div>`).join("")}</div>
+    ${sty ? `<h3 class="sh">Team styles</h3><div class="skills">${sty}</div>` : ""}
     ${bonds ? `<h3 class="sh">Bonds</h3><div class="skills">${bonds}</div>` : ""}<div class="desc" style="margin-top:12px">Each star gives +12% attack and HP, and +10 Ki at the start of a battle</div>`;
 }
 function heroInfo(id) {
@@ -429,6 +435,14 @@ const ACT = {
     S.heroes[hid].eq[sl] = id; toast(`${HEROES[hid].name}: ${itemById(id).name} equipped`);
     render(); ACT.hsheet(hid); save();
   },
+  autogear(id) { wearGear(id, bestGear(id)); toast(`${HEROES[id].name} wears the best gear`); refreshSheet(); if (S.tab !== "base") render(); save(); },
+  // the row under the formation: a hero from the bench takes a free place, or the place of the picked one
+  bench(id) {
+    if (fsel && fsel !== "miku") { const c = teamCells(battleTeam())[fsel]; S.team = S.team.map(x => x === fsel ? id : x); delete S.form.cell[fsel]; S.form.cell[id] = c; }
+    else if (S.team.length < TEAM_MAX) S.team.push(id);
+    else return toast(fsel === "miku" ? "Miku leads the clan and always fights" : "Tap a hero in the formation first, then the one to swap in");
+    fsel = null; refreshSheet(); if (S.tab !== "base") render(); save();
+  },
   unequip(arg) { const [hid, sl] = arg.split(":"); delete S.heroes[hid].eq[sl]; refreshSheet(); render(); save(); },
   bag(tab) {
     if (tab) { bagTab = tab; bagSel = 0; }
@@ -437,8 +451,8 @@ const ACT = {
       const junk = S.inv.filter(i => !i.rarity && !ownerOf(i.id)), v = it && salvageValue(it);
       return `<div class="stitle2">Bag <span class="lv">${S.inv.length} items</span></div>
         <div class="seg">${[["all", "All"], ...Object.keys(SLOTS).map(k => [k, SLOTS[k].name])].map(([k, t]) => `<button class="${bagTab === k ? "on" : ""}" data-act="bag" data-arg="${k}">${t}</button>`).join("")}</div>
-        <div class="bgrid">${list.map(i => { const w = ownerOf(i.id); return `<button class="${i.id === bagSel ? "on" : ""}" style="--rc:${RARITY[i.rarity].color}" data-act="bagsel" data-arg="${i.id}" aria-label="${i.name}">${SLOTS[i.slot].icon}<small>Lv ${i.lvl}</small>${w ? `<img src="${ART.portrait(w)}" alt="">` : ""}</button>`; }).join("") || `<p class="note">Nothing here yet. Win battles to get gear</p>`}</div>
-        <div class="bfoot">${it ? `<div class="bdet" style="--rc:${RARITY[it.rarity].color}"><div class="grow"><b>${it.name}</b><small>${RARITY[it.rarity].name} · Lv ${it.lvl}</small><div>${itemStats(it)}</div></div>
+        <div class="bgrid">${list.map(i => { const w = ownerOf(i.id); return `<button class="${i.id === bagSel ? "on" : ""}" style="--rc:${RARITY[i.rarity].color}" data-act="bagsel" data-arg="${i.id}" aria-label="${i.name}, ${SETS[i.set].name}">${SLOTS[i.slot].icon}<small>Lv ${i.lvl}</small><i style="background:${SETS[i.set].col}"></i>${w ? `<img src="${ART.portrait(w)}" alt="">` : ""}</button>`; }).join("") || `<p class="note">Nothing here yet. Win battles to get gear</p>`}</div>
+        <div class="bfoot">${it ? `<div class="bdet" style="--rc:${RARITY[it.rarity].color}"><div class="grow"><b>${it.name}</b><small>${RARITY[it.rarity].name} · Lv ${it.lvl}</small>${setTag(it.set)}<div>${itemStats(it)}</div><div class="subs">${subTxt(it)}</div><p class="note">2 pieces: ${SETS[it.set].t2}<br>3 pieces: ${SETS[it.set].t3}</p></div>
           ${o ? `<small>Worn by ${HEROES[o].name}</small>` : `<button class="b alt" data-act="salvage" data-arg="${it.id}">Salvage<br><small>${costTxt(v)}</small></button>`}</div>`
         : junk.length ? `<button class="b alt upb" data-act="salvall"><span>Salvage all Common (${junk.length})</span><span>${costTxt({ scrap: junk.reduce((s, i) => s + salvageValue(i).scrap, 0) })}</span></button>` : `<p class="note" style="margin:0">Tap an item to see it or salvage it</p>`}</div>`;
     });

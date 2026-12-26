@@ -4,8 +4,8 @@
 function newState() {
   return { res: { scrap: 300, food: 200, crystal: 30 }, b: { hq: 2, scrap: 1, food: 1, reactor: 1, barracks: 1, dojo: 1, lab: 1 }, build: null, train: null, boost: { 5: 3, 30: 1, 120: 0 },
     troops: { sword: 10, gun: 0, shield: 0 }, tlv: { sword: 1, gun: 1, shield: 1 }, wounded: { sword: 0, gun: 0, shield: 0 }, form: { cell: {} }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
-    heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, night: 0, hard: false, guide: 0, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
-    inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4 }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20 }], itemSeq: 2,
+    heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, night: 0, four: true, hard: false, guide: 0, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
+    inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4, set: "gale", sub: {} }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20, set: "gale", sub: {} }], itemSeq: 2,
     summon: { pity: 0, free: "", total: 0, ap: ART_PITY - 1 }, art: { lv: {}, n: {}, on: {} }, stats: { wins: 0, ults: 0 }, ach: {},
     login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true, scenes: true }, story: {}, tower: { week: "", floor: 0, best: 0 }, exp: { date: "", runs: 1, best: 0, run: null }, en: { v: EN_MAX, t: Date.now() }, stars: {}, starChest: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
 }
@@ -30,8 +30,8 @@ function baseStats(id, lv, stars = 1) {
 function heroStats(id) {
   const o = S.heroes[id], stars = o.stars || 1;
   let { hp, atk } = baseStats(id, o.lv, stars), ki = 5 * techLv("kiflow");
-  for (const sl in o.eq || {}) { const it = itemById(o.eq[sl]); if (it) { hp += it.hp || 0; atk += it.atk || 0; ki += it.ki || 0; } }
-  return withArt({ hp: Math.round(hp * (1 + 0.05 * techLv("body"))), atk: Math.round(atk * (1 + 0.04 * techLv("discipline"))), ki, stars }, artOf(id));
+  const its = Object.values(o.eq || {}).map(itemById).filter(Boolean), g = gearFx(its); for (const it of its) { hp += it.hp || 0; atk += it.atk || 0; ki += it.ki || 0; }
+  return withArt({ hp: Math.round(hp * (1 + 0.05 * techLv("body")) * (1 + g.hp / 100)), atk: Math.round(atk * (1 + 0.04 * techLv("discipline")) * (1 + g.atk / 100)), ki: ki + g.ki, stars, g }, artOf(id));
 }
 
 // ---- artifacts ----
@@ -51,14 +51,30 @@ function cleanArt(a) {
 // ---- ekipman yardımcıları ----
 const itemById = id => S.inv.find(i => i.id === id);
 const ownerOf = itemId => Object.keys(S.heroes).find(h => Object.values(S.heroes[h].eq || {}).includes(itemId));
-const itemPower = it => (it.atk || 0) * 2 + (it.hp || 0) * 0.2 + (it.ki || 0) * 0.5;
+const subWorth = it => Object.entries(it.sub || {}).reduce((a, [k, v]) => a + v / SUBS[k][0], 0);
+const itemPower = it => ((it.atk || 0) * 2 + (it.hp || 0) * 0.2 + (it.ki || 0) * 0.5) * (1 + 0.12 * subWorth(it));
+const setCount = its => { const n = {}; for (const it of its) n[it.set] = (n[it.set] || 0) + 1; return n; };
+// what the sets and extra stats of a hero's items add up to. on[set] = pieces worn
+function gearFx(its) {
+  const g = { atk: 0, hp: 0, spd: 0, crit: 0, cdmg: 0, ki: 0, on: setCount(its) }; for (const it of its) for (const k in it.sub || {}) g[k] += it.sub[k];
+  if (g.on.gale > 1) g.spd += 8; if (g.on.claw > 1) g.crit += 12; if (g.on.claw > 2) g.cdmg += 40; if (g.on.peak > 1) g.hp += 12; return g;
+}
+function rollSubs(it) { it.set = rnd(Object.keys(SETS)); it.sub = {}; const ks = Object.keys(SUBS); for (let i = 0; i < it.rarity; i++) { const k = ks.splice(Math.floor(Math.random() * ks.length), 1)[0]; it.sub[k] = Math.max(1, Math.round(SUBS[k][0] * (0.6 + 0.4 * Math.random()))); } return it; }
+// the best three items for a hero out of what is free: strong pieces first, then the ones that make a set
+function bestGear(id, free = i => { const o = ownerOf(i.id); return !o || o === id || !S.team.includes(o); }) {
+  const pick = Object.keys(SLOTS).map(sl => { const l = S.inv.filter(i => i.slot === sl && free(i)).sort((a, b) => itemPower(b) - itemPower(a)), seen = {}; return l.filter(i => (seen[i.set] = (seen[i.set] || 0) + 1) < 2); });
+  let best = [], top = -1; for (const a of pick[0].length ? pick[0] : [null]) for (const b of pick[1].length ? pick[1] : [null]) for (const c of pick[2].length ? pick[2] : [null]) {
+    const its = [a, b, c].filter(Boolean), n = Math.max(0, ...Object.values(setCount(its))), v = its.reduce((s, i) => s + itemPower(i), 0) * (n > 2 ? 1.3 : n > 1 ? 1.15 : 1); if (v > top) { top = v; best = its; } }
+  return Object.fromEntries(best.map(i => [i.slot, i.id]));
+}
+function wearGear(id, eq) { for (const sl in eq) { const o = ownerOf(eq[sl]); if (o && o !== id) delete S.heroes[o].eq[sl]; } S.heroes[id].eq = eq; }
 function makeItem(slot, rarity, lvl) {
   const m = RARITY[rarity].mul, l = 1 + 0.25 * (lvl - 1);
   const it = { id: ++S.itemSeq, slot, rarity, lvl, name: SLOTS[slot].names[rarity] };
   if (slot === "weapon") it.atk = Math.round(4 * m * l);
   if (slot === "armor") it.hp = Math.round(20 * m * l);
   if (slot === "charm") { it.ki = Math.round(8 * m); it.atk = Math.round(1.5 * m * l); it.hp = Math.round(6 * m * l); }
-  return it;
+  return rollSubs(it);
 }
 function rollRarity(stage, bonus = 0) {
   const b = Math.min(0.25, stage * 0.015) + bonus, r = Math.random();
@@ -66,10 +82,13 @@ function rollRarity(stage, bonus = 0) {
 }
 const dropItem = (lvl, bonus, minR = 0) => { const it = makeItem(rnd(Object.keys(SLOTS)), Math.max(minR, rollRarity(lvl, bonus)), lvl); S.inv.push(it); return it; };
 const itemStats = it => [it.atk ? `⚔️+${it.atk}` : "", it.hp ? `❤️+${it.hp}` : "", it.ki ? `⚡+${it.ki}% Ki` : ""].filter(Boolean).join(" ");
+const subTxt = it => Object.entries(it.sub || {}).map(([k, v]) => `<span>+${v}${SUBS[k][1]}</span>`).join("");
+const setTag = k => `<span class="set" style="--sc:${SETS[k].col}">${SETS[k].name}</span>`;
+const setLine = (k, n) => `<div class="sline" style="--sc:${SETS[k].col}"><b>${SETS[k].name} ${Math.min(n, 3)}/3</b><span class="${n > 1 ? "" : "off"}">${SETS[k].t2}</span><span class="${n > 2 ? "" : "off"}">${SETS[k].t3}</span></div>`;
 function itemRow(it, buttons = "") {
   const o = ownerOf(it.id);
   return `<div class="item" style="--rc:${RARITY[it.rarity].color}"><div style="font-size:22px">${SLOTS[it.slot].icon}</div><div class="grow">
-    <div class="nm">${it.name} <span class="lv">Lv ${it.lvl} · ${RARITY[it.rarity].name}</span></div><div class="st">${itemStats(it)}${o ? ` · on ${HEROES[o].name}` : ""}</div></div>${buttons}</div>`;
+    <div class="nm">${it.name} <span class="lv">Lv ${it.lvl} · ${RARITY[it.rarity].name}</span>${setTag(it.set)}</div><div class="st">${itemStats(it)}${o ? ` · on ${HEROES[o].name}` : ""}</div>${it.rarity ? `<div class="subs">${subTxt(it)}</div>` : ""}</div>${buttons}</div>`;
 }
 const salvageValue = it => ({ scrap: worth("scrap", 0.03 * RARITY[it.rarity].mul, 30), ...(it.rarity ? { crystal: [0, 1, 3, 8][it.rarity] } : {}) });
 
@@ -150,12 +169,12 @@ function genRivals() {
 
 // ---- camp strength ----
 // who the player should be at a camp: [camp, hero level, team HP, team attack, team power], read from simulated players (araclar/ekonomi-bot.js)
-const EXPECT = [[1, 2, 335, 76, 240], [4, 2.5, 700, 105, 380], [5, 3.8, 950, 135, 490], [6, 4.8, 1350, 185, 700], [7, 5.8, 1950, 260, 960], [8, 6.8, 2650, 345, 1260], [10, 8.5, 4000, 545, 1850], [12, 10, 5500, 755, 2440], [16, 12.5, 10000, 1300, 3750],
-  [20, 15, 15700, 1900, 5200], [24, 17.2, 24000, 2850, 7000], [30, 19.3, 31500, 3760, 8500], [36, 21.4, 42500, 5000, 10500], [42, 23.4, 54500, 6400, 12150], [48, 25.5, 66000, 7800, 13600]];
+const EXPECT = [[1, 2, 335, 74, 232], [4, 2.3, 740, 95, 375], [5, 3.5, 1050, 137, 510], [6, 4.5, 1300, 175, 660], [7, 4.9, 1450, 190, 720], [8, 5.7, 1850, 250, 950], [10, 7.6, 2750, 375, 1360], [12, 9.5, 3900, 540, 1850], [16, 12.7, 7000, 880, 2880],
+  [20, 15.2, 10500, 1290, 3900], [24, 17.8, 17300, 1830, 5300], [30, 20.3, 22400, 2480, 6470], [36, 22.5, 30900, 3330, 8000], [42, 24.5, 39500, 4250, 9450], [48, 27, 51000, 5450, 10900]];
 const expect = (n, i) => { let k = 1; while (k < EXPECT.length - 1 && n > EXPECT[k][0]) k++; const a = EXPECT[k - 1], b = EXPECT[k]; return a[i] * Math.pow(b[i] / a[i], (n - a[0]) / (b[0] - a[0])); };
 // enemy HP and attack of a whole camp, as multiples of that team's attack and HP (araclar/kamp-ayar.js)
-const CAMP_HP = [0.9, 1.2, 2.3, 4, 6.3, 7.5, 7.9, 8.3, 8.8, 12.8, 9.6, 10, 10.6, 11.3, 16.6, 12.5, 13.1, 13.8, 14.4, 21, 16.3, 17.5, 18.8, 28, 20.7, 21.3, 22, 22.7, 23.3, 33.6, 24.1, 24.2, 24.3, 24.4, 24.6, 34.5, 24.8, 24.9, 25, 25.1, 25.2, 35.5, 25.4, 25.6, 25.7, 25.8, 25.9, 36.4],
-  CAMP_ATK = [0.6, 0.5, 0.54, 0.38, 0.34, 0.5, 0.68, 0.39, 0.45, 0.33, 0.52, 0.4, 0.48, 0.32, 0.37, 0.34, 0.34, 0.34, 0.36, 0.33, 0.54, 0.72, 0.78, 0.32, 0.34, 1.05, 0.47, 0.79, 0.49, 1.4, 0.46, 0.68, 0.74, 0.66, 0.53, 0.55, 0.56, 0.36, 0.54, 0.67, 0.62, 1.33, 0.64, 0.6, 0.37, 0.68, 0.62, 1.25];
+const CAMP_HP = [0.9, 1.2, 2.3, 4, 6.3, 7.5, 7.9, 8.3, 8.8, 12.8, 9.6, 10, 10.6, 12.4, 18.3, 13.8, 14.4, 15.2, 15.8, 23.1, 17.9, 19.2, 20.7, 30.8, 22.8, 26.6, 27.5, 28.4, 29.1, 53.8, 30.1, 30.2, 30.4, 30.5, 30.8, 55.2, 31, 31.1, 31.2, 31.4, 31.5, 44.4, 31.8, 32, 32.1, 32.2, 32.4, 45.5],
+  CAMP_ATK = [0.5, 0.32, 0.4, 0.29, 0.29, 0.42, 0.46, 0.34, 0.55, 0.32, 0.47, 0.48, 0.36, 0.34, 0.33, 0.4, 0.36, 0.34, 0.3, 0.26, 0.39, 0.43, 0.47, 0.2, 0.41, 0.71, 0.35, 0.5, 0.68, 1.44, 0.34, 0.73, 0.55, 0.75, 0.38, 0.92, 0.56, 0.43, 0.62, 0.5, 0.69, 0.99, 0.49, 0.51, 0.3, 0.48, 0.44, 0.56];
 // one number for everything (heroes, stars, gear, troops, research): Clan Level n = the team power expected at Camp n. Heroes out gathering still count
 const clanLevel = (p = teamPower(S.team)) => { let l = 1; while (expect(l + 1, 4) <= p) l++; return l; };
 // what to upgrade to reach the Clan Level of Camp n: upgrades are tried on a copy of the save, free ones first, until the level is reached
@@ -167,11 +186,8 @@ function campTips(n) {
     S = JSON.parse(JSON.stringify(S));
     const rest = Object.keys(S.heroes).filter(i => !S.team.includes(i)).sort((a, b) => S.heroes[b].lv - S.heroes[a].lv);
     while (rest.length && S.team.length < TEAM_MAX) { const id = rest.shift(); S.team.push(id); tip("🥷", `Add ${HEROES[id].name} to your team`, "hsheet:" + id); }
-    const used = new Set(Object.values(S.heroes).flatMap(h => Object.values(h.eq))), geared = [];
-    for (const id of S.team) for (const sl in SLOTS) {
-      const cur = itemById(S.heroes[id].eq[sl]), best = S.inv.filter(i => i.slot === sl && !used.has(i.id)).sort((a, b) => itemPower(b) - itemPower(a))[0];
-      if (best && (!cur || itemPower(best) > itemPower(cur))) { if (cur) used.delete(cur.id); used.add(best.id); S.heroes[id].eq[sl] = best.id; if (!geared.includes(id)) geared.push(id); }
-    }
+    const geared = [], pw = id => { const h = heroStats(id); return unitPower(h.hp, h.atk); };
+    for (const id of S.team) { const was = S.heroes[id].eq, p = pw(id); S.heroes[id].eq = bestGear(id); if (pw(id) > p * 1.02) geared.push(id); else S.heroes[id].eq = was; }
     if (geared.length) tip("🎒", `Equip better gear on ${names(geared)}`, "hsheet:" + geared[0]);
     const bare = S.team.filter(i => !S.art.on[i] && artFree(i)), worn = []; for (const i of bare) { const k = artFree(i); if (k) { wearArt(i, k); worn.push(i); } }
     if (worn.length) tip("📿", `Give an artifact to ${names(worn)}`, "artsheet:" + worn[0]);
@@ -242,10 +258,10 @@ const RES_OK = s => Object.keys(RES).every(r => Number.isFinite(s.res[r]) && s.r
 function load() {
   // the last good save is kept as a backup; a broken one is put aside and the backup opens instead
   const raw = store && store.getItem(SAVE_KEY), s = readSave(raw), bak = raw && !s && readSave(store.getItem(BAK_KEY));
-  if (s) { S = Object.assign(newState(), s);}
-  else if (raw) { store.setItem(SAVE_KEY + ".broken", raw); S = Object.assign(newState(), bak || {}); setTimeout(() => toast(bak ? "Your save was damaged. The backup was restored" : "Your save was damaged and could not be opened"), 800); }
+  if (s) { S = Object.assign(newState(), { four: false }, s); }
+  else if (raw) { store.setItem(SAVE_KEY + ".broken", raw); S = Object.assign(newState(), bak ? { four: false } : {}, bak || {}); setTimeout(() => toast(bak ? "Your save was damaged. The backup was restored" : "Your save was damaged and could not be opened"), 800); }
   for (const id in S.heroes) { const h = S.heroes[id]; h.eq = h.eq || {}; h.stars = h.stars || 1; h.shards = h.shards || 0; }
-  for (const it of S.inv) it.name = SLOTS[it.slot].names[it.rarity];
+  for (const it of S.inv) { it.name = SLOTS[it.slot].names[it.rarity]; if (!SETS[it.set]) rollSubs(it); }   // items from before sets existed get one
   if (typeof S.troops === "number") S.troops = { sword: S.troops };
   S.troops = Object.assign({ sword: 0, gun: 0, shield: 0 }, S.troops);
   { const ns = newState(); for (const k of ["tlv", "wounded", "form"]) S[k] = Object.assign(ns[k], S[k]); }
@@ -255,6 +271,8 @@ function load() {
   S.summon = Object.assign({ pity: 0, free: "", total: 0, ap: ART_PITY - 1 }, S.summon); S.art = cleanArt(S.art); const ns = newState();
   for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true, scenes: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {}; S.en = S.en || { v: EN_MAX, t: Date.now() }; S.stars = S.stars || {}; S.starChest = S.starChest || {}; S.tower = S.tower || { week: "", floor: 0, best: 0 }; S.exp = S.exp || newState().exp;
   S.arena = Object.assign(newState().arena, S.arena);
+  // teams went from six to four: Miku and her three strongest stay, the others keep everything they have
+  if (!S.four) { S.four = true; if (S.team.length > TEAM_MAX) { const p = id => { const h = heroStats(id); return unitPower(h.hp, h.atk); }; S.team = ["miku", ...S.team.filter(i => i !== "miku").sort((a, b) => p(b) - p(a)).slice(0, TEAM_MAX - 1)]; S.arena.rivals = []; setTimeout(() => toast("Teams now have 4 heroes. Pick yours before a fight"), 900); } }
   // camps won before a scene existed: the scene waits in the Story list; a save that had finished Camp 24 opens on the new region
   for (const [k, , n] of SCENES) if (n && n < S.stage) S.story[k] = true;
   if (S.stage > 24 && S.region === 1 && !S.stars[25]) S.region = 2;
@@ -273,7 +291,7 @@ function maxState() {
     stats: { wins: 500, ults: 500 }, summon: { pity: 0, free: "", total: 30 }, exp: { date: today, runs: 99, best: 0, run: null } });
   for (let n = 1; n <= STAGE_COUNT; n++) s.stars[n] = 3;
   s.b.dojo = 65; Object.assign(s.arena, { date: today, tickets: 99, rating: 1600, wins: 10 }); Object.assign(s.wboss, { week: weekKey(), date: today, tries: 99 }); Object.assign(s.daily, { date: today, dng: -96 });
-  for (const id in HEROES) { const eq = {}; for (const sl in SLOTS) { const real = S; S = s; const it = makeItem(sl, 3, STAGE_COUNT); S = real; s.inv.push(it); eq[sl] = it.id; } s.heroes[id] = { lv: 100, eq, stars: 5, shards: 0 }; }
+  for (const id in HEROES) { const eq = {}; for (const sl in SLOTS) { const real = S; S = s; const it = makeItem(sl, 3, STAGE_COUNT); it.set = Object.keys(SETS)[Object.keys(HEROES).indexOf(id) % 6]; S = real; s.inv.push(it); eq[sl] = it.id; } s.heroes[id] = { lv: 100, eq, stars: 5, shards: 0 }; }
   for (const k in ARTS) { s.art.lv[k] = ART_MAX; s.art.n[k] = 0; if (ARTS[k].of) s.art.on[k] = k; }
   return s;
 }
