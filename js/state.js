@@ -4,10 +4,10 @@
 function newState() {
   return { res: { scrap: 300, food: 200, crystal: 30 }, b: { hq: 2, scrap: 1, food: 1, reactor: 1, barracks: 1, dojo: 1, lab: 1 }, build: null, train: null, boost: { 5: 3, 30: 1, 120: 0 },
     troops: { sword: 10, gun: 0, shield: 0 }, tlv: { sword: 1, gun: 1, shield: 1 }, wounded: { sword: 0, gun: 0, shield: 0 }, form: { cell: {} }, research: {}, rq: null, arena: { rating: 1000, tickets: 5, date: "", wins: 0, rivals: [] },
-    heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, night: 0, four: true, hard: false, guide: 0, nodes: [], gathers: {}, nodeSeq: 0, lastTick: Date.now(), tab: "base", seenIntro: false,
+    heroes: { miku: { lv: 1, eq: {}, stars: 1, shards: 0 }, kagari: { lv: 1, eq: {}, stars: 1, shards: 0 } }, team: ["miku", "kagari"], stage: 1, night: 0, four: true, hard: false, guide: 0, nodes: [], gathers: {}, nodeSeq: 0, lastTick: gameNow(), tab: "base", seenIntro: false,
     inv: [{ id: 1, slot: "weapon", rarity: 0, lvl: 1, name: "Rusty Tantō", atk: 4, set: "gale", sub: {} }, { id: 2, slot: "armor", rarity: 0, lvl: 1, name: "Leather Vest", hp: 20, set: "gale", sub: {} }], itemSeq: 2,
     summon: { pity: 0, free: "", total: 0, ap: ART_PITY - 1 }, art: { lv: {}, n: {}, on: {} }, stats: { wins: 0, ults: 0 }, ach: {},
-    login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true, scenes: true }, story: {}, tower: { week: "", floor: 0, best: 0 }, exp: { date: "", runs: 1, best: 0, run: null }, en: { v: EN_MAX, t: Date.now() }, stars: {}, starChest: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
+    login: { day: 0, last: "" }, wboss: { week: "", dmg: 0, best: 0, tries: 2, date: "", claimed: {} }, region: 0, opts: { sfx: true, music: true, scenes: true }, story: {}, tower: { week: "", floor: 0, best: 0 }, exp: { date: "", runs: 1, best: 0, run: null }, en: { v: EN_MAX, t: gameNow() }, stars: {}, starChest: {}, daily: { date: "", prog: {}, claimed: {}, chest: false } };
 }
 let S = newState();
 
@@ -94,8 +94,7 @@ const salvageValue = it => ({ scrap: worth("scrap", 0.03 * RARITY[it.rarity].mul
 
 // ---- günlük görevler ----
 function dailyCheck() {
-  const today = new Date().toDateString();
-  if (S.daily.date !== today) S.daily = { date: today, prog: {}, claimed: {}, chest: false };
+  if (dayTurned(S.daily.date)) S.daily = { date: dayKey(), prog: {}, claimed: {}, chest: false };
 }
 function qAdd(k, n = 1) {
   if (k === "win") S.stats.wins += n; if (k === "ult") S.stats.ults += n;
@@ -149,8 +148,7 @@ function arenaTeam(def) {
 }
 const arenaPower = ids => Math.round(ids.reduce((s, id) => { const h = heroStats(id); return s + unitPower(h.hp, h.atk); }, 0));
 function arenaCheck() {
-  const today = new Date().toDateString();
-  if (S.arena.date !== today) { S.arena.date = today; S.arena.tickets = 5; }
+  if (dayTurned(S.arena.date)) { S.arena.date = dayKey(); S.arena.tickets = 5; }
   if (!S.arena.rivals.length) genRivals();
 }
 // a rival team has a share (k) of your own full team's HP and attack, so gear, research, troops and Ki gain count on both sides
@@ -276,7 +274,7 @@ function load() {
   // saves from when teams had 3 places: fill the new ones with the strongest heroes left
   if (!S.six) { S.six = true; S.arena = Object.assign(newState().arena, S.arena, { rivals: [] }); for (const id of Object.keys(S.heroes).sort((a, b) => S.heroes[b].lv - S.heroes[a].lv)) if (S.team.length < TEAM_MAX && !S.team.includes(id)) S.team.push(id); }
   S.summon = Object.assign({ pity: 0, free: "", total: 0, ap: ART_PITY - 1 }, S.summon); S.art = cleanArt(S.art); const ns = newState();
-  for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true, scenes: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {}; S.en = S.en || { v: EN_MAX, t: Date.now() }; S.stars = S.stars || {}; S.starChest = S.starChest || {}; S.tower = S.tower || { week: "", floor: 0, best: 0 }; S.exp = S.exp || newState().exp;
+  for (const k of ["stats", "ach", "login", "wboss"]) S[k] = Object.assign(ns[k], S[k]); wbossCheck(); S.opts = Object.assign({ sfx: true, music: true, scenes: true }, S.opts); if (S.region === undefined) S.region = S.stage > 12 ? 1 : 0; S.b.lab = S.b.lab || 1; S.research = S.research || {}; S.en = S.en || { v: EN_MAX, t: gameNow() }; S.stars = S.stars || {}; S.starChest = S.starChest || {}; S.tower = S.tower || { week: "", floor: 0, best: 0 }; S.exp = S.exp || newState().exp;
   S.arena = Object.assign(newState().arena, S.arena);
   // teams went from six to four: Miku and her three strongest stay, the others keep everything they have
   if (!S.four) { S.four = true; if (S.team.length > TEAM_MAX) { const p = id => { const h = heroStats(id); return unitPower(h.hp, h.atk); }; S.team = ["miku", ...S.team.filter(i => i !== "miku").sort((a, b) => p(b) - p(a)).slice(0, TEAM_MAX - 1)]; S.arena.rivals = []; setTimeout(() => toast("Teams now have 4 heroes. Pick yours before a fight"), 900); } }
@@ -292,9 +290,9 @@ function load() {
 const REAL_KEY = SAVE_KEY + ".real", inTest = () => !!(store && store.getItem(REAL_KEY));
 const CODE_HASH = 1862980287, codeOk = w => [...w.trim().toLowerCase()].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) | 0, 7) === CODE_HASH;
 function maxState() {
-  const s = newState(), today = new Date().toDateString(), each = (o, v) => Object.fromEntries(Object.keys(o).map(k => [k, v]));
+  const s = newState(), today = dayKey(), each = (o, v) => Object.fromEntries(Object.keys(o).map(k => [k, v]));
   Object.assign(s, { test: true, seenIntro: true, res: { scrap: 9e8, food: 9e8, crystal: 99999 }, b: each(s.b, 20), boost: { 5: 99, 30: 99, 120: 99 }, stage: STAGE_COUNT + 1, region: 3,
-    research: each(TECH, 10), tlv: each(s.tlv, 20), troops: { sword: 105, gun: 100, shield: 100 }, en: { v: 999, t: Date.now() }, story: Object.fromEntries(SCENES.map(x => [x[0], true])), inv: [], itemSeq: 0, team: Object.keys(HEROES).slice(0, TEAM_MAX),
+    research: each(TECH, 10), tlv: each(s.tlv, 20), troops: { sword: 105, gun: 100, shield: 100 }, en: { v: 999, t: gameNow() }, story: Object.fromEntries(SCENES.map(x => [x[0], true])), inv: [], itemSeq: 0, team: Object.keys(HEROES).slice(0, TEAM_MAX),
     stats: { wins: 500, ults: 500 }, summon: { pity: 0, free: "", total: 30 }, exp: { date: today, runs: 99, best: 0, run: null } });
   for (let n = 1; n <= STAGE_COUNT; n++) s.stars[n] = 3;
   s.b.dojo = 65; Object.assign(s.arena, { date: today, tickets: 99, rating: 1600, wins: 10 }); Object.assign(s.wboss, { week: weekKey(), date: today, tries: 99 }); Object.assign(s.daily, { date: today, dng: -96 });
@@ -316,7 +314,10 @@ function awaySheet(dt) {   // back after 10+ minutes: show what the base made
   openSheet(() => `<div class="stitle2">Welcome back</div><div class="desc" style="margin-bottom:12px">Your clan worked for ${dur(dt)}${dt >= MAX_OFFLINE ? ". Storage is full after 8 hours" : ""}</div>${rwChips(got)}<button class="b full" style="margin-top:12px" data-act="close">Continue</button>`);
 }
 function tick() {
-  const now = Date.now(), dt = Math.min(Math.max(0, (now - S.lastTick) / 1000), MAX_OFFLINE);
+  if (!timeKnown()) return; const now = gameNow(), ahead = S.lastTick - now;
+  // a save made under a phone clock that ran ahead: its timers move back by the same amount
+  if (ahead > 6e4) { for (const t of [S.build, S.train, S.rq, ...Object.values(S.gathers)]) if (t) { t.start -= ahead; t.end -= ahead; } S.en.t -= ahead; S.lastTick = now; }
+  const dt = Math.min(Math.max(0, (now - S.lastTick) / 1000), MAX_OFFLINE);
   S.lastTick = now;
   if (dt > 600 && $("sheet").hidden) awaySheet(dt);
   for (const r in RES) S.res[r] = Math.max(0, S.res[r] + netRate(r) * dt);
@@ -336,7 +337,7 @@ const timerOf = key => key === "build" ? S.build : key === "train" ? S.train : k
 function progress(key) {
   const t = timerOf(key);
   if (!t) return null;
-  const now = Date.now(); return { frac: Math.min(1, (now - t.start) / (t.end - t.start)), left: (t.end - now) / 1000 };
+  const now = gameNow(); return { frac: Math.min(1, (now - t.start) / (t.end - t.start)), left: (t.end - now) / 1000 };
 }
 const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 function live() {

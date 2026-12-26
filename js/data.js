@@ -1,6 +1,13 @@
 // =====================================================================
 //  OYUN VERİLERİ
 // =====================================================================
+// the game's clock is the server's: the phone's own clock can be set forward. Until the server has answered no day turns and nothing is produced.
+// performance.now() cannot be changed by the player; it may stop while the phone sleeps, so every answer of the server sets the clock again
+const TIME = { base: null, at: 0, local: /^(localhost|127\.0\.0\.1|)$/.test(location.hostname) };
+const setTime = t => { TIME.base = t; TIME.at = performance.now(); }, timeKnown = () => TIME.base !== null || TIME.local;
+const gameNow = () => TIME.base === null ? Date.now() : TIME.base + performance.now() - TIME.at, gameDate = () => new Date(gameNow()), dayKey = () => gameDate().toDateString();
+// a day only turns forward, so changing the time zone back and forth gives nothing; a date far ahead came from a wrong phone clock
+const dayTurned = last => { const d = (Date.parse(dayKey()) - Date.parse(last)) / 864e5; return timeKnown() && !(d <= 0.5 && d > -2); };
 const RES = { scrap: { icon: "🔩", name: "Scrap" }, food: { icon: "🥫", name: "Food" }, crystal: { icon: "💠", name: "Ki Crystal" } };
 
 const HEROES = {
@@ -568,7 +575,7 @@ const ARENA_UNLOCK = 3, ARENA_CRYSTAL = 15;
 const LOGIN = [0, 1, 2, 3].flatMap(w => [{ crystal: 30 + 10 * w }, { get scrap() { return worth("scrap", w + 1, 500 * (w + 1)); } }, { shards: 5 + w }, { get food() { return worth("food", w + 1, 500 * (w + 1)); } }, { crystal: 60 + 20 * w }, { item: 1 },
   [{ crystal: 150 }, { crystal: 150, shards: 15 }, { crystal: 200, item: 1 }, { crystal: 400, shards: 30, item: 1 }][w]]);
 const loginTxt = r => [costTxt(Object.fromEntries(Object.entries(r).filter(([k]) => RES[k]))), r.shards ? `⭐ ${r.shards} hero shards` : "", r.item ? "🎁 Rare+ gear" : ""].filter(Boolean).join(" + ");
-const loginReady = () => S.login.last !== new Date().toDateString();
+const loginReady = () => dayTurned(S.login.last);
 const ACH = [
   { k: "camp5",  text: "Clear Camp 5",            v: () => S.stage - 1, n: 5,  rw: 50 },
   { k: "camp12", text: "Clear the Wastelands",    v: () => S.stage - 1, n: 12, rw: 150 },
@@ -577,7 +584,7 @@ const ACH = [
   { k: "camp48", text: "Defeat the Ashen Emperor", v: () => S.stage - 1, n: 48, rw: 1000 },
   { k: "win50",  text: "Win 50 battles",          v: () => S.stats.wins, n: 50, rw: 100 },
   { k: "ult100", text: "Use 100 ults",            v: () => S.stats.ults, n: 100, rw: 100 },
-  { k: "arena10", text: "Win 10 arena battles",   v: () => S.arena.wins, n: 10, rw: 100 },
+  { k: "arena10", text: "Win 10 arena battles",   v: () => S.arena.wins + (S.pvp?.wins || 0), n: 10, rw: 100 },
   { k: "hero5",  text: "Gather 5 heroes",         v: () => Object.keys(S.heroes).length, n: 5, rw: 80 },
   { k: "hero8",  text: "Gather all 8 heroes",     v: () => Object.keys(S.heroes).length, n: 8, rw: 300 },
   { k: "hq8",    text: "Command Center level 8",  v: () => S.b.hq, n: 8, rw: 120 },
@@ -585,11 +592,11 @@ const ACH = [
   { k: "star3",  text: "Raise a hero to ★3",      v: () => Math.max(...Object.values(S.heroes).map(h => h.stars || 1)), n: 3, rw: 80 },
 ];
 const achReady = () => ACH.filter(a => !S.ach[a.k] && a.v() >= a.n).length;
-const weekKey = () => { const d = new Date(), j = new Date(d.getFullYear(), 0, 1); return d.getFullYear() + "-" + Math.ceil(((d - j) / 864e5 + j.getDay() + 1) / 7); };
+const weekKey = () => { const d = gameDate(), j = new Date(d.getFullYear(), 0, 1); return d.getFullYear() + "-" + Math.ceil(((d - j) / 864e5 + j.getDay() + 1) / 7); };
 function wbossCheck() {
-  const w = S.wboss, wk = weekKey(), today = new Date().toDateString();
+  if (!timeKnown()) return; const w = S.wboss, wk = weekKey();
   if (w.week !== wk) Object.assign(w, { week: wk, dmg: 0, prog: 0, best: 0, claimed: {} });
-  if (w.date !== today) { w.date = today; w.tries = 2; }
+  if (dayTurned(w.date)) { w.date = dayKey(); w.tries = 2; }
 }
 // weekly boss scales to your full team (best TEAM_MAX heroes + troop bonus), so it is beatable at any point of the game.
 // progress is counted in "Colossus HPs" dealt this week: 1.0 = one full Colossus destroyed
@@ -604,7 +611,7 @@ function colossusStats() {
 
 // Ki Tapınağı (çağırma)
 const SUMMON_COST = 60, SUMMON10_COST = 540, PITY = 30;
-const freeSummon = () => S.summon.free !== new Date().toDateString();
+const freeSummon = () => dayTurned(S.summon.free);
 // an artifact from Summon: only ones a hero of the clan can wear
 function gainArt() {
   S.summon.ap = 0; const A = S.art, k = rnd(Object.keys(ARTS).filter(k => !ARTS[k].of || S.heroes[ARTS[k].of]));
@@ -680,12 +687,12 @@ const campOpen = n => n > STAGE_COUNT ? S.stage > STAGE_COUNT && campOf(n) <= S.
 const isBossCamp = n => BOSS_CAMPS.includes(campOf(n));
 const enCost = n => isBossCamp(n) ? 10 : 6;
 function energy() {
-  const now = Date.now();
+  const now = gameNow();
   if (S.en.v >= EN_MAX) S.en.t = now;
   else { const g = Math.floor((now - S.en.t) / (EN_REGEN * 1000)); if (g > 0) { S.en.v = Math.min(EN_MAX, S.en.v + g); S.en.t = S.en.v >= EN_MAX ? now : S.en.t + g * EN_REGEN * 1000; } }
   return S.en.v;
 }
-const enNext = () => S.en.v >= EN_MAX ? 0 : Math.max(0, EN_REGEN - (Date.now() - S.en.t) / 1000);
+const enNext = () => S.en.v >= EN_MAX ? 0 : Math.max(0, EN_REGEN - (gameNow() - S.en.t) / 1000);
 function addEnergy(n) { energy(); S.en.v += n; }
 // camp stars: 1 = win, 2 = at most one hero falls, 3 = win within STAR_ROUNDS rounds
 // (normal camps hit 30% harder; simulated: ~90% wins at hero level = camp, most camps lost 2 levels below)
@@ -699,15 +706,15 @@ const towerMul = f => Math.pow(1.05, Math.max(0, f + 4 - TOWER_TOP));
 const towerCost = f => f % 5 ? 6 : 10;
 const towerReward = f => ({ crystal: f % 5 ? 8 : 40, ...(f % 2 ? { scrap: worth("scrap", f % 5 ? 0.15 : 0.5, 200) } : { food: worth("food", f % 5 ? 0.15 : 0.5, 160) }) });
 function towerEnemies(f) { const m = towerMul(f); return stageEnemies(towerCamp(f)).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) })); }
-function towerCheck() { const t = S.tower, wk = weekKey(); if (t.week !== wk) Object.assign(t, { week: wk, floor: 0 }); }
+function towerCheck() { if (!timeKnown()) return; const t = S.tower, wk = weekKey(); if (t.week !== wk) Object.assign(t, { week: wk, floor: 0 }); }
 // weekend events (Fri-Sun), a different one each week
 const EVENTS = [
   { k: "harvest", name: "Harvest Festival", icon: "🌾", text: "Camp and dungeon rewards x2" },
   { k: "kistorm", name: "Ki Storm", icon: "🌀", text: "Heroes gain Ki 50% faster in every battle" },
   { k: "crystal", name: "Crystal Rain", icon: "💠", text: "+50% Ki crystals from camps, dungeons, the tower and the expedition" },
 ];
-const evOfWeek = () => EVENTS[Math.floor((Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) + 3) / 7) % EVENTS.length];   // weeks start on Monday
-const eventNow = () => [5, 6, 0].includes(new Date().getDay()) ? evOfWeek() : null;
+const evOfWeek = () => EVENTS[Math.floor((Math.floor((gameNow() - gameDate().getTimezoneOffset() * 6e4) / 864e5) + 3) / 7) % EVENTS.length];   // weeks start on Monday
+const eventNow = () => [5, 6, 0].includes(gameDate().getDay()) ? evOfWeek() : null;
 function evBoost(rw, camp) {   // camp: camp/dungeon rewards (Harvest doubles those only)
   const ev = eventNow(), o = Object.assign({}, rw); if (!ev) return o;
   for (const r in o) { if (ev.k === "harvest" && camp) o[r] *= 2; if (ev.k === "crystal" && r === "crystal") o[r] = Math.round(o[r] * 1.5); }
@@ -729,7 +736,7 @@ function expEnemies(f) {
   return stageEnemies(n).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) }));
 }
 const expReward = f => evBoost({ crystal: 10 * f, scrap: worth("scrap", 0.15 * f, 100 * f), food: worth("food", 0.15 * f, 80 * f) }, false);
-function expCheck() { const e = S.exp, today = new Date().toDateString(); if (e.date !== today) Object.assign(e, { date: today, runs: 1 }); }
+function expCheck() { const e = S.exp; if (dayTurned(e.date)) Object.assign(e, { date: dayKey(), runs: 1 }); }
 // weekday dungeons: one resource per day (all three on Sunday), 3 runs a day, 3 difficulty levels
 const DUNGEONS = [
   { k: "scrap", name: "Scrapyard Vault", bg: "waste", days: [1, 4, 0], rw: l => ({ scrap: worth("scrap", 0.5 + 0.25 * l, [600, 1600, 4000][l]) }) },
@@ -737,7 +744,7 @@ const DUNGEONS = [
   { k: "ki", name: "Ki Spring", bg: "shrine", days: [3, 6, 0], rw: l => ({ crystal: [20, 40, 70][l] }), shards: [1, 2, 4] },
 ];
 const DNG_CAMP = [5, 10, 20], DNG_RUNS = 3;
-const dngOpen = d => S.test || DUNGEONS[d].days.includes(new Date().getDay());
+const dngOpen = d => S.test || DUNGEONS[d].days.includes(gameDate().getDay());
 const dngRuns = () => (dailyCheck(), DNG_RUNS - (S.daily.dng || 0));
 const regionStars = (r, off = 0) => REGIONS[r].pos.reduce((a, _, i) => a + (S.stars[REGIONS[r].from + off + i] || 0), 0);
 const STAGE_POS = [[22,92],[55,86],[80,76],[52,67],[20,60],[34,48],[70,46],[86,34],[58,27],[26,22],[42,12],[74,7]];

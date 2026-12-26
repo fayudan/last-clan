@@ -13,7 +13,7 @@ const ONLINE = (() => {
   // status 0 = the server could not be reached
   async function post(path, body, a = acc, opts = {}) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 12000);
-    try { const r = await fetch(SERVER + path, { method: "POST", signal: c.signal, headers: { "content-type": "application/json", ...(a ? { Authorization: auth(a) } : {}) }, body: JSON.stringify(body || {}), ...opts }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; }
+    try { const r = await fetch(SERVER + path, { method: "POST", signal: c.signal, headers: { "content-type": "application/json", ...(a ? { Authorization: auth(a) } : {}) }, body: JSON.stringify(body || {}), ...opts }); const d = await r.json().catch(() => ({})); if (typeof d.now === "number") setTime(d.now); return { status: r.status, ...d }; }
     catch { return { status: 0 }; } finally { clearTimeout(t); }
   }
 
@@ -34,17 +34,21 @@ const ONLINE = (() => {
     if (!readSave(raw)) return false;
     store.setItem(SAVE_KEY, raw); load(); V.walkers = []; S.tab = "base"; SND.applyOpts(); closeSheet(); render(); return true;
   }
+  // a first connection that fails is tried again by itself
+  let again = 0; const failed = () => { setState("down"); clearTimeout(again); again = setTimeout(() => { if (state === "down") boot(); }, 4000); };
   async function boot() {
-    setState("connecting");
+    clearTimeout(again); setState("connecting");
     if (!store) return setState("down");
     const r = await post(acc ? "/load" : "/top");
-    if (!acc) return setState(r.status === 401 ? "ready" : "down");
+    if (!acc) return r.status === 401 ? setState("ready") : failed();
     if (r.status === 401) { acc = null; store.removeItem(ACC_KEY); return setState("ready"); }
-    if (r.status !== 200) return setState("down");
+    if (r.status !== 200) return failed();
     // another phone played on: its save is newer than this one
     if (!inTest() && r.save && r.rev > (acc.rev || 0)) takeSave(r.save);
-    acc.rev = r.rev; acc.name = r.name; keep(); setState("ready");
+    acc.rev = r.rev; acc.name = r.name; keep(); rank(r); setState("ready"); navigator.storage?.persist?.().catch(() => {});   // asks the browser not to clear the account
   }
+  // the rating on the map and the wins for the goal
+  const rank = r => { const P = mine(); P.rating = r.rating; P.wins = r.wins; };
   async function push(last) {
     if (!acc || inTest() || pushing || state !== "ready" || !net.hidden && lost) return; save();
     const raw = store.getItem(SAVE_KEY); if (raw === sent) return; pushing = true;
@@ -67,7 +71,7 @@ const ONLINE = (() => {
     lost = false; unpanel(); push();
   }
   addEventListener("offline", down); setInterval(() => push(), 60000);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) push(true); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) push(true); else if (state === "ready") post("/top"); });   // coming back sets the clock
   // forget this player on this device
   function wipe() { acc = null; wiped = true; for (const k of Object.keys(store)) if (k === ACC_KEY || k.startsWith(SAVE_KEY)) store.removeItem(k); location.reload(); }
   // returns an error text; on success the page starts again
@@ -103,11 +107,11 @@ const ONLINE = (() => {
   const squad = () => { const P = mine(), ids = arenaTeam(def); return { ids, cells: places(ids, (def ? P.dcell || P.cell : P.cell)) }; };
   const setSquad = (ids, cells) => { const P = mine(); if (def) { P.def = ids; P.dcell = cells; } else { if (!P.def) { P.def = arenaTeam(true); P.dcell = places(P.def, P.dcell || P.cell); } P.team = ids; P.cell = cells; } sel = null; refreshSheet(); save(); };
   async function refresh(more) {
-    await push(); const r = await post("/arena", { refresh: !!more }); if (r.status === 0) return down(); if (r.status !== 200) return toast("The Arena did not answer. Try again"); top = r;
+    await push(); const r = await post("/arena", { refresh: !!more }); if (r.status === 0) return down(); if (r.status !== 200) return toast("The Arena did not answer. Try again"); top = r; rank(r.me);
     const P = mine(); if (r.prize && P.prize !== r.prize.week) { P.prize = r.prize.week; S.res.crystal += r.prize.crystal; save(); render(); toast(`Weekly Arena prize: 💠${r.prize.crystal}`); }
     if ($("sheetBox").querySelector(".arh")) refreshSheet();
   }
-  const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 6e4)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  const ago = t => { const m = Math.max(1, Math.round((gameNow() - t) / 6e4)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
   const fresh = () => top ? top.log.filter(f => !f.attack && f.id > (mine().seen || 0)).length : 0;
   function html() {
     const seg = `<div class="stitle2">Arena</div><div class="seg" style="margin:0 0 14px">${[["live", "Players"], ["clans", "Rival clans"]].map(([k, t]) => `<button class="${tab === k ? "on" : ""}" data-act="atab" data-arg="${k}">${t}</button>`).join("")}</div>`;
@@ -202,12 +206,12 @@ const ONLINE = (() => {
   }
   // the text of the result screen, and the prize
   function result() {
-    const e = B.net.end, f = play.foe(), P = mine(), today = new Date().toDateString(), r = e.rating; let h = "";
-    if (P.date !== today) { P.date = today; P.paid = 0; }
+    const e = B.net.end, f = play.foe(), P = mine(), r = e.rating; let h = "";
+    if (dayTurned(P.date)) { P.date = dayKey(); P.paid = 0; }
     if (e.win === "you" && r && P.paid < WIN_PAID) { P.paid++; S.res.crystal += WIN_CRYSTAL; h = rwChips({ crystal: WIN_CRYSTAL }); }
     if (e.win === "you") qAdd("win");
     const why = { left: "You left the fight", away: "You were away, so Auto finished the fight", lost: "The connection was lost. Auto finishes the fight, see History" }[e.why] || `against ${esc(f.name)}`;
-    if (r && top) top.me.rating = r[0];
+    if (r) { P.rating = r[0]; if (e.win === "you") P.wins = (P.wins || 0) + 1; if (top) top.me.rating = r[0]; }
     return `<h2 class="rt">${{ you: "Victory", foe: "Defeat", draw: "Draw", none: "Connection lost" }[e.win]}</h2><div class="desc">${why}</div>${r ? `<div style="margin-top:8px">${r[0]} points <b>(${r[1] > 0 ? "+" : ""}${r[1]})</b></div>` : `<div class="desc" style="margin-top:8px">${e.win === "none" ? "" : "A friendly fight. Your points did not change"}</div>`}${h}`;
   }
 
@@ -218,6 +222,8 @@ const ONLINE = (() => {
     ppick(id) { const { ids, cells } = squad(); if (!sel) return toast("Tap a hero in the formation first, then the one to swap in"); cells[id] = cells[sel]; const out = sel; delete cells[out]; setSquad(ids.map(x => x === out ? id : x), cells); },
     amore: () => refresh(true), afoe(i) { go({ foe: +i }); }, aback(id) { go({ back: +id }); }, pfriend: friend,
   });
+  // after the tutorial: asks to keep the code, again every three days until it is kept
+  function remind() { if (!acc || S.codeKept || window.desktop || inTest() || TUTOR.on() || S.stage < 6 || ST || !$("sheet").hidden || Date.parse(dayKey()) - Date.parse(S.codeAsk) < 3 * 864e5) return; ACT.keepsafe(); }
   boot();
-  return { loaded, remove, start, html, open() { sel = null; view = ""; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
+  return { remind, loaded, remove, start, html, open() { sel = null; view = ""; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
 })();

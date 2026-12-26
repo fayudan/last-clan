@@ -31,8 +31,16 @@ load();
 SND.music("base");
 render();
 // the splash stays until the server answers and the player has a name
-const enterGame = () => { const el = $("splash"); el.onclick = null; el.classList.add("out"); setTimeout(() => { el.remove(); intro(); }, 450); };
+const enterGame = () => { const el = $("splash"); el.onclick = null; el.classList.add("out"); setTimeout(() => { el.remove(); intro(); tick(); ONLINE.remind(); }, 450); };
 $("splash").onclick = () => { if (ONLINE.start(enterGame)) enterGame(); };
+// the back button of a phone closes what is open, like Esc on a PC. One extra history entry catches it; at the base a second press leaves
+const guard = () => { if (!isPC() && !$("splash") && !history.state?.lc) history.pushState({ lc: 1 }, ""); };
+addEventListener("click", guard, true);
+addEventListener("popstate", () => {
+  if (isPC() || $("splash") || history.state?.lc) return; const rite = document.querySelector(".rskip");
+  if (rite) rite.click(); else if (!pcKey("Escape")) { if (!$("battle").hidden) $("bresult").querySelector(".b.full, .b")?.click(); else if (!$("net").hidden) {} else if (S.tab !== "base") ACT.tab("base"); else return toast("Press back again to leave"); }
+  guard();
+});
 setInterval(tick, 250);
 setInterval(save, 5000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });

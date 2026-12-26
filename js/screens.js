@@ -141,7 +141,7 @@ const VIEWS = {
   },
   quests() {
     dailyCheck();
-    const mid = new Date(); mid.setHours(24, 0, 0, 0);
+    const mid = gameDate(); mid.setHours(24, 0, 0, 0);
     wbossCheck();
     const ld = S.login.day % 28, ready = loginReady(), W = S.wboss, cs = colossusStats(), all = QUESTS.every(q => S.daily.claimed[q.k]);
     const dqs = QUESTS.map(q => ({ q, p: Math.min(q.n, S.daily.prog[q.k] || 0), got: S.daily.claimed[q.k] })), achs = ACH.map(a => ({ a, p: Math.min(a.n, a.v()), got: S.ach[a.k] }));
@@ -162,7 +162,7 @@ const VIEWS = {
       <button class="b full" data-act="wboss" ${W.tries > 0 && battleTeam().length ? "" : "disabled"}>Fight · ${W.tries}/2 left today</button>
       <h2>Weekly rewards</h2><div class="card">${tiers.map(({ t, i, got }) => line("skull", "", t.prog < 1 ? "Destroy half of it" : t.prog === 1 ? "Destroy it once" : `Destroy it ${t.prog} times`, `<span>${costTxt(t.rw)}${t.shards ? ` ⭐${t.shards}` : ""}</span>`, Math.round(Math.min(t.prog, W.prog || 0) * 100), t.prog * 100, got, "wbclaim", i, "%")).join("")}</div>`;
     if (qtab === "goals") return h + `<div class="card">${achs.sort((x, y) => order(x, x.a.n) - order(y, y.a.n)).map(({ a, p, got }) => line(...goal(a.k), a.text, `<span>💠${a.rw}</span>`, p, a.n, got, "achclaim", a.k)).join("")}</div>`;
-    return h + evCard() + `<h2>Daily quests <span class="lv">${mid - Date.now() < 36e5 ? Math.ceil((mid - Date.now()) / 6e4) + " min" : Math.floor((mid - Date.now()) / 36e5) + "h"} left</span></h2><div class="card">${dqs.sort((x, y) => order(x, x.q.n) - order(y, y.q.n)).map(({ q, p, got }) => line(...DO[q.k], q.text, `<span>${costTxt(q.rw)}</span>`, p, q.n, got, "claim", q.k)).join("")}</div>
+    return h + evCard() + `<h2>Daily quests <span class="lv">${mid - gameNow() < 36e5 ? Math.ceil((mid - gameNow()) / 6e4) + " min" : Math.floor((mid - gameNow()) / 36e5) + "h"} left</span></h2><div class="card">${dqs.sort((x, y) => order(x, x.q.n) - order(y, y.q.n)).map(({ q, p, got }) => line(...DO[q.k], q.text, `<span>${costTxt(q.rw)}</span>`, p, q.n, got, "claim", q.k)).join("")}</div>
       <div class="card"><div class="row"><div class="ico">🎁</div><div class="grow"><div class="name">Daily chest</div><div class="desc">Finish every quest: Rare gear, 💠30, ⭐3 and 3 speed-ups</div></div>${S.daily.chest ? "✅" : all ? `<button class="b teal" data-act="chest">Open</button>` : ""}</div></div>`;
   },
   map() {
@@ -188,7 +188,7 @@ const VIEWS = {
       h += `<button class="node res ${who ? "busy" : "pic"}" style="left:${nd.x}%;top:${my(nd.y)}%" data-act="node" data-arg="${nd.id}">${who ? `<img src="${ART.portrait(who)}">` : `<img class="mi" src="art/m-${nd.type}.webp" alt="${NODE_TYPES[nd.type].name}">`}</button>`;
     }
     return h + `</div><div class="mdock"><div>
-      ${mode("arena", "Arena", S.stage > ARENA_UNLOCK, () => `${league(S.arena.rating)[0]} ${S.arena.rating}`, ARENA_UNLOCK)}
+      ${mode("arena", "Arena", S.stage > ARENA_UNLOCK, () => { const r = S.pvp?.rating ?? 1000; return `${league(r)[0]} ${r}`; }, ARENA_UNLOCK)}
       ${mode("tower", "Tower", S.stage > TOWER_UNLOCK, () => (towerCheck(), `Floor ${S.tower.floor + 1}`), TOWER_UNLOCK)}
       ${mode("exp", "Expedition", S.stage > EXP_UNLOCK, () => (expCheck(), S.exp.run ? `Floor ${S.exp.run.f + 1}/${EXP_FLOORS}` : `${S.exp.runs} run left`), EXP_UNLOCK)}
       ${mode("dungeon", "Dungeons", S.stage > 5, () => `${dngRuns()}/${DNG_RUNS} runs`, 5)}</div></div>`;
@@ -205,7 +205,7 @@ $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") sheetBa
 
 function evCard() {
   const ev = eventNow(); if (ev) return `<div class="card" style="border-color:#ffb53a88"><div class="name">${ev.icon} ${ev.name} <span class="lv">Weekend event · live</span></div><div class="desc">${ev.text}</div></div>`;
-  const nx = evOfWeek(), left = (5 - new Date().getDay() + 7) % 7;
+  const nx = evOfWeek(), left = (5 - gameDate().getDay() + 7) % 7;
   return `<div class="card" style="opacity:.75"><div class="name">${nx.icon} Next weekend: ${nx.name}</div><div class="desc">${nx.text} · starts in ${left} day${left === 1 ? "" : "s"}</div></div>`;
 }
 const enemyRows = en => `<div class="foes${en.length > 4 ? " many" : ""}">${en.map(e => `<div class="foe" style="--c:${elCol(e.kind)}"><img src="${ART.portrait(e.art || e.kind)}" alt=""><b>${e.name}</b><small>❤️ ${fmt(e.hp)}</small><small>⚔️ ${fmt(e.atk)}</small>${weakTo(e.kind) ? `<small class="wk">Weak: ${weakTo(e.kind)}</small>` : ""}</div>`).join("")}</div>
@@ -251,7 +251,7 @@ const ACT = {
   up(k) {
     const lv = S.b[k], cost = buildCost(k);
     if (S.build || !canPay(cost) || (k !== "hq" && lv >= S.b.hq)) return;
-    SND.play("build"); qAdd("build"); pay(cost); S.build = { key: k, start: Date.now(), end: Date.now() + buildTime(k) * 1000 };
+    SND.play("build"); qAdd("build"); pay(cost); S.build = { key: k, start: gameNow(), end: gameNow() + buildTime(k) * 1000 };
     toast(`🔨 ${BUILDINGS[k].name} upgrade started`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
   // speed up a running upgrade, research or training: items take minutes off, crystals finish it
@@ -271,9 +271,9 @@ const ACT = {
     S.boost[m]--; t.start -= m * 60000; t.end -= m * 60000; SND.play("build"); tick(); refreshSheet(); save();
   },
   finish(key) {
-    const t = timerOf(key); if (!t) return; const c = { crystal: finishCost((t.end - Date.now()) / 1000) };
+    const t = timerOf(key); if (!t) return; const c = { crystal: finishCost((t.end - gameNow()) / 1000) };
     if (!canPay(c)) return toast("Not enough Ki crystals");
-    pay(c); t.end = Date.now(); SND.play("star"); tick(); save();
+    pay(c); t.end = gameNow(); SND.play("star"); tick(); save();
   },
   blist() { openSheet(() => `<div class="stitle2">Buildings</div>${Object.keys(BUILDINGS).map(buildingCard).join("")}`); },
   logintab() { ACT.tab("quests"); ACT.qtab("login"); },
@@ -283,7 +283,7 @@ const ACT = {
   research(k) {
     const c = techCost(k), T = TECH[k];
     if (S.rq || techLv(k) >= techMax() || !canPay(c) || (T.req && techLv(T.req[0]) < T.req[1])) return;
-    pay(c); S.rq = { key: k, start: Date.now(), end: Date.now() + techTime(k) * 1000 };
+    pay(c); S.rq = { key: k, start: gameNow(), end: gameNow() + techTime(k) * 1000 };
     toast(`🔬 ${T.name} research started`); refreshSheet(); if (S.tab === "base") render(); save();
   },
   star(id) {
@@ -351,7 +351,7 @@ const ACT = {
   train(arg) {
     const [type, ns] = arg.split(":"), n = +ns, T = TROOPS[type], c = troopCost(type, n);
     if (S.train || !canPay(c) || troopTotal() + n > troopCap()) return;
-    qAdd("train", n); pay(c); S.train = { type, n, start: Date.now(), end: Date.now() + n * TRAIN_TIME * 1000 / trainSpeed() }; render(); save();
+    qAdd("train", n); pay(c); S.train = { type, n, start: gameNow(), end: gameNow() + n * TRAIN_TIME * 1000 / trainSpeed() }; render(); save();
   },
   lvl(id) {
     const c = heroLvCost(id); if (S.heroes[id].lv >= heroCap() || !canPay(c)) return;
@@ -373,7 +373,7 @@ const ACT = {
     const [hid, nid] = arg.split(":"); const nd = S.nodes.find(n => n.id === +nid);
     if (!nd || !available(hid)) return;
     const sh = hid === "shiden";
-    S.gathers[hid] = { nodeId: nd.id, type: nd.type, amount: Math.round(nd.amount * (sh ? 1.5 : 1)), start: Date.now(), end: Date.now() + GATHER_TIME * (sh ? 0.6 : 1) * 1000 };
+    S.gathers[hid] = { nodeId: nd.id, type: nd.type, amount: Math.round(nd.amount * (sh ? 1.5 : 1)), start: gameNow(), end: gameNow() + GATHER_TIME * (sh ? 0.6 : 1) * 1000 };
     qAdd("gather"); toast(`${HEROES[hid].name} went gathering`); closeSheet(); render(); save();
   },
   // a camp beaten with 3 stars pays its replay reward without a fight: same stamina, same drops, no troops lost
@@ -487,7 +487,7 @@ const ACT = {
   replay(k) { closeSheet(); playStory(k); },
   login() {
     if (!loginReady()) return; const r = LOGIN[S.login.day % 28];
-    S.login.last = new Date().toDateString(); S.login.day++; SND.play("coin"); addEnergy(20); toast("⚡ +20 stamina");
+    S.login.last = dayKey(); S.login.day++; SND.play("coin"); addEnergy(20); toast("⚡ +20 stamina");
     const got = [giveBoost(loginBoost((S.login.day - 1) % 28))];
     for (const k in r) if (RES[k]) { S.res[k] += r[k]; got.push(costTxt({ [k]: r[k] })); }
     if (r.shards) got.push(giveShards(r.shards));
@@ -512,7 +512,7 @@ const ACT = {
   shrine() { openSheet(() => summonHtml()); },
   summon(arg) {
     const n = arg === "10" ? 10 : 1, cost = arg === "free" ? 0 : n === 10 ? SUMMON10_COST : SUMMON_COST;
-    if (arg === "free") { if (!freeSummon()) return; S.summon.free = new Date().toDateString(); }
+    if (arg === "free") { if (!freeSummon()) return; S.summon.free = dayKey(); }
     else if (S.res.crystal < cost) return;
     S.res.crystal -= cost;
     const res = Array.from({ length: n }, summonOnce); if (S.tab === "heroes") render(); save();
@@ -525,7 +525,7 @@ const ACT = {
   settings() {
     taps = 0; SND.loadVoices(["miku"]);   // the Voices slider lets Miku answer
     openSheet(() => `<div class="stitle2" data-act="ttap">Settings</div>${inTest() ? `<div class="card"><div class="name">Test mode</div><div class="desc">Everything is maxed. Your real save is kept safe on this device</div><button class="b teal upb" data-act="testoff"><span>Return to my real save</span></button></div>` : ""}<div class="card sett">${[["sfx", "Sound effects"], ["music", "Music"], ["vox", "Voices"], ["scenes", "Ultimate scenes"], ...(TUTOR.open ? [["tutor", "Tutorial"]] : [])].map(([k, t]) => `<button role="switch" aria-checked="${!!(S.opts[k] ?? k === "vox")}" data-act="opt" data-arg="${k}"><span>${t}${!/^(sfx|music|vox)$/.test(k) ? "" : ` <small>${S.opts[k + "Vol"] ?? 80}%</small>`}</span><i></i></button>${!/^(sfx|music|vox)$/.test(k) ? "" : `<input class="vol" type="range" min="0" max="100" step="5" value="${S.opts[k + "Vol"] ?? 80}" style="--v:${S.opts[k + "Vol"] ?? 80}%" data-vol="${k}" aria-label="${t} volume">`}`).join("")}${window.desktop ? `<button role="switch" aria-checked="${desktop.isFull()}" data-act="dfull"><span>Full screen (F11)</span><i></i></button>` : ""}</div>
-      ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>Move to another device</span></button>`}
+      ${inTest() ? "" : `<button class="b alt upb" data-act="savecode"><span>${S.codeKept || window.desktop ? "Move to another device" : "Back up my clan"}</span></button>`}
       ${window.desktop ? `<button class="b alt upb" data-act="dquit"><span>Quit game</span></button>` : ""}
       <button class="rst" data-act="resetask">Delete all progress</button>${inTest() ? "" : `<button class="rst" style="margin-top:4px" data-act="delask">Delete account</button>`}`);
   },
@@ -546,8 +546,16 @@ const ACT = {
       <p class="note">Loading replaces the progress on this device</p><button class="b full" data-act="codeload">Load and replace</button>`);
   },
   codecopy() {
-    const t = $("svout"), old = () => { t.select(); document.execCommand("copy"); toast("Code copied"); };
-    if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(() => toast("Code copied"), old); else old();
+    const t = $("svout"), ok = () => { S.codeKept = true; save(); toast("Code copied. Keep it somewhere safe"); }, old = () => { t.select(); document.execCommand("copy") ? ok() : toast("Hold the code and copy it"); };
+    if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(ok, old); else old();
+  },
+  codeshare() { navigator.share({ title: "Last Clan account code", text: ONLINE.code }).then(() => { S.codeKept = true; save(); toast("Keep it somewhere safe"); }, () => {}); },
+  // browsers may clear a site that is not opened for a while, and the code is the only way back in
+  keepsafe() {
+    S.codeAsk = dayKey(); save(); const home = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+    openSheet(() => `<div class="stitle2">Keep your clan safe</div><p class="note">Your browser can forget your clan if you clear it${home ? ", or if you do not play for a week" : ""}. With this code you can always come back. Do not share it with anyone</p>
+      <textarea id="svout" class="svc" readonly aria-label="Your account code">${ONLINE.code}</textarea>${home ? `<p class="note">You can also add the game to your Home Screen: Share, then Add to Home Screen. Bring this code, the new icon asks for it once</p>` : ""}
+      <button class="b full" data-act="codecopy">Copy code</button>${navigator.share ? `<button class="b alt full" style="margin-top:8px" data-act="codeshare">Send it to myself</button>` : ""}<button class="rst" data-act="close">Later</button>`);
   },
   async codeload() {
     const v = $("svin").value, raw = readCode(v); if (!raw) { const e = await ONLINE.useCode(v); return toast(e || `Welcome back, ${ONLINE.name}`); }
@@ -558,7 +566,7 @@ const ACT = {
   dquit() { save(); desktop.quit(); },
   opt(k) { S.opts[k] = !(S.opts[k] ?? k === "vox"); SND.init(); SND.applyOpts(); refreshSheet(); save(); },
   reset() { if (store) { store.removeItem(SAVE_KEY); store.removeItem(BAK_KEY); } S = newState(); fillNodes(); closeSheet(); render(); intro(); },
-  bdone() { SND.music("base"); const post = B && B.post, arena = B && (B.mode === "arena" || B.mode === "pvp"), exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); },
+  bdone() { SND.music("base"); const post = B && B.post, arena = B && (B.mode === "arena" || B.mode === "pvp"), exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); else ONLINE.remind(); },
 };
 // volume sliders: heard while dragging, saved on release; moving one also turns its sound on
 document.addEventListener("input", e => {
