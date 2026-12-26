@@ -38,7 +38,7 @@ const VFX = (() => {
   }
   // (x, y) = where the (ax, ay) point of the picture lands, h = height, ph = start pose
   function paint(c, k, x, y, h, t, o = {}) {
-    const im = FX[k]; if (!im.naturalWidth) return; const s = h / im.naturalHeight, w = im.naturalWidth * s, X = x - w * (o.ax ?? 0.5), Y = y - h * (o.ay ?? 1);
+    const im = FX[k]; if (!im?.naturalWidth) return; const s = h / im.naturalHeight, w = im.naturalWidth * s, X = x - w * (o.ax ?? 0.5), Y = y - h * (o.ay ?? 1);
     c.save(); if (o.flip) { c.translate(x * 2, 0); c.scale(-1, 1); }
     if (SWAY[k]) { const p = poses(k), e = p.pad * s; c.drawImage(p.f[(Math.floor(t * 15) + (o.ph || 0)) % N], X - e, Y - e, w + e * 2, h + e * 2); }   // 15 poses a second, like hand-drawn fire
     else c.drawImage(im, X, Y, w, h);
