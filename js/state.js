@@ -133,6 +133,12 @@ function storyNext() {
 function endStory() { if (!ST) return; clearInterval(ST.typing); const t = ST.then; ST = null; $("story").hidden = true; if (t) t(); if (!ST && !B) SND.music("base"); }
 $("story").addEventListener("click", e => { if (e.target.id === "stSkip") endStory(); else storyNext(); });
 const heroLvCost = id => costAt({ scrap: 24, food: 15 }, S.heroes[id].lv, POW.hero);
+// shared level: every hero is at least as high as the fourth highest one, so another team can be tried without paying for it again. Levels only go up.
+// Call it after a hero joins or gains a level; returns the heroes that rose
+const sharedLv = () => Object.values(S.heroes).map(h => h.lv).sort((a, b) => b - a)[TEAM_MAX - 1] || 1;
+function shareLv() { const lv = sharedLv(), up = Object.keys(S.heroes).filter(id => S.heroes[id].lv < lv); for (const id of up) S.heroes[id].lv = lv; return up; }
+const roseTxt = up => `${up.length > 2 ? `${up.length} heroes` : up.map(id => HEROES[id].name).join(" and ")} rose to Lv ${sharedLv()} for free`;
+let shareNews = "";   // told once, when the game opens
 const available = id => S.heroes[id] && !S.gathers[id];
 const battleTeam = () => S.team.filter(available);
 const unitPower = (hp, atk) => hp * 0.2 + atk * 2;
@@ -179,7 +185,7 @@ const EXPECT = [[1, 2, 335, 74, 232], [4, 2.3, 740, 95, 375], [5, 3.5, 1050, 137
 const expect = (n, i) => { let k = 1; while (k < EXPECT.length - 1 && n > EXPECT[k][0]) k++; const a = EXPECT[k - 1], b = EXPECT[k]; return a[i] * Math.pow(b[i] / a[i], (n - a[0]) / (b[0] - a[0])); };
 // enemy HP and attack of a whole camp, as multiples of that team's attack and HP (araclar/kamp-ayar.js)
 const CAMP_HP = [0.9, 1.2, 2.3, 4, 6.3, 7.5, 7.9, 8.3, 8.8, 12.8, 9.6, 10, 10.6, 12.4, 18.3, 13.8, 14.4, 15.2, 15.8, 23.1, 17.9, 19.2, 20.7, 30.8, 22.8, 26.6, 27.5, 28.4, 29.1, 53.8, 30.1, 30.2, 30.4, 30.5, 30.8, 55.2, 31, 31.1, 31.2, 31.4, 31.5, 44.4, 31.8, 32, 32.1, 32.2, 32.4, 45.5],
-  CAMP_ATK = [0.5, 0.32, 0.4, 0.29, 0.29, 0.42, 0.46, 0.34, 0.55, 0.32, 0.47, 0.48, 0.36, 0.34, 0.33, 0.4, 0.36, 0.34, 0.3, 0.26, 0.39, 0.43, 0.47, 0.2, 0.41, 0.71, 0.35, 0.5, 0.68, 1.44, 0.34, 0.73, 0.55, 0.75, 0.38, 0.92, 0.56, 0.43, 0.62, 0.5, 0.69, 0.99, 0.49, 0.51, 0.3, 0.48, 0.44, 0.56];
+  CAMP_ATK = [0.5, 0.32, 0.4, 0.29, 0.29, 0.42, 0.46, 0.34, 0.55, 0.32, 0.47, 0.48, 0.36, 0.34, 0.33, 0.4, 0.36, 0.34, 0.3, 0.26, 0.39, 0.43, 0.47, 0.2, 0.41, 0.71, 0.35, 0.5, 0.68, 1.44, 0.34, 0.73, 0.55, 0.75, 0.38, 0.92, 0.62, 0.52, 0.75, 0.85, 0.88, 1.1, 0.6, 0.69, 0.4, 0.55, 0.58, 0.56];
 // one number for everything (heroes, stars, gear, troops, research): Clan Level n = the team power expected at Camp n. Heroes out gathering still count
 const clanLevel = (p = teamPower(S.team)) => { let l = 1; while (expect(l + 1, 4) <= p) l++; return l; };
 // what to upgrade to reach the Clan Level of Camp n: upgrades are tried on a copy of the save, free ones first, until the level is reached
@@ -281,6 +287,7 @@ function load() {
   // camps won before a scene existed: the scene waits in the Story list; a save that had finished Camp 24 opens on the new region
   for (const [k, , n] of SCENES) if (n && n < S.stage) S.story[k] = true;
   if (S.stage > 24 && S.region === 1 && !S.stars[25]) S.region = 2;
+  { const up = shareLv(); if (up.length) shareNews = roseTxt(up); }
   dailyCheck();
   fillNodes();
   if (s && !s.test) store.setItem(BAK_KEY, raw);   // only a save that opened without trouble becomes the backup

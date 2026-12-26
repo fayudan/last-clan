@@ -31,7 +31,7 @@ load();
 SND.music("base");
 render();
 // the splash stays until the server answers and the player has a name
-const enterGame = () => { const el = $("splash"); el.onclick = null; el.classList.add("out"); setTimeout(() => { el.remove(); intro(); tick(); ONLINE.remind(); }, 450); };
+const enterGame = () => { const el = $("splash"); el.onclick = null; el.classList.add("out"); setTimeout(() => { el.remove(); intro(); tick(); if (shareNews) toast(`⬆️ ${shareNews}`); ONLINE.remind(); }, 450); };
 $("splash").onclick = () => { if (ONLINE.start(enterGame)) enterGame(); };
 // the back button of a phone closes what is open, like Esc on a PC. One extra history entry catches it; at the base a second press leaves
 const guard = () => { if (!isPC() && !$("splash") && !history.state?.lc) history.pushState({ lc: 1 }, ""); };

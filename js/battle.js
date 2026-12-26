@@ -1219,7 +1219,7 @@ function endBattle(win) {
         if (n > STAGE_COUNT) S.night = campOf(n); else S.stage = n + 1;
         if (STORY_POST[n]) B.post = STORY_POST[n];
         const unlock = Object.keys(HEROES).find(id => HEROES[id].unlock === n && !S.heroes[id]);
-        if (unlock) { S.heroes[unlock] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(unlock);
+        if (unlock) { S.heroes[unlock] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(unlock); shareLv();
           extra += `<div class="row" style="justify-content:center;margin:12px 0">${avatar(unlock)}<div style="text-align:left"><div class="name">${HEROES[unlock].name} joined the clan</div><div class="desc">${HEROES[unlock].bio}</div></div></div>`; }
         const nr = REGIONS.findIndex(r => r.from === n + 1);
         if (nr > 0) { S.region = nr; extra += `<div class="desc" style="color:#7dff8c">New region unlocked: ${REGIONS[nr].name}</div>`; }

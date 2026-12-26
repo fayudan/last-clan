@@ -55,7 +55,7 @@ function heroPage(id) {
     ${sc ? `<div class="row hstar"><div class="grow"><div class="desc">⭐ Shards ${own.shards}/${need}</div><div class="bar"><div class="fill" style="width:${Math.min(100, own.shards / need * 100)}%"></div></div></div>
       <button class="b ${own.shards < need ? "alt" : "teal"}" data-act="star" data-arg="${id}" ${needAttr(sc, own.shards < need)}>Star up ${costTxt(sc)}</button></div>` : `<div class="desc hstar">⭐ Max stars</div>`}
     <div class="hact"><button class="b" data-act="lvl" data-arg="${id}" ${needAttr(cost, capped)}>${capped ? "Upgrade Dojo first" : `Level up<br>${costTxt(cost)}`}</button>
-    ${id === "miku" ? "" : `<button class="b alt" data-act="team" data-arg="${id}">${inTeam ? "Remove from team" : "Add to team"}</button>`}</div>${isPC() ? `<h3 class="sh">Skills</h3>${heroSkills(id)}` : ""}</div></div>`;
+    ${id === "miku" ? "" : `<button class="b alt" data-act="team" data-arg="${id}">${inTeam ? "Remove from team" : "Add to team"}</button>`}</div>${!inTeam && own.lv === sharedLv() && Object.keys(S.heroes).length > TEAM_MAX ? `<p class="note">${d.name} shares the level of your fourth highest hero. Raise your top four and ${d.name} rises for free</p>` : ""}${isPC() ? `<h3 class="sh">Skills</h3>${heroSkills(id)}` : ""}</div></div>`;
 }
 
 // how much power the best free gear would add
@@ -121,7 +121,7 @@ const VIEWS = {
   },
   heroes() {
     return `<div class="btns" style="margin:0 0 8px;display:grid;grid-template-columns:1fr 1fr"><button class="b alt" data-act="bag">🎒 Bag (${S.inv.length})</button><button class="b alt" data-act="arts">${artPic("jade", 20)} Artifacts</button><button class="b alt" data-act="storylist">📖 Story</button><button class="b" data-act="shrine">✨ Summon${freeSummon() ? " · free" : ""}</button></div>
-      <h2>Heroes <span class="lv">Team ${S.team.length}/${TEAM_MAX}</span></h2><div class="hgrid">${Object.keys(HEROES).sort((a, b) => S.team.includes(b) - S.team.includes(a) || !!S.heroes[b] - !!S.heroes[a]).map(heroTile).join("")}</div>`;
+      <h2>Heroes <span class="lv">Team ${S.team.length}/${TEAM_MAX}</span></h2>${Object.keys(S.heroes).length > TEAM_MAX ? `<p class="note">Your fourth highest hero is Lv ${sharedLv()}. Everyone below rises to it for free</p>` : ""}<div class="hgrid">${Object.keys(HEROES).sort((a, b) => S.team.includes(b) - S.team.includes(a) || !!S.heroes[b] - !!S.heroes[a]).map(heroTile).join("")}</div>`;
   },
   army() {
     const cap = troopCap(), tot = troopTotal(), queued = S.train ? S.train.n : 0, room = cap - tot - queued;
@@ -355,7 +355,7 @@ const ACT = {
   },
   lvl(id) {
     const c = heroLvCost(id); if (S.heroes[id].lv >= heroCap() || !canPay(c)) return;
-    qAdd("lvl"); pay(c); S.heroes[id].lv++; toast(`⬆️ ${HEROES[id].name} reached level ${S.heroes[id].lv}`); refreshSheet(); if (S.tab !== "base") render(); save();
+    qAdd("lvl"); pay(c); S.heroes[id].lv++; toast(`⬆️ ${HEROES[id].name} reached level ${S.heroes[id].lv}`); const up = shareLv(); if (up.length) toast(`⬆️ ${roseTxt(up)}`); refreshSheet(); if (S.tab !== "base") render(); save();
   },
   team(id) {
     if (id === "miku") return toast("Miku leads the clan and always fights");

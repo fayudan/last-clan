@@ -626,7 +626,7 @@ function summonOnce() {
   if (r < 0.04 || S.summon.pity >= PITY) {
     S.summon.pity = 0;
     const id = rnd(SUMMON_HEROES);
-    if (!S.heroes[id]) { S.heroes[id] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(id); return { hero: id, isNew: true }; }
+    if (!S.heroes[id]) { S.heroes[id] = { lv: 1, eq: {}, stars: 1, shards: 0 }; if (S.team.length < TEAM_MAX) S.team.push(id); shareLv(); return { hero: id, isNew: true }; }
     S.heroes[id].shards += 25; return { hero: id, n: 25 };
   }
   if (r < 0.04 + ART_CHANCE || S.summon.ap >= ART_PITY) return gainArt();
