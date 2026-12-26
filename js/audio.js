@@ -2,21 +2,22 @@
 //  SES — ses efektleri sfx/ içindeki kayıtlar, müzik music/ içinde. Efekt dosyası yüklenmezse kodla üretilen ses çalar.
 // =====================================================================
 const SND = (() => {
-  let ac = null, master, sfxBus, musBus, noiseBuf, track = null;
+  let ac = null, master, duck, sfxBus, voxBus, musBus, noiseBuf, track = null;
   const last = {};
   const opts = () => (typeof S !== "undefined" && S.opts) || { sfx: true, music: true };
   function init() {
     if (ac) { if (ac.state === "suspended") ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ac = new AC(); master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
-    sfxBus = ac.createGain(); const lim = ac.createDynamicsCompressor(/* many hits at once stay clean */); sfxBus.connect(lim); lim.connect(master); musBus = ac.createGain(); musBus.gain.value = 0.32; musBus.connect(master);
+    duck = ac.createGain(); duck.connect(master); voxBus = ac.createGain(); voxBus.connect(master);   // everything but the voices steps back while a hero speaks
+    sfxBus = ac.createGain(); const lim = ac.createDynamicsCompressor(/* many hits at once stay clean */); sfxBus.connect(lim); lim.connect(duck); musBus = ac.createGain(); musBus.gain.value = 0.32; musBus.connect(duck);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     applyOpts(); start(1.2); loadFx();
   }
   ["pointerdown", "touchstart", "keydown"].forEach(e => addEventListener(e, init, { passive: true }));
   // 0 to 100 from the settings; 80 is the level the sounds were mixed for, squared because ears are not linear
-  const vol = k => opts()[k] ? Math.pow((opts()[k + "Vol"] ?? 80) / 80, 2) : 0;
-  function applyOpts() { if (!ac) return; sfxBus.gain.value = vol("sfx"); musBus.gain.value = 0.32 * vol("music"); }
+  const vol = k => (opts()[k] ?? true) ? Math.pow((opts()[k + "Vol"] ?? 80) / 80, 2) : 0;
+  function applyOpts() { if (!ac) return; sfxBus.gain.value = vol("sfx"); musBus.gain.value = 0.32 * vol("music"); voxBus.gain.value = vol("vox"); }
 
   function tone(f, dur, { type = "sine", vol = 0.3, slide = 0, t = 0, bus = sfxBus, attack = 0.005 } = {}) {
     const t0 = ac.currentTime + t, o = ac.createOscillator(), g = ac.createGain();
@@ -72,6 +73,26 @@ const SND = (() => {
     try { const f = FX[name] || FX[LIKE[name]]; REC[name] ? playRec(name, v) : f && f(); } catch {}
   }
 
+  // ---- hero voices: sfx/v-<hero>.m4a holds all sounds of one hero, each kind at a fixed place (araclar/konusma-hazirla.py writes them)
+  // kind: [first second, seconds each, how many, rank (a higher one cuts a lower one off), silence after it in ms]
+  const VO = { line: [0, 3.2, 2, 3, 300], atk: [6.4, 0.9, 6, 1, 900], skill: [11.8, 1.8, 2, 2, 500], hurt: [15.4, 0.8, 4, 1, 1600], die: [18.6, 1, 2, 2, 400] }, VOX = {}, turn = {};
+  let vox = null;
+  function loadVoices(kinds) {
+    if (!ac || !vol("vox")) return;
+    for (const k of new Set(kinds)) if (!VOX[k]) { VOX[k] = "loading"; fetch(`sfx/v-${k}.m4a`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ac.decodeAudioData(a)).then(b => { VOX[k] = b; }).catch(() => { delete VOX[k]; }); }
+  }
+  function hush() { if (!vox) return; const t = ac.currentTime; vox.g.gain.setTargetAtTime(0, t, 0.03); try { vox.s.stop(t + 0.2); } catch {} duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1, t, 0.1); vox = null; }
+  function voice(kind, what) {   // which of its sounds was played, -1 for none
+    if (!ac || !vol("vox") || ac.state !== "running") return -1;
+    const [at, len, n, rank, rest] = VO[what], now = performance.now(), b = VOX[kind];
+    if (!b || b === "loading") { loadVoices([kind]); return -1; }
+    if (vox && now < vox.until && rank <= vox.rank) return -1;
+    hush(); const id = kind + what, i = turn[id] = ((turn[id] ?? Math.floor(Math.random() * n)) + 1) % n, t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = b; s.connect(g); g.connect(voxBus); s.start(t, at + i * len, len - 0.05); vox = { s, g, rank, until: now + (rank === 1 ? rest : len * 1000 * 0.8 + rest) };
+    if (what === "line") { duck.gain.setTargetAtTime(0.45, t, 0.06); duck.gain.setTargetAtTime(1, t + 2.3, 0.15); }
+    return i;
+  }
+
   // ---- music: every place has its own pieces. They take turns with a soft crossfade, so nothing loops in your ear.
   const LIST = { base: ["village-1", "village-2"], story: ["story"], battle: ["battle-1", "battle-2"], boss: ["boss"], arena: ["arena"] }, at = {}, OPEN = {};
   let cur = null, run = 0;
@@ -98,6 +119,6 @@ const SND = (() => {
     track = name; start(1.2);
   }
   document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });   // no sound from a hidden game
-  return { play, music, applyOpts, init, get level() { return ac && { sfx: sfxBus.gain.value, music: musBus.gain.value }; }, get now() { return cur && { name: cur.name, at: pos(), end: cur.end, state: ac.state }; } };
+  return { play, voice, hush, loadVoices, music, applyOpts, init, get level() { return ac && { sfx: sfxBus.gain.value, music: musBus.gain.value }; }, get now() { return cur && { name: cur.name, at: pos(), end: cur.end, state: ac.state }; } };
 })();
 

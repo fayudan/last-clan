@@ -118,6 +118,7 @@ function openBattleUI() {
   $("bheroes").innerHTML = B.units.filter(u => u.isHero && u.side === "p").map((u, i) => `<button class="hb" data-key="${i + 1}" data-tip="${HEROES[u.kind].skills.filter(k => k[1] !== "Passive").map(k => `${k[0]} · ${k[1]}|${k[2]}`).join("|")}" style="--c:${ELEM[ELEM_OF[u.kind]].col}" data-ult="${u.kind}"><img src="${ART.portrait(u.kind)}" alt=""><div class="nm">${HEROES[u.kind].name}<span></span></div>
     <div class="bar hp"><div class="fill"></div></div><div class="bar ki"><div class="fill"></div></div></button>`).join("");
   $("bheroes").classList.toggle("six", B.units.filter(u => u.isHero && u.side === "p").length > 3);
+  SND.loadVoices(B.units.filter(u => u.isHero).map(u => u.kind));
   if (typeof INKSCENE !== "undefined" && S.opts.scenes !== false) INKSCENE.load(B.units.filter(u => u.isHero).map(u => u.kind));
   if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
   $("bresult").hidden = true; $("battle").hidden = false; placeOrder(); SND.music(B.mode === "arena" || B.mode === "pvp" ? "arena" : B.units.some(u => u.side === "e" && (u.boss || u.kind === "colossus")) ? "boss" : "battle"); SND.play("taiko");
@@ -314,7 +315,7 @@ function dmg(src, t, amount, color) {
     // Cracked Bastion: the blow comes back, but never kills
     if (t.rel === "iwao" && t.hp > 0) { const r = Math.min(src.hp - 1, Math.round(d * t.rv)); if (r > 0) { src.hp -= r; t.dealt = (t.dealt || 0) + r; src.flash = 0.15; floatText(src.x, src.y - 58 * usc(src), "-" + r, "#7ff5ff", 13); } }
   }
-  if (t.isHero) t.energy = Math.min(100, t.energy + 10 * t.kiMul);
+  if (t.isHero) { t.energy = Math.min(100, t.energy + 10 * t.kiMul); if (t.hp > 0 && d > t.maxHp * 0.08) SND.voice(t.kind, "hurt"); }
   const ec = em > 1 ? ELEM[ELEM_OF[src.kind]].col : null;
   floatText(t.x + (Math.random() * 16 - 8), t.y - 72 * usc(t), "-" + d + (counter ? "!" : ""), color || ec || (counter ? "#ffd23a" : t.side === "p" ? "#ff7b6b" : "#ffffff"), counter ? 19 : t.isHero || d > 40 ? 16 : 13);
   if (ec) floatText(t.x, t.y - 92 * usc(t), "Weak spot", ec, 12);
@@ -460,6 +461,7 @@ function castUlt(u, tgt) {
   let cut = CUT_T; const bn = $("banner"), who = `${u.side === "e" ? "Rival " : ""}${HEROES[u.kind].name}${pt ? " + " + HEROES[pt.kind].name : ""}`;
   setHTML(bn, `<div class="pn"><div class="rays"></div>${pt ? `<img class="b2" src="art/${pt.kind}.webp" alt="">` : ""}<img src="art/${u.kind}.webp" alt=""></div><span class="ln a"></span><span class="ln b"></span><span class="tag">${pt ? "LINK ULT" : "ULTIMATE"}</span><div class="t"><small>${who}</small>${pt ? bondOf(u.kind, pt.kind).link : ULT_NAMES[u.kind]}</div><div class="fl"></div>`);
   if (typeof INKSCENE !== "undefined" && INKSCENE.ult(u.kind, u.side, who, pt ? bondOf(u.kind, pt.kind).link : ULT_NAMES[u.kind])) cut = 0.05;   // the scene has already held the fight
+  else SND.voice(u.kind, B.auto || B.speed > 1 ? "skill" : "line");   // no scene: a line if there is time for it
   if (pt) { pt.energy = 0; B.timers.push({ t: cut + 0.5, fn: () => { if (pt.hp > 0) KIT[pt.kind].ult(pt); } }); B.link = { side: u.side, t: cut + 3 }; }
   bn.style.setProperty("--c", ELEM[ELEM_OF[u.kind]]?.col || "#ffc93c"); bn.style.setProperty("--d", (CUT_T * 1.05 / B.speed) + "s");
   bn.className = u.side === "e" ? "e" : ""; void bn.offsetWidth; if (cut === CUT_T) bn.classList.add("show");
@@ -865,6 +867,7 @@ function scene(u, t, name, deal, on = [t]) {
 function combo(u, dt) {
   const G = u.lunge, C = G.cut, END = C.dur || CUT_S, HIT = C.hit || CUT_HIT, f = G.f, t = u.strikeT, a = G.t, s = G.t = Math.min(END, a + dt), pt = (x, y) => Math.max(0, Math.min(1, (s - x) / (y - x)));
   const near = G.tx - f * 6, y1 = G.ty + 1, ty = t.y - 36 * usc(t), big = t.boss || t.kind === "colossus";
+  const cry = HIT - (G.deal ? 0.5 : 0.14); if (a < cry && s >= cry) SND.voice(u.kind, G.deal ? "skill" : "atk");   // the shout leads the blow
   if (!a) {   // zoom in, but only as far as both fighters stay on the screen
     const xs = [u.hx, ...(G.on || [t]).map(e => e.x)], l = Math.min(...xs), h = Math.max(...xs), z = Math.min(B.speed > 1 ? 0.1 : 0.2, (B.W - 80) / Math.max(1, h - l) - 1);
     if (z > 0.02) B.cam = { x: Math.max((h * (1 + z) - B.W + 40) / z, Math.min((l * (1 + z) - 40) / z, (u.hx + t.x) / 2 + f * 20)), y: G.ty - 46, k: z, dur: (END - 0.08) / B.speed, t: 0, hold: 1 };
@@ -894,7 +897,7 @@ function updUnit(u, dt) {
   if (u.lag === undefined || u.hp >= u.lag) { u.lag = u.hp; u.lagT = 0; } else if ((u.lagT += dt) > 0.35) u.lag = Math.max(u.hp, u.lag - u.maxHp * 0.9 * dt);
   if (u.hp <= 0) {   // dissolve upward into motes of its element
     if (dt > 0 && u.deadT < 0.55) for (let i = 0; i < 2; i++) B.parts.push({ x: u.x + (Math.random() - 0.5) * 26 * usc(u), y: u.y - Math.random() * 64 * usc(u), vx: (Math.random() - 0.5) * 24, vy: -30 - Math.random() * 50, life: 0.8, t: 0, color: ELEM[ELEM_OF[u.kind]]?.col || "#e8e8f0", r: 1 + Math.random() * 1.8, g: -40 });
-    const d0 = u.deadT; u.deadT += dt; if (d0 < 0.2 && u.deadT >= 0.2) SND.play(u.kind === "colossus" || u.kind === "titan" ? "quake" : "fall"); if (u.lunge?.cut) { settle(u); u.lunge = null; } return;   // killed by its own hit coming back
+    const d0 = u.deadT; u.deadT += dt; if (d0 < 0.2 && u.deadT >= 0.2) { SND.play(u.kind === "colossus" || u.kind === "titan" ? "quake" : "fall"); if (u.isHero) SND.voice(u.kind, "die"); } if (u.lunge?.cut) { settle(u); u.lunge = null; } return;   // killed by its own hit coming back
   }
   if (u.flash > 0) u.flash -= dt;
   if (u.kb > 0) u.kb -= dt * 4;

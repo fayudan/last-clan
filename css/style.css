@@ -557,6 +557,7 @@
 /* the full-screen ink scene of an ultimate (js/ink.js) */
 #ultscene { position: fixed; inset: 0; z-index: 60; width: 100%; padding: 0; border: 0; background: none; overflow: hidden; cursor: pointer; }
 #ultscene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ultscene p { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(3.5% + env(safe-area-inset-bottom)); width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; padding: 6px 14px; border-radius: 10px; background: #101635d0; color: #fff; font-size: clamp(16px, 2.9vmin, 30px); font-weight: 600; text-align: center; }
 #ultscene span { position: absolute; z-index: 1; right: 16px; top: calc(16px + env(safe-area-inset-top)); padding: 6px 12px; border-radius: 10px; background: #101635b0; color: #d8cfbd; font-size: 13px; }
 
 /* festival night: what is chosen is solid gold, so it never turns muddy over the indigo */

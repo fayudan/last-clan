@@ -78,6 +78,12 @@ const INKSCENE = (() => {
     yuki: { col: "#5ca6ce", dark: 1, eyes: [0.5, 0.38], hit: [0.5, 0.17, 0.3], breath: "still", exit: "glass", snd: [[0, "brush"], [0.95, "skill"], [1.7, "shatter"], [1.88, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "shatter"]] },
     goro: { col: "#dea01c", eyes: [0.5, 0.4], hit: [0.5, 0.25, 0.45], breath: "fuse", exit: "hole", snd: [[0, "brush"], [0.95, "skill"], [1.5, "jet"], [1.7, "punch"], [1.86, "boom"], [2.12, "brush"], [2.4, "stamp"], [2.8, "punch"]] },
   };
+  // what they shout, in the order of the recordings
+  const SAY = {
+    miku: ["The Kurogane blood still lives!", "Seal, awaken!"], kagari: ["Rise from the ashes, phoenix!", "Behold the flame of Akagane!"], iwao: ["You go no further!", "I am the mountain."],
+    hotaru: ["My light is with you.", "It's not over yet. Stand up!"], shiden: ["There is nowhere to run.", "Heavens, roar!"], renji: ["Can you catch the wind?", "Come on, let's dance!"],
+    yuki: ["Freeze in silence.", "Winter has come."], goro: ["Full throttle, here I go!", "Remember this fist!"],
+  };
   const PICS = kind => kind === "miku" ? ["start", "end", "face", "cut"] : ["full", "face", "cut", "hit"];
   // called when the battle opens, so no ult waits for the network
   const load = kinds => { for (const kind of kinds) if (K[kind]) for (const n of PICS(kind)) { const f = `art/ink-${kind}-${n}.webp`; if (!SRC[f]) { SRC[f] = new Image(); SRC[f].onerror = () => { delete SRC[f]; }; SRC[f].src = f; } } };
@@ -170,9 +176,10 @@ const INKSCENE = (() => {
   function play(box, who, name, done, kind = "miku") {
     const cv = document.createElement("canvas"), c = cv.getContext("2d"), old = document.createElement("canvas"), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
     cv.width = old.width = W * dpr; cv.height = old.height = H * dpr; box.append(cv); c.scale(dpr, dpr); const o = old.getContext("2d"); o.scale(dpr, dpr); let last = false;
-    const snd = K[kind].snd.slice(), calm = matchMedia("(prefers-reduced-motion: reduce)").matches; let t0 = null, stop = false, drawn = -1;
+    const snd = K[kind].snd.slice(), calm = matchMedia("(prefers-reduced-motion: reduce)").matches; let t0 = null, stop = false, drawn = -1, said = false;
     const frame = now => { if (stop) return; t0 ??= now; if (now - t0 > 230 && !P[kind]) t0 = now - 230;   // the black screen holds until the pictures are open
       let t = (now - t0) / 1000; while (snd.length && t >= snd[0][0]) SND.play(snd.shift()[1]); if (calm && t > 1.45 && t < 1.86) t = 1.95;
+      if (t >= 0.3 && !said) { said = true; const i = SND.voice(kind, "line"); if (i >= 0) box.insertAdjacentHTML("beforeend", `<p>${SAY[kind][i]}</p>`); }
       if (t >= END) return done(); const d24 = t < 2.8 ? Math.floor(t * 24) : -2; if (d24 === drawn) return requestAnimationFrame(frame); drawn = d24 === -2 ? -1 : d24;   // 24 drawings a second are enough until the picture slides off
       if (t > 1.46 && !last) { last = true; shot(o, W, H, 2.79, who, name, kind); }   // the closing picture is made while the screen is dark
       c.clearRect(0, 0, W, H);
@@ -191,7 +198,7 @@ const INKSCENE = (() => {
     const s = seen.get(B) || seen.set(B, new Set()).get(B), key = side + kind; if (s.has(key) && !B.net && (B.auto || B.speed > 1)) return false; s.add(key);
     box = document.createElement("button"); box.id = "ultscene"; box.setAttribute("aria-label", `${who}, ${name}. Skip`); box.innerHTML = `<span>${isPC() ? "Click" : "Tap"} to skip</span>`; document.body.append(box);
     let stop = () => {}; const end = () => { if (!box) return; stop(); clearTimeout(guard); box.remove(); box = null; drop(kind); }, guard = setTimeout(end, 6000);   // a hidden page or a broken picture never holds the fight
-    box.onclick = end; stop = play(box, who, name, end, kind); const mine = box; open(kind).then(() => { if (box !== mine) drop(kind); }, () => { if (box === mine) end(); });
+    box.onclick = () => { SND.hush(); end(); }; stop = play(box, who, name, end, kind); const mine = box; open(kind).then(() => { if (box !== mine) drop(kind); }, () => { if (box === mine) end(); });
     return true;
   }
   const tools = { C, rnd, out, brush, rays, drops, title, mark, jag, disc, col: kind => K[kind].col || C.red };   // shared with js/summon.js
