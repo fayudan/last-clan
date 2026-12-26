@@ -98,7 +98,7 @@ const INKSCENE = (() => {
   async function pictures(kind) {
     const p = {}, W = innerWidth, H = innerHeight, wide = W > H; await Promise.all(PICS(kind).map(async n => {
       const i = SRC[`art/ink-${kind}-${n}.webp`], file = await fetch(i.src).then(r => r.ok ? r.blob() : i).catch(() => i), w = i.naturalWidth, h = i.naturalHeight, at = { start: [0.2, 0.42], end: [0.33, 0.5], hit: K[kind].hit && [K[kind].hit[1], 0.42] }[n];
-      const k = Math.min(1, dots(W, H) * (at ? Math.max(W / w, H / h) * 1.2 : n === "cut" ? Math.min(W * 1.25 / w, H * 0.86 / h) : n === "face" ? Math.max(W * 1.12 / w, H * 1.15 / h) : H * (wide ? 2 : 1.5) / h));
+      const k = Math.min(1, dots(W, H) * (at ? Math.max(W / w, H / h) * 1.2 : n === "cut" ? Math.min(W * 1.25 / w, H * 0.86 / h) : n === "face" ? Math.max(W * 1.12 / w, H * 1.15 / h) : H * (wide ? 2.4 : 1.5) / h));
       let top = 0, end = h; if (at && wide) {   // half of a tall picture never shows on a wide screen
         const see = z => { const q = spot(i, W, H, 0.5, at[0], 0.5, at[1], z); return [-q.y / q.s, (H - q.y) / q.s]; }, a = see(1), b = see(1.25); top = Math.max(0, Math.floor(Math.min(a[0], b[0]) - h * 0.03)); end = Math.min(h, Math.ceil(Math.max(a[1], b[1]) + h * 0.03)); }
       p[n] = await createImageBitmap(file, 0, top, w, end - top, { resizeWidth: Math.round(w * k), resizeHeight: Math.round((end - top) * k), resizeQuality: "high" }).then(b => Object.assign(b, { top: top * k, tall: h * k }), () => i); }));
@@ -173,8 +173,8 @@ const INKSCENE = (() => {
     if (h.hit) { const [fx, fy, wy] = h.hit; cover(c, p.hit, W, H, fx, wide ? fy : wy, 0.5, wide ? 0.42 : 0.4, z); }
     else {   // no painted strike for these two: the pose stands in front of a drawing made here
       const k = 0.55 + 0.45 * out((q + 0.1) / 0.35), cy = H * (wide ? 0.45 : 0.42);
-      if (kind === "kagari") { phoenix(c, W / 2, cy + H * 0.04, Math.min(W * 0.9, H * 0.5), k, f); } else { rays(c, W, H, W / 2, cy, u * 0.52, 60, h.col, f); disc(c, W / 2, cy, u * 0.47 * k, h.col); disc(c, W / 2, cy, u * 0.44 * k, C.ink); flies(c, W, H, k, 260, 40, W / 2, cy); }
-      const i = p.hit, s = Math.min(W * (kind === "kagari" ? 0.95 : 1.5) / i.width, H * (wide ? (kind === "kagari" ? 0.95 : 1.35) : 0.98) / i.height) * z / 1.05; c.drawImage(i, W / 2 - i.width * s * 0.5, H * (kind === "kagari" ? 0.24 : wide ? 0.06 : 0.12), i.width * s, i.height * s);
+      if (kind === "kagari") { phoenix(c, W / 2, wide ? H * 0.72 : cy + H * 0.04, wide ? H * 0.8 : Math.min(W * 0.9, H * 0.5), k, f); } else { rays(c, W, H, W / 2, cy, u * 0.52, 60, h.col, f); disc(c, W / 2, cy, u * 0.47 * k, h.col); disc(c, W / 2, cy, u * 0.44 * k, C.ink); flies(c, W, H, k, 260, 40, W / 2, cy); }
+      const i = p.hit, s = Math.min(W * (kind === "kagari" ? 0.95 : 1.5) / i.width, H * (wide ? 2.05 : 0.98) / i.height) * z / 1.05; c.drawImage(i, W / 2 - i.width * s * 0.5, H * (wide ? (kind === "kagari" ? 0.03 : 0.05) : kind === "kagari" ? 0.24 : 0.12), i.width * s, i.height * s);
     }
     c.restore(); if (t > 2.1) title(c, W, H, t, who, name);
   }
