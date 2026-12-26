@@ -254,7 +254,7 @@
     background: linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, #273161), #1c254e 85%); box-shadow: var(--glow); transition: transform .12s; }
   .htile:active { transform: scale(.98); }
   .htile.in { border-color: var(--champ2); }
-  .htile > img { position: absolute; top: 6%; left: 50%; height: 165%; max-width: none; transform: translateX(-50%); }
+  .htile > img { position: absolute; top: calc(30% - var(--y) * var(--z) * 1.65%); left: 50%; height: calc(165% * var(--z)); max-width: none; transform: translateX(calc(-1 * var(--x))); }
   .htile::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, #182046 88%); }
   .htile.lock > img, .hpage.lock .hstage > img { filter: brightness(.22) saturate(.4); }
   .htile > span { position: absolute; z-index: 1; }

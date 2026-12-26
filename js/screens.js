@@ -31,9 +31,11 @@ function buildingCard(k) {
 }
 const unlockTxt = d => d.unlock > 0 ? `Clear Camp ${d.unlock}` : "From Summon";
 const elCol = id => ELEM[ELEM_OF[id]].col;
+// where the face is in each big picture (% from the left, % from the top) and how much to enlarge it, so that all eight heads are the same size in the same place
+const FACE_AT = { miku: [54.5, 17, 1], kagari: [46, 10.5, .97], iwao: [37.5, 9, 1.05], hotaru: [51.5, 9, 1.02], shiden: [66, 14.5, .93], renji: [65.5, 10, 1.14], yuki: [61.5, 14, 1], goro: [68, 20, 1] };
 function heroTile(id) {
   const d = HEROES[id], own = S.heroes[id], inTeam = S.team.includes(id);
-  return `<button class="htile ${own ? inTeam ? "in" : "" : "lock"}" style="--c:${elCol(id)}" data-act="hsheet" data-arg="${id}"><img src="art/${id}-big.webp" alt="">
+  return `<button class="htile ${own ? inTeam ? "in" : "" : "lock"}" style="--c:${elCol(id)}" data-act="hsheet" data-arg="${id}"><img src="art/${id}-big.webp" alt="" style="--x:${FACE_AT[id][0]}%;--y:${FACE_AT[id][1]};--z:${FACE_AT[id][2]}">
     ${own ? `<span class="hlv">Lv ${own.lv}</span>${inTeam ? `<span class="tag team">In team</span>` : S.gathers[id] ? `<span class="tag">Gathering</span>` : ""}` : ""}
     <span class="hcap"><b>${d.name}</b>${own ? `<span class="stars">${starTxt(own.stars)}</span>` : `<small>🔒 ${unlockTxt(d)}</small>`}</span></button>`;
 }
