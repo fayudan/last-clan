@@ -22,7 +22,7 @@ const HEROES = {
     skills: [["Rocket Punch", "Skill · 30 Ki", "2.4x damage and knocks the enemy back in the turn order"], ["Scrap Plating", "Passive", "Built tough: high HP"], ["Overdrive", "Ult · 100 Ki", "Heals 35% HP and gets +50% attack for the rest of the battle"]] },
 };
 const TEAM_MAX = 4;
-// ---- Team styles ---- two heroes of a style open it, three make it stronger (v). Not in online 1v1
+// ---- Team styles ---- two heroes of a style open it, three make it stronger (v)
 const STYLES = {
   hunter: { name: "Hunters", ids: ["miku", "renji", "shiden"], v: [0.15, 0.25], txt: x => `+${x}% damage to enemies below half HP` },
   blaze: { name: "Wildfire", ids: ["kagari", "renji", "hotaru"], v: [0.5, 1], txt: x => `Burns deal ${x}% more damage` },
@@ -550,9 +550,9 @@ const starTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
 
 // Arena
 const league = r => r < 1100 ? ["Bronze", "🥉"] : r < 1300 ? ["Silver", "🥈"] : r < 1600 ? ["Gold", "🥇"] : ["Diamond", "💎"];
-// online 1v1: every hero is open to everyone at the same level. Artifacts are the only edge: the server reads them from the player's save
+// the online Arena: you fight a copy of another player's defense team (levels, stars, gear, artifacts), played by the server. More in arenaTeam (state.js) and sunucu/src/match.js
 // keep: what the server sends about every unit after each move, in this order
-const PVP = { team: 4, lv: 30, stars: 3, speed: 1.5, keep: ["hp", "energy", "av", "burn", "burnDps", "poison", "pStack", "pDmg", "stun", "silence", "broken", "tough", "atk", "dealt"], more: ["ward", "cnt", "risen"] }, pvpStats = (id, a) => withArt({ ...baseStats(id, PVP.lv, PVP.stars), ki: 0, stars: PVP.stars }, a);
+const PVP = { team: 4, keep: ["hp", "energy", "av", "burn", "burnDps", "poison", "pStack", "pDmg", "stun", "silence", "broken", "tough", "atk", "dealt"], more: ["ward", "cnt", "risen"] };
 // names in the style players pick for themselves
 function rivalName() {
   const first = "Kaan Mert Emir Arda Ege Deniz Defne Elif Zeynep Baran Yusuf Selin Alp Berk Ceren Leo Max Noah Mia Lena Luca Nico Ivan Kenji Haru Sora Aiko Ren Yuna Mina Omar Lina Sam Alex Mateo Diego Ana Felix Nora Theo".split(" ");

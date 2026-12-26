@@ -216,7 +216,7 @@ const INKSCENE = (() => {
   // runs the scene and freezes the fight; false when the old cut-in should play. On Auto and at x2 or x3 each hero's scene plays once a fight
   function ult(kind, side, who, name) {
     if (S.opts.scenes === false || box || !ready(kind)) return false;
-    const s = seen.get(B) || seen.set(B, new Set()).get(B), key = side + kind; if (s.has(key) && !B.net && (B.auto || B.speed > 1)) return false; s.add(key);
+    const s = seen.get(B) || seen.set(B, new Set()).get(B), key = side + kind; if (s.has(key) && (B.auto || B.speed > 1)) return false; s.add(key);
     box = document.createElement("button"); box.id = "ultscene"; box.setAttribute("aria-label", `${who}, ${name}. Skip`); box.innerHTML = `<span>${isPC() ? "Click" : "Tap"} to skip</span>`; document.body.append(box);
     let stop = () => {}; const end = () => { if (!box) return; stop(); clearTimeout(guard); box.remove(); box = null; drop(kind); }, guard = setTimeout(end, 6000);   // a hidden page or a broken picture never holds the fight
     box.onclick = () => { SND.hush(); end(); }; stop = play(box, who, name, end, kind); const mine = box; open(kind).then(() => { if (box !== mine) drop(kind); }, () => { if (box === mine) end(); });

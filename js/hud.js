@@ -48,7 +48,7 @@ const HUD = (() => {
   // online the phone does not know the attack values, so there only the arrow shows
   function forecast(c, u, y, w, top) {
     const a = picking(); if (!a || a.side === u.side || !validTargets(a).includes(u)) return;
-    const m = dmgMul(a, u), adv = m.adv, d = B.net ? 0 : Math.max(1, Math.round(a.atk * m.k)), hit = Math.max(0, d - (u.ward || 0)), ko = d && hit * .9 >= u.hp;
+    const m = dmgMul(a, u), adv = m.adv, d = Math.max(1, Math.round(a.atk * m.k)), hit = Math.max(0, d - (u.ward || 0)), ko = d && hit * .9 >= u.hp;
     if (d) { const f = Math.max(0, u.hp - hit) / u.maxHp, t = u.hp / u.maxHp; c.globalAlpha = .45 + .45 * Math.sin(B.time * 7); c.fillStyle = "#fff"; c.fillRect(-w / 2 + w * f, top, w * (t - f), 5); c.globalAlpha = 1; }
     const txt = ko ? "KO" : d ? fmt(hit) : adv > 1 ? "Strong" : adv < 1 ? "Resists" : ""; if (!txt) return;
     const col = ko ? "#ffc53d" : adv > 1 ? "#7dffb0" : adv < 1 ? "#b9bfdc" : "#ffffff", ar = !ko && adv !== 1 ? 9 : 0;
@@ -77,7 +77,7 @@ const HUD = (() => {
   const at = (x, y) => B.units.filter(u => u.hp > 0 && Math.abs(u.x - x) < 32 * Math.max(1, usc(u) / 2) && y < u.y + 8 && y > u.y - 84 * usc(u)).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
   // everything about one fighter, as a card: "title|text|title|text"
   function card(u) {
-    const el = ELEM_OF[u.kind], weak = weakTo(u.kind), out = [u.isHero ? HEROES[u.kind].name : u.name || ENEMIES[u.kind]?.name || "", `HP ${fmt(Math.ceil(u.hp))}/${fmt(u.maxHp)}${B.net ? "" : ` · Attack ${fmt(Math.round(u.atk))}`} · Speed ${Math.round(u.spd)}${el ? `<br>${ELEM[el].name}${weak ? `, weak to ${weak}` : ""}` : ""}${ETRAIT[u.kind] && !u.isHero ? `<br>${ETRAIT[u.kind][0].toUpperCase() + ETRAIT[u.kind].slice(1)}` : ""}`];
+    const el = ELEM_OF[u.kind], weak = weakTo(u.kind), out = [u.isHero ? HEROES[u.kind].name : u.name || ENEMIES[u.kind]?.name || "", `HP ${fmt(Math.ceil(u.hp))}/${fmt(u.maxHp)} · Attack ${fmt(Math.round(u.atk))} · Speed ${Math.round(u.spd)}${el ? `<br>${ELEM[el].name}${weak ? `, weak to ${weak}` : ""}` : ""}${ETRAIT[u.kind] && !u.isHero ? `<br>${ETRAIT[u.kind][0].toUpperCase() + ETRAIT[u.kind].slice(1)}` : ""}`];
     if (u.tMax && !u.broken) out.push(`Toughness ${u.tough}/${u.tMax}`, "Every hit takes 1, a weak element takes 2. At 0 the enemy is Broken");
     for (const [s] of on(u)) out.push(s[3], s[4]);
     return out.join("|");

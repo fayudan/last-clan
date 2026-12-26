@@ -1,13 +1,13 @@
 // =====================================================================
-//  ONLINE — hesap, sunucudaki kayıt, bağlantı kontrolü, rakip bulma ve canlı 1v1 maç.
-//  Hakem sunucudur (sunucu/): telefon yalnızca hamleyi yollar ve gelen sonucu oynatır.
+//  ONLINE — hesap, sunucudaki kayıt, bağlantı kontrolü, ve Arena: başka oyuncuların savunma takımının kopyasıyla savaş.
+//  Hakem sunucudur (sunucu/): kopyayı o oynatır; telefon yalnızca hamleyi yollar ve gelen sonucu oynatır.
 // =====================================================================
 const ONLINE = (() => {
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const SERVER = LOCAL ? "http://localhost:8787" : "https://last-clan-server.vibeq2026.workers.dev";
   const ACC_KEY = "lastClan.account", CODE = /^[0-9a-f]{48}\.[0-9a-f]{48}$/, WIN_CRYSTAL = 15, WIN_PAID = 5;
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), net = $("net"), wait = ms => new Promise(r => setTimeout(r, ms));
-  let acc = null, state = "connecting", sent = "", pushing = false, lost = false, top = null, tab = "live", sel = null, line = null;
+  let acc = null, state = "connecting", sent = "", pushing = false, lost = false, top = null, tab = "live", view = "", def = false, sel = null, going = false;
   try { const a = JSON.parse(store.getItem(ACC_KEY)); if (a && CODE.test(`${a.id}.${a.token}`)) acc = a; } catch {}
   const keep = () => store && store.setItem(ACC_KEY, JSON.stringify(acc)), auth = (a = acc) => `${a.id}.${a.token}`;
   // status 0 = the server could not be reached
@@ -93,82 +93,91 @@ const ONLINE = (() => {
   }
   const start = done => { if (state === "down") { boot(); return false; } if (state !== "ready" || got < pics.length) return false; if (!acc) { askName(done); return false; } return true; };
 
-  // ---- the Arena sheet: team, rivals, ranking ----
-  const mine = () => { const P = S.pvp ||= { team: [], cell: {}, date: "", paid: 0 }; P.team = P.team.filter(id => HEROES[id]).slice(0, PVP.team);
-    if (!P.set) { P.set = true; P.team = [...new Set([...S.team, ...Object.keys(HEROES)])].slice(0, PVP.team); } return P; };
-  function places(P) {
-    const used = new Set(), out = {}; for (const id of P.team) { const c = P.cell[id]; if (c >= 0 && c < 9 && !used.has(c)) { out[id] = c; used.add(c); } }
-    const rest = P.team.filter(id => !(id in out)); autoCells(rest, used).forEach((c, i) => out[rest[i]] = c); return P.cell = out;
+  // ---- the Arena sheet: rivals, teams, history, ranking ----
+  const mine = () => S.pvp ||= { team: null, cell: {}, date: "", paid: 0 };
+  function places(ids, cell = {}) {
+    const used = new Set(), out = {}; for (const id of ids) { const c = cell[id]; if (c >= 0 && c < 9 && !used.has(c)) { out[id] = c; used.add(c); } }
+    const rest = ids.filter(id => !(id in out)); autoCells(rest, used).forEach((c, i) => out[rest[i]] = c); return out;
   }
-  async function refresh() { const r = await post("/top"); if (r.status === 200) { top = r; refreshSheet(); } else if (r.status === 0) down(); }
+  // the team on the screen, and a way to change it; until the player picks a defense, the attack team defends
+  const squad = () => { const P = mine(), ids = arenaTeam(def); return { ids, cells: places(ids, (def ? P.dcell || P.cell : P.cell)) }; };
+  const setSquad = (ids, cells) => { const P = mine(); if (def) { P.def = ids; P.dcell = cells; } else { if (!P.def) { P.def = arenaTeam(true); P.dcell = places(P.def, P.dcell || P.cell); } P.team = ids; P.cell = cells; } sel = null; refreshSheet(); save(); };
+  async function refresh(more) {
+    await push(); const r = await post("/arena", { refresh: !!more }); if (r.status === 0) return down(); if (r.status !== 200) return toast("The Arena did not answer. Try again"); top = r;
+    const P = mine(); if (r.prize && P.prize !== r.prize.week) { P.prize = r.prize.week; S.res.crystal += r.prize.crystal; save(); render(); toast(`Weekly Arena prize: 💠${r.prize.crystal}`); }
+    if ($("sheetBox").querySelector(".arh")) refreshSheet();
+  }
+  const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 6e4)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  const fresh = () => top ? top.log.filter(f => !f.attack && f.id > (mine().seen || 0)).length : 0;
   function html() {
-    const seg = `<div class="stitle2">Arena</div><div class="seg" style="margin:0 0 14px">${[["live", "Online 1v1"], ["clans", "Rival clans"]].map(([k, t]) => `<button class="${tab === k ? "on" : ""}" data-act="atab" data-arg="${k}">${t}</button>`).join("")}</div>`;
+    const seg = `<div class="stitle2">Arena</div><div class="seg" style="margin:0 0 14px">${[["live", "Players"], ["clans", "Rival clans"]].map(([k, t]) => `<button class="${tab === k ? "on" : ""}" data-act="atab" data-arg="${k}">${t}</button>`).join("")}</div>`;
     if (tab === "clans") return seg + arenaHtml();
-    const P = mine(), at = {}, cells = places(P), me = top && top.me, lg = league(me ? me.rating : 1000); for (const id in cells) at[cells[id]] = id;
-    let grid = ""; for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) { const i = col * 3 + row, id = at[i]; grid += `<button class="${id && id === sel ? "on" : sel ? "free" : ""}" data-act="pcell" data-arg="${i}" aria-label="${id ? HEROES[id].name : "Empty square"}">${id ? `<img src="art/c-${id}.webp" alt="">` : ""}</button>`; }
-    return seg + `<div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${esc(acc ? acc.name : "")}</div><div class="desc">${me ? `${lg[0]} League · ${me.wins} won, ${me.losses} lost` : "Loading…"}</div></div><div><b>${me ? me.rating : "–"}</b><small>rating</small></div></div>
-      <div class="fgrid arena"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div></div>
-      <div class="ppick">${Object.keys(HEROES).map(id => `<button class="${P.team.includes(id) ? "on" : ""}" data-act="ppick" data-arg="${id}" aria-pressed="${P.team.includes(id)}">${avatar(id, 48)}<small>${HEROES[id].name}</small></button>`).join("")}</div>
-      <p class="note">${sel ? `Tap a square to move ${HEROES[sel].name}` : `Pick ${PVP.team} heroes. Every hero is open at the same level. Artifacts give a small edge`}</p>
-      <div class="ppick parts">${P.team.map(id => { const a = artOf(id); return `<button class="${a ? "on" : ""}" data-act="artsheet" data-arg="${id}" aria-label="Artifact of ${HEROES[id].name}">${a ? artPic(a[0], 40) : `<i>+</i>`}<small>${a ? `Lv ${a[1]}` : "Artifact"}</small></button>`; }).join("")}</div>
-      <button class="b full" data-act="pfind" ${P.team.length === PVP.team ? "" : "disabled"}>Find a rival</button><div style="margin-top:8px"><button class="b alt full" data-act="pfriend" ${P.team.length === PVP.team ? "" : "disabled"}>Play a friend</button></div>
-      <p class="note" style="margin-top:12px">Your first ${WIN_PAID} wins against a found rival pay 💠${WIN_CRYSTAL} each day</p>
-      ${top && top.top.length ? `<h2>Ranking</h2><ol class="ptop">${top.top.map((r, i) => `<li class="${r.you ? "you" : ""}"><i>${i + 1}</i><span>${esc(r.name)}</span><b>${r.rating}</b></li>`).join("")}</ol>` : ""}`;
+    const me = top && top.me, lg = league(me ? me.rating : 1000), back = `<button class="b alt full aback" data-act="aview" data-arg="">Back to rivals</button>`;
+    const head = `<div class="arh"><div class="ico">${lg[1]}</div><div class="grow"><div class="name">${esc(acc ? acc.name : "")}</div><div class="desc">${me ? `${lg[0]} League · ${me.rating} points${me.wins + me.losses ? ` · place ${me.place}` : ""}` : "Loading…"}</div></div><div><b>${top && top.left !== undefined ? `${top.left}/${top.daily}` : "–"}</b><small>attacks today</small></div></div>`;
+    if (view === "team") {
+      const { ids, cells } = squad(), at = {}; for (const id in cells) at[cells[id]] = id; const bench = Object.keys(S.heroes).filter(id => !ids.includes(id));
+      let grid = ""; for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) { const i = col * 3 + row, id = at[i]; grid += `<button class="${id && id === sel ? "on" : sel ? "free" : ""}" data-act="pcell" data-arg="${i}" aria-label="${id ? HEROES[id].name : "Empty square"}">${id ? `<img src="art/c-${id}.webp" alt="">` : ""}</button>`; }
+      return seg + head + `<div class="seg" style="margin:12px 0">${[["", "Attack team"], ["1", "Defense team"]].map(([k, t]) => `<button class="${!!k === def ? "on" : ""}" data-act="adef" data-arg="${k}">${t}</button>`).join("")}</div>
+        <p class="note">${def ? "Other players fight a copy of this team while you are away" : "You play this team yourself"} · Power ${fmt(arenaPower(ids))}</p>
+        <div class="fgrid arena"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div></div>
+        <div class="desc" style="margin:8px 0 12px">${sel ? `Tap a square to move ${HEROES[sel].name}, or a hero on the bench to swap` : "Tap a hero to move or swap them"}</div>
+        ${bench.length ? `<div class="fbench"><small>${sel ? `Swap with ${HEROES[sel].name}` : "On the bench"}</small>${bench.map(id => `<button class="${sel ? "go" : ""}" data-act="ppick" data-arg="${id}" aria-label="${HEROES[id].name}">${avatar(id, 44)}</button>`).join("")}</div>` : ""}
+        ${styleHtml(ids)}${back}`;
+    }
+    if (view === "log") return seg + head + `<div class="arow2"><h2>History</h2></div>${top && top.log.length ? `<ul class="flog">${top.log.map(f => `<li class="${f.win === 1 ? "won" : ""}"><span class="w">${f.win === 1 ? "Won" : f.win ? "Draw" : "Lost"}</span><div class="grow"><b>${esc(f.name)}</b><small>${f.attack ? "You attacked" : "Attacked you"} · ${ago(f.at)}</small></div><span class="d">${f.d > 0 ? "+" : ""}${f.d}</span>${f.back ? `<button class="b" data-act="aback" data-arg="${f.id}">Revenge</button>` : ""}</li>`).join("")}</ul><p class="note">Revenge is free, once per attack, within a day</p>` : `<p class="note">No fights yet. Attack a rival, or wait until somebody attacks you</p>`}${back}`;
+    if (view === "rank") return seg + head + `<div class="arow2"><h2>Ranking</h2></div>${top && top.top.length ? `<ol class="ptop">${top.top.map((r, i) => `<li class="${r.you ? "you" : ""}"><i>${i + 1}</i><span>${esc(r.name)}</span><b>${r.rating}</b></li>`).join("")}</ol>` : `<p class="note">Nobody has fought yet</p>`}
+      <p class="note" style="margin-top:12px">Every Monday your league pays: Bronze 💠60, Silver 💠120, Gold 💠200, Diamond 💠300, if you attacked in the week before</p>${back}`;
+    const n = fresh(), own = arenaPower(arenaTeam(false));
+    return seg + head + `<div class="anav">${[["team", "My teams"], ["log", "History"], ["rank", "Ranking"]].map(([k, t]) => `<button class="b alt" data-act="aview" data-arg="${k}">${t}${k === "log" && n ? `<i>${n}</i>` : ""}</button>`).join("")}</div>
+      <div class="arow2"><h2>Rivals</h2><button class="b alt" data-act="amore" ${top && top.foes ? "" : "disabled"}>New rivals</button></div>
+      <p class="note">You fight a copy of their team. Your power ${fmt(own)}. The first ${WIN_PAID} wins each day pay 💠${WIN_CRYSTAL} each</p>
+      ${top && top.foes ? top.foes.map((f, i) => `<div class="card rival ${f.done ? "done" : ""}"><div class="grow"><div class="name">${esc(f.name)}</div><div class="desc">${league(f.rating)[1]} ${f.rating} · Power ${fmt(f.power)}</div><div class="rh">${f.show.map(h => `<span>${avatar(h.id, 40)}<small>${h.lv}</small></span>`).join("")}</div></div>
+        <button class="b" data-act="afoe" data-arg="${i}" ${f.done || !top.left ? "disabled" : ""}>${f.done ? "Fought" : "Fight"}</button></div>`).join("") : `<p class="note">Looking for rivals…</p>`}
+      <button class="b alt full" data-act="pfriend">Fight a friend's team</button>`;
   }
 
-  // ---- finding a rival ----
-  function leaveLine() { if (!line) return; clearInterval(line.t); const w = line.ws; line = null; if (w) { w.onclose = null; w.close(); } unpanel(); }
-  async function enter(want, code) {
-    leaveLine(); await push();   // the server reads the artifacts from the newest save
-    const P = mine(), ws = new WebSocket(SERVER.replace("http", "ws") + "/play"), l = line = { ws, at: Date.now() };
-    const fail = t => { if (line !== l) return; leaveLine(); toast(t); };
-    if (want === "rank") {
-      panel(`<h2>Looking for a rival</h2><b class="nclock" id="nclock">0:00</b><i class="nspin"></i><p class="note">Keep the game open</p><button class="b alt full" id="ncancel">Cancel</button>`);
-      l.t = setInterval(() => { const s = (Date.now() - l.at) / 1000; $("nclock").textContent = clock(s); }, 250);
-    } else panel(`<h2>${want === "host" ? "Your friend code" : "Joining"}</h2><b class="nclock" id="nclock">…</b><i class="nspin"></i><p class="note">${want === "host" ? "Your friend opens Arena, Play a friend, and types this code" : "One moment"}</p><button class="b alt full" id="ncancel">Cancel</button>`);
-    $("ncancel").onclick = leaveLine;
-    ws.onopen = () => ws.send(JSON.stringify({ auth: auth(), want, code, team: P.team, cell: places(P) }));
-    ws.onclose = () => fail("The connection was lost. Try again");
-    ws.onmessage = e => { const m = JSON.parse(e.data);
-      if (m.t === "code") $("nclock").textContent = m.code;
-      if (m.t === "no") fail(m.why === "code" ? "No match is waiting with this code" : "The match could not start. Try again");
-      if (m.t === "match") { ws.onclose = null; clearInterval(l.t); l.t = 0; play(m); } };
+  // ---- starting a fight ----
+  async function attack(what) {
+    if (going) return ""; going = true; await push();   // the server reads the team from the newest save
+    const r = await post("/attack", what); going = false;
+    if (r.status === 200) { if (top) top.left = r.left; closeSheet(); unpanel(); panel(`<h2>Entering the Arena</h2><i class="nspin"></i>`); play(r); return ""; }
+    if (r.status === 0) return "No connection. Try again"; if (r.error === "left") return "No attacks left today. Revenge is still free"; if (r.error === "nobody") return what.friend ? "No player has this name" : "This rival is gone. Get new rivals"; refresh(); return "This fight is not open any more";
   }
+  const go = async what => { const e = await attack(what); if (e) toast(e); };
   function friend() {
-    panel(`<h2>Play a friend</h2><button class="b full" id="nhost">Create a code</button><p class="note" style="margin:16px 0 8px">Or type your friend's code</p><form id="nform"><input id="nname" class="ninp code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Friend code"><button class="b alt full">Join</button></form><button class="rst" id="ncancel">Back</button><p class="note">Friend matches do not change your rating</p>`);
-    $("nhost").onclick = () => enter("host"); $("ncancel").onclick = unpanel; $("nform").onsubmit = e => { e.preventDefault(); const c = $("nname").value.trim(); if (c.length === 5) enter("join", c); };
+    panel(`<h2>Fight a friend's team</h2><p class="note">Type your friend's player name. You fight a copy of their defense team. Points do not change and no attack is used</p><form id="nform"><input id="nname" class="ninp" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Your friend's name" placeholder="Player name"><p class="nerr" id="nerr" role="alert"></p><button class="b full">Fight</button></form><button class="rst" id="ncancel">Back</button>`);
+    $("ncancel").onclick = unpanel; $("nform").onsubmit = async e => { e.preventDefault(); const c = $("nname").value.trim(); if (!c) return; const t = await attack({ friend: c }); if (t && $("nerr")) $("nerr").textContent = t; };
   }
 
-  // ---- the match ----
+  // ---- the fight ----
   function play({ room, ticket }) {
-    let ws, tries = 0, n = 0, q = [], next = null, busy = false, until = 0, over = null, you = "p", foe = null, U = [], game = null, foeOff = false, heard = 0, hits = [], picks = [];
+    let ws, tries = 0, n = 0, q = [], next = null, busy = false, over = null, foe = null, U = [], game = null, heard = 0, hits = [], picks = [];
     // a dead connection can look open for minutes: say hi every 5 seconds and start over after 12 silent ones
     const beat = setInterval(() => { if (over || game && B !== game) return clearInterval(beat); if (ws.readyState === 1) ws.send('{"k":"hi"}'); if (performance.now() - heard > 12000) drop(); }, 5000);
     const drop = () => { ws.onmessage = ws.onclose = null; ws.close(); again(); };
-    const again = () => { if (over || game && B !== game) return; if (++tries > 25) { if (game) over = { win: "none", why: "lost" }; else { leaveLine(); toast("The connection was lost. Try again"); } return; } setTimeout(connect, 1500); };
+    const again = () => { if (over || game && B !== game) return; if (++tries > 25) { if (game) over = { win: "none", why: "lost" }; else { unpanel(); toast("The connection was lost. Try again"); } return; } setTimeout(connect, 1500); };
     const connect = () => {
       heard = performance.now(); ws = new WebSocket(`${SERVER.replace("http", "ws")}/match/${room}`); ws.onopen = () => ws.send(JSON.stringify({ ticket }));
-      ws.onmessage = e => { const m = JSON.parse(e.data); tries = 0; heard = performance.now(); if (m.t === "start") begin(m); else if (m.t === "turn") { q.push(m); busy = false; } else if (m.t === "bad") { busy = false; if (game && B === game && !q.length && !next) turn(game.net.last); } else if (m.t === "foe") foeOff = !m.on; else if (m.t === "end") { over = m; ws.onclose = null; if (!game) { leaveLine(); toast("Your rival did not arrive. Try again"); } } };
+      ws.onmessage = e => { const m = JSON.parse(e.data); tries = 0; heard = performance.now(); if (m.t === "start") begin(m); else if (m.t === "turn") { q.push(m); busy = false; } else if (m.t === "bad") { busy = false; if (game && B === game && !q.length && !next) turn(game.net.last); } else if (m.t === "end") { over = m; ws.onclose = null; if (!game) { unpanel(); toast("The fight ended while you were away. See History"); } } };
       ws.onclose = again;
     };
-    const lim = m => { until = performance.now() + m.ms; };
-    // puts the server's truth on the field: both phones and the referee agree after every move
+    // puts the server's truth on the field: the phone and the referee agree after every move
     function show(s) {
       if (s.round > B.round) floatText(B.W / 2, B.gTop - 20, `Round ${s.round}`, "#eef0f6", 16);
       s.u.forEach((v, i) => { const u = U[i], was = { hp: u.hp, stun: u.stun, ice: u.frozen, broken: u.broken, burn: u.burn }; PVP.keep.forEach((k, j) => { u[k] = v[j]; }); u.frozen = !!v[PVP.keep.length]; u.overdrive = !!v[PVP.keep.length + 1]; PVP.more.forEach((k, j) => { u[k] = v[PVP.keep.length + 2 + j]; }); if (u.hp <= 0) return void (u.hp = 0);
         if (was.burn > 0 && was.hp - u.hp >= 1) floatText(u.x, u.y - 66, "-" + Math.round(was.hp - u.hp), "#ff8a3d", 13);
         if (was.stun > u.stun) floatText(u.x, u.y - 84 * usc(u), was.ice ? "Frozen" : "Stunned", was.ice ? "#bdefff" : "#ffc93c", 13);
         if (was.broken && !u.broken) floatText(u.x, u.y - 84 * usc(u), "Recovered", "#e8f4ff", 13); });
-      B.st = you === "p" ? s.st : { p: s.st.e, e: s.st.p }; B.round = s.round; B.noExtra = !!s.nx; B.extra = B.again = B.actor = null; turn(s);
+      B.st = s.st; B.round = s.round; B.noExtra = !!s.nx; B.extra = B.again = B.actor = null; turn(s);
     }
     function turn(s) { const u = s.cur >= 0 ? U[s.cur] : null; B.net.last = s; B.net.cur = u; B.phase = u ? u.side : "e"; B.cur = u && u.side === "p" ? u : null; }
     function begin(m) {
-      you = m.you; foe = m.foe; n = m.n; q = []; next = null; busy = false; lim(m);
+      foe = m.foe; n = m.n; q = []; next = null; busy = false;
       if (!game) {
-        leaveLine(); closeSheet(); if (!initBattle(esc(foe.name), "pvp")) return ws.close(); game = B;
-        B.net = { step, send, quit, cur: null, info, hit: (t, d) => { const i = hits.findIndex(h => h[0] === U.indexOf(t)); return i < 0 ? d : hits.splice(i, 1)[0][1]; }, pick: t => U[picks.shift()] || t };
-        U = m.units.map(x => { const u = unitAt(x.kind, x.side === you ? "p" : "e", x.hp, 1, x.cell, { isHero: true, spd: x.spd, kiMul: x.kiMul, healMul: x.healMul, rel: x.rel, rv: x.rv }); B.units.push(u); return u; });
-        openBattleUI(); B.auto = false; B.speed = PVP.speed; U.forEach((u, i) => { u.tMax = m.units[i].tMax; });
+        unpanel(); closeSheet(); if (!initBattle(esc(foe.name), "pvp")) return ws.close(); game = B;
+        B.net = { step, send, quit, skip, cur: null, info, hit: (t, d) => { const i = hits.findIndex(h => h[0] === U.indexOf(t)); if (i < 0) return [d, false]; const h = hits.splice(i, 1)[0]; return [h[1], !!h[2]]; }, pick: t => U[picks.shift()] || t };
+        U = m.units.map(x => { const u = unitAt(x.kind, x.side, x.hp, 1, x.cell, { isHero: true, spd: x.spd, kiMul: x.kiMul, healMul: x.healMul, rel: x.rel, rv: x.rv, sty: x.sty, set: x.set }); B.units.push(u); return u; });
+        openBattleUI(); U.forEach((u, i) => { u.tMax = m.units[i].tMax; });
       } else if (B !== game) return ws.close();
       B.timers = []; B.projs = []; B.wait = 0; B.aim = null; show(m.s);
     }
@@ -176,18 +185,18 @@ const ONLINE = (() => {
     function step() {
       if (next) { show(next); next = null; return; }
       if (q.length) {
-        const m = q.shift(); n = m.n; lim(m); B.cur = B.aim = null; if (q.length > 1) return show(m.s);   // coming back from the background: catch up at once
+        const m = q.shift(); n = m.n; B.cur = B.aim = null;
         const u = U[m.u], t = U[m.x]; hits = m.hits; picks = m.picks; next = m.s; B.phase = u.side; u.energy = Math.max(u.energy, m.k === "ult" ? 100 : 0);
         if (m.k === "act") act(u, t); else if (m.k === "skill") castSkill(u); else castUlt(u, t); return;
       }
-      if (over) { B.over = true; B.win = over.win === "you"; B.left = over.win === "none"; B.endT = 0; B.net.end = over; B.cur = null; SND.play(B.win ? "win" : "lose"); }
+      if (over) { if (over.s) { show(over.s); B.cur = null; } B.over = true; B.win = over.win === "you"; B.left = over.win === "none"; B.endT = 0; B.net.end = over; B.cur = null; SND.play(B.win ? "win" : "lose"); return; }
+      if (B.auto && B.cur && !busy) send("auto", B.cur);
     }
     function send(k, u, t) { if (busy || over || ws.readyState !== 1) return; busy = true; B.cur = null; ws.send(JSON.stringify({ n, k, u: U.indexOf(u), t: t ? U.indexOf(t) : -1 })); }
-    function quit() { if (over) return; if (ws.readyState === 1) ws.send(JSON.stringify({ k: "quit" })); else { ws.onclose = null; over = { win: "foe", why: "left" }; } }
+    function skip() { if (!over && ws.readyState === 1) { busy = true; B.cur = null; q = []; ws.send(JSON.stringify({ k: "skip" })); } }
+    function quit() { if (over) return; B.cur = null; if (ws.readyState === 1) ws.send(JSON.stringify({ k: "quit" })); else { ws.onclose = null; over = { win: "foe", why: "left" }; } }
     function info() {
-      const left = Math.max(0, Math.ceil((until - performance.now()) / 1000)), name = esc(foe.name);
-      if (ws.readyState !== 1 && !over) return ["Reconnecting…", "off"]; if (foeOff && !over) return [`${name} lost the connection`, "off"];
-      if (over || next || q.length || !B.net.cur || B.wait > 0) return ["", ""]; return B.net.cur.side === "p" ? [`Your turn · ${Math.min(20, left)}`, left <= 5 ? "me hot" : "me"] : [`${name}'s turn · ${Math.min(20, left)}`, ""];
+      return ws.readyState !== 1 && !over ? ["Reconnecting…", "off"] : ["", ""];
     }
     game = null; connect(); play.foe = () => foe;
   }
@@ -197,17 +206,18 @@ const ONLINE = (() => {
     if (P.date !== today) { P.date = today; P.paid = 0; }
     if (e.win === "you" && r && P.paid < WIN_PAID) { P.paid++; S.res.crystal += WIN_CRYSTAL; h = rwChips({ crystal: WIN_CRYSTAL }); }
     if (e.win === "you") qAdd("win");
-    const why = { left: e.win === "you" ? `${esc(f.name)} left the match` : "You left the match", away: e.win === "you" ? `${esc(f.name)} lost the connection` : "You lost the connection", slow: e.win === "you" ? `${esc(f.name)} ran out of time` : "You ran out of time", lost: "The connection was lost" }[e.why] || `against ${esc(f.name)}`;
+    const why = { left: "You left the fight", away: "You were away, so Auto finished the fight", lost: "The connection was lost. Auto finishes the fight, see History" }[e.why] || `against ${esc(f.name)}`;
     if (r && top) top.me.rating = r[0];
-    return `<h2 class="rt">${{ you: "Victory", foe: "Defeat", draw: "Draw", none: "Match cancelled" }[e.win]}</h2><div class="desc">${why}</div>${r ? `<div style="margin-top:8px">Rating ${r[0]} <b>(${r[1] > 0 ? "+" : ""}${r[1]})</b></div>` : `<div class="desc" style="margin-top:8px">This match did not change your rating</div>`}${h}`;
+    return `<h2 class="rt">${{ you: "Victory", foe: "Defeat", draw: "Draw", none: "Connection lost" }[e.win]}</h2><div class="desc">${why}</div>${r ? `<div style="margin-top:8px">${r[0]} points <b>(${r[1] > 0 ? "+" : ""}${r[1]})</b></div>` : `<div class="desc" style="margin-top:8px">${e.win === "none" ? "" : "A friendly fight. Your points did not change"}</div>`}${h}`;
   }
 
   Object.assign(ACT, {
-    atab(k) { tab = k; sel = null; refreshSheet(); if (k === "live") refresh(); },
-    pcell(i) { const P = mine(), at = Object.keys(P.cell).find(id => P.cell[id] === +i && P.team.includes(id)); if (sel) { const from = P.cell[sel]; if (at) P.cell[at] = from; P.cell[sel] = +i; sel = null; } else if (at) sel = at; refreshSheet(); save(); },
-    ppick(id) { const P = mine(); sel = null; if (P.team.includes(id)) { P.team = P.team.filter(x => x !== id); delete P.cell[id]; } else if (P.team.length < PVP.team) P.team.push(id); else return toast(`Your team is full. Tap a hero to take them out first`); refreshSheet(); save(); },
-    pfind() { enter("rank"); }, pfriend: friend,
+    atab(k) { tab = k; sel = null; view = ""; refreshSheet(); if (k === "live") refresh(); },
+    aview(k) { view = k; sel = null; if (k === "log" && top && top.log.length) { mine().seen = top.log[0].id; save(); } refreshSheet(); $("sheetBox").scrollTop = 0; }, adef(k) { def = !!k; sel = null; refreshSheet(); },
+    pcell(i) { const { ids, cells } = squad(), at = ids.find(id => cells[id] === +i); if (!sel) { sel = at || null; return refreshSheet(); } if (at) cells[at] = cells[sel]; cells[sel] = +i; setSquad(ids, cells); },
+    ppick(id) { const { ids, cells } = squad(); if (!sel) return toast("Tap a hero in the formation first, then the one to swap in"); cells[id] = cells[sel]; const out = sel; delete cells[out]; setSquad(ids.map(x => x === out ? id : x), cells); },
+    amore: () => refresh(true), afoe(i) { go({ foe: +i }); }, aback(id) { go({ back: +id }); }, pfriend: friend,
   });
   boot();
-  return { loaded, remove, start, html, open() { sel = null; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
+  return { loaded, remove, start, html, open() { sel = null; view = ""; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
 })();

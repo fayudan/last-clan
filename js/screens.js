@@ -69,7 +69,7 @@ function artRow(k, button = "") {
 }
 function artsHtml(id) {
   const own = Object.keys(S.art.lv).length, on = id && S.art.on[id], keys = Object.keys(ARTS).filter(k => !id || artFits(k, id)).sort((a, b) => (b === on) - (a === on) || !!S.art.lv[b] - !!S.art.lv[a]);
-  return `<div class="stitle2">${id ? `${HEROES[id].name} · Artifact` : `Artifacts ${own}/${Object.keys(ARTS).length}`}</div><p class="note">${id ? "A hero wears one artifact. It also works in Online 1v1" : "Found in Summon. Extra copies raise their level. Each hero wears one"}</p>
+  return `<div class="stitle2">${id ? `${HEROES[id].name} · Artifact` : `Artifacts ${own}/${Object.keys(ARTS).length}`}</div><p class="note">${id ? "A hero wears one artifact. It also works in the Arena" : "Found in Summon. Extra copies raise their level. Each hero wears one"}</p>
     ${keys.map(k => artRow(k, !id ? "" : k === on ? `<button class="b alt" data-act="artoff" data-arg="${id}">Remove</button>` : S.art.lv[k] ? `<button class="b teal" data-act="artwear" data-arg="${id}:${k}">Wear</button>` : "")).join("")}
     ${own < Object.keys(ARTS).length ? `<button class="b full" style="margin-top:12px" data-act="shrine">Go to Summon</button>` : ""}`;
 }
@@ -506,8 +506,7 @@ const ACT = {
     S.ach[k] = true; S.res.crystal += a.rw; SND.play("coin"); toast(`🏆 ${a.text}: 💠${a.rw}`); render(); save();
   },
   arts() { openSheet(() => artsHtml()); },
-  // opened from a hero page or from the 1v1 team, where heroes outside the clan can wear one too
-  artsheet(id) { const pvp = $("sheetBox").querySelector(".ppick"); openSheet(() => artsHtml(id) + (pvp ? `<button class="b alt full" style="margin-top:8px" data-act="arena">Back to Arena</button>` : ""), !pvp && S.heroes[id] ? id : null); },
+  artsheet(id) { openSheet(() => artsHtml(id), S.heroes[id] ? id : null); },
   artwear(arg) { const [id, k] = arg.split(":"); if (!S.art.lv[k] || !artFits(k, id)) return; wearArt(id, k); SND.play("coin"); refreshSheet(); render(); save(); },
   artoff(id) { delete S.art.on[id]; refreshSheet(); render(); save(); },
   shrine() { openSheet(() => summonHtml()); },
@@ -531,7 +530,7 @@ const ACT = {
       <button class="rst" data-act="resetask">Delete all progress</button>${inTest() ? "" : `<button class="rst" style="margin-top:4px" data-act="delask">Delete account</button>`}`);
   },
   delask() {
-    openSheet(() => `<div class="stitle2">Delete your account?</div><p class="note">Your player name, progress, artifacts and 1v1 rating are removed from the server and from this device. This cannot be undone</p><p class="nerr" id="derr" role="alert"></p>
+    openSheet(() => `<div class="stitle2">Delete your account?</div><p class="note">Your player name, progress, artifacts, Arena rating and fights are removed from the server and from this device. This cannot be undone</p><p class="nerr" id="derr" role="alert"></p>
       <div class="hact"><button class="b alt" data-act="settings">Keep my account</button><button class="b" data-act="delacc">Delete for good</button></div>`);
   },
   async delacc() { const b = document.querySelector('[data-act="delacc"]'); b.disabled = true; const e = await ONLINE.remove(); if (e) { $("derr").textContent = e; b.disabled = false; } },

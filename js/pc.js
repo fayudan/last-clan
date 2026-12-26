@@ -34,7 +34,7 @@ function pcKey(k) {
     if (open("bpause")) return (go || esc) && hit($("bgo"));
     if (esc) { if (B.aim) { B.aim = null; toast("Ult cancelled"); return true; } return hit($("bstop")); }
     if (k === "q") return !$("bskill").hidden && hit($("bskill"));
-    if (!B.net && k === "a") return hit($("bauto")); if (!B.net && k === "s") return hit($("bspeed"));
+    if (k === "a") return hit($("bauto")); if (k === "s") return hit($("bspeed"));
     if (k === " ") { if (!B.cur || B.aim || B.wait > 0 || B.timers.length || B.paused) return true; const t = aiPick(B.cur); if (t) B.net ? B.net.send("act", B.cur, t) : act(B.cur, t); return true; }
     return /^[1-6]$/.test(k) && hit($("bheroes").children[k - 1]);
   }

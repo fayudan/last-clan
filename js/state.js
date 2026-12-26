@@ -141,6 +141,13 @@ const armyPower = (t, tech = 1, lv = false) => Object.keys(TROOPS).reduce((s, k)
 const teamPower = (ids = battleTeam()) => Math.round(ids.reduce((s, id) => { const st = heroStats(id); return s + unitPower(st.hp, st.atk); }, 0) + armyPower(S.troops, 1 + 0.08 * techLv("blades"), true));
 
 // ---- arena ----
+// the four who attack, or who defend while the player is away; free places go to the strongest heroes left
+function arenaTeam(def) {
+  const P = S.pvp || {}, list = def && Array.isArray(P.def) ? P.def : P.team, own = id => typeof id === "string" && Object.hasOwn(HEROES, id) && S.heroes[id], p = id => { const h = heroStats(id); return unitPower(h.hp, h.atk); };
+  const t = [...new Set(Array.isArray(list) ? list : S.team)].filter(own);
+  return [...t, ...Object.keys(S.heroes).filter(id => own(id) && !t.includes(id)).sort((a, b) => p(b) - p(a))].slice(0, PVP.team);
+}
+const arenaPower = ids => Math.round(ids.reduce((s, id) => { const h = heroStats(id); return s + unitPower(h.hp, h.atk); }, 0));
 function arenaCheck() {
   const today = new Date().toDateString();
   if (S.arena.date !== today) { S.arena.date = today; S.arena.tickets = 5; }

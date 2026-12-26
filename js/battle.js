@@ -93,13 +93,12 @@ function unitAt(kind, side, hp, atk, cell, extra = {}) {
   return makeUnit(kind, side, hp, atk, x, y, Object.assign({ cell, hx: x, hy: y }, extra));
 }
 function addHeroes(side, list, statsOf, cells, bonus = { atk: 0, hp: 0, ki: 0 }) {
-  const ids = new Set(list), sty = B.mode === "pvp" ? {} : stylesOf(list);
+  const ids = new Set(list), sty = stylesOf(list);
   list.forEach(id => {
     const st = statsOf(id), bf = bondFx(id, ids);
     B.units.push(unitAt(id, side, Math.round(st.hp * (1 + bonus.hp) * (1 + bf.hp)), st.atk * (1 + bf.atk) * (1 + bonus.atk), cells[id],
       { isHero: true, kiMul: (1 + (st.ki || 0) / 100) * (1 + bonus.ki) * (1 + bf.kim) * (eventNow()?.k === "kistorm" ? 1.5 : 1), energy: Math.min(100, 10 * ((st.stars || 1) - 1) + bf.ki), healMul: 1 + bf.heal, spd: (SPD[id] || 100) + bf.spd }));
     if (st.art) { const u = B.units[B.units.length - 1]; [u.rel] = st.art; u.rv = artVal(...st.art); if (u.rel === "tabi") u.spd += u.rv; if (u.rel === "ward") u.ward = Math.round(u.maxHp * u.rv); }
-    if (B.mode === "pvp") return;   // online 1v1 knows neither gear nor styles
     const u = B.units[B.units.length - 1], g = st.g, on = g ? g.on : {}; u.sty = sty; u.set = on; u.atk *= 1 + (sty.wall || 0) * 2 / 3; if (g) { u.spd += g.spd; u.crit = g.crit / 100; u.cdmg = CRIT + g.cdmg / 100; }
     u.burnUp = 1 + (sty.blaze || 0) + (on.ember > 1 ? 0.35 : 0); const w = (sty.wall || 0) + (on.peak > 2 ? 0.12 : 0); if (w) u.ward = (u.ward || 0) + Math.round(u.maxHp * w);
   });
@@ -133,6 +132,8 @@ function openBattleUI() {
   newRound();
 }
 
+// the four team styles, the open ones first
+const styleHtml = team => `<div class="fsty">${Object.keys(STYLES).map(k => [k, styleN(k, team)]).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="${n > 1 ? "on" : ""}"><div class="hd"><b>${STYLES[k].name}</b><span>${STYLES[k].ids.map(i => `<img class="${team.includes(i) ? "" : "no"}" src="${ART.portrait(i)}" alt="${HEROES[i].name}">`).join("")}</span></div><small>${styleTxt(k, Math.max(2, n))}</small></div>`).join("")}</div>`;
 let fsel = null;   // hero picked in the formation grid
 function formSheet(kind, arg) {
   fsel = null;
@@ -147,14 +148,13 @@ function formSheet(kind, arg) {
       grid += `<button class="${id && id === fsel ? "on" : fsel ? "free" : ""}" data-act="fcell" data-arg="${i}" aria-label="${id ? HEROES[id].name : "Empty square"}">${id ? `<img src="art/c-${id}.webp" alt="">` : ""}</button>`;
     }
     const bench = kind === "exp" && S.exp.run && S.exp.run.f ? [] : Object.keys(S.heroes).filter(id => !S.team.includes(id) && available(id));
-    const styles = Object.keys(STYLES).map(k => [k, styleN(k, team)]).sort((a, b) => b[1] - a[1]);
     const ts = new Set(team), bonds = BONDS.filter(b => ts.has(b.a) && ts.has(b.b));
     return `<div class="stitle2">Formation</div>
       <div class="fgrid${kind === "arena" ? " arena" : kind === "stage" ? " " + regionOf(campOf(arg)).key : ""}"><div class="fside"><div class="fcols"><span>Back</span><span>Middle</span><span>Front</span></div><div class="fcells">${grid}</div></div>
         <div class="ffoes${foes.length > 3 ? " many" : ""}">${foes.map(e => `<img src="${ART.portrait(e.art || e.kind)}" alt="${e.name}">`).join("")}</div></div>
       <div class="desc" style="margin:8px 0 12px">${fsel ? `Tap a square to move ${HEROES[fsel].name}` : "Tap a hero, then a square. Melee heroes reach only the enemy front row"}</div>
       ${bench.length ? `<div class="fbench"><small>${team.length < TEAM_MAX ? "Tap to add" : fsel && fsel !== "miku" ? `Swap with ${HEROES[fsel].name}` : "On the bench"}</small>${bench.map(id => `<button class="${fsel && fsel !== "miku" || S.team.length < TEAM_MAX ? "go" : ""}" data-act="bench" data-arg="${id}" aria-label="${HEROES[id].name}">${avatar(id, 44)}</button>`).join("")}</div>` : ""}
-      <div class="fsty">${styles.map(([k, n]) => `<div class="${n > 1 ? "on" : ""}"><div class="hd"><b>${STYLES[k].name}</b><span>${STYLES[k].ids.map(i => `<img class="${ts.has(i) ? "" : "no"}" src="${ART.portrait(i)}" alt="${HEROES[i].name}">`).join("")}</span></div><small>${styleTxt(k, Math.max(2, n))}</small></div>`).join("")}</div>
+      ${styleHtml(team)}
       <div class="fsup"><div>${TROOPS.sword.icon}<b>${pct(tb.atk)}</b><small>Attack</small></div><div>${TROOPS.shield.icon}<b>${pct(tb.hp)}</b><small>HP</small></div><div>${TROOPS.gun.icon}<b>${pct(tb.ki)}</b><small>Ki gain</small></div></div>
       ${hungry() ? `<div class="desc" style="color:#ff8a8a;margin-top:8px">Your army is hungry: support is 30% weaker</div>` : ""}
       ${bonds.length > 2 ? `<div class="fbonds">${bonds.map(b => `<div>${avatar(b.a, 28)}${avatar(b.b, 28)}<b>${b.link}</b></div>`).join("")}</div>` : bonds.map(b => `<div class="fbond">${avatar(b.a, 32)}${avatar(b.b, 32)}<div class="grow"><b>${b.link}</b><div class="desc">${b.text}</div></div></div>`).join("")}
@@ -269,8 +269,8 @@ bc.addEventListener("pointerup", e => {
 });
 $("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `x${B.speed}`; S.opts.speed = B.speed; };
 $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; S.opts.auto = B.auto; $("bauto").classList.toggle("on", B.auto); };
-const pause = on => { if (!B || B.over) return; B.paused = on && !B.net; $("bpause").hidden = !on; if (on) $("bpause").querySelector("h2").textContent = B.net ? "Leave the match?" : "Paused"; };
-$("bstop").onclick = () => pause(true); $("bgo").onclick = () => pause(false);
+const pause = on => { if (!B || B.over) return; B.paused = on; $("bpause").hidden = !on; $("bskip").hidden = !B.net; };
+$("bstop").onclick = () => pause(true); $("bgo").onclick = () => pause(false); $("bskip").onclick = () => { if (!B || B.over || !B.net) return; pause(false); B.net.skip(); };
 // leaving counts as a defeat (the weekly boss keeps the damage dealt)
 $("bquit").onclick = () => { if (!B || B.over) return; pause(false); if (B.net) return B.net.quit(); B.over = true; B.win = false; B.left = true; endBattle(false); };
 
@@ -311,11 +311,11 @@ function dmgMul(src, t) {
 }
 function dmg(src, t, amount, color) {
   if (!t || t.hp <= 0) return;
-  const { k, counter, em } = dmgMul(src, t), crit = !!(src && src.crit && src.side !== t.side && Math.random() < src.crit); let d = amount * k * (crit ? 1 + src.cdmg : 1);
+  const { k, counter, em } = dmgMul(src, t), rolls = src && src.crit && src.side !== t.side; let crit = !!(rolls && Math.random() < src.crit), d = amount * k * (crit ? 1 + src.cdmg : 1);
   if (t.frozen) { t.frozen = false; SND.play("shatter"); floatText(t.x, t.y - 90 * usc(t), "Shatter!", "#bdefff", 14); }
   d = Math.max(1, Math.round(d * (0.9 + Math.random() * 0.2)));
   if (t.ward > 0) { const w = Math.min(t.ward, d); t.ward -= w; d -= w; addFx({ k: "ring", x: t.x, y: t.y, dur: 0.5, col: "#ffd76a", r: 40 }); }
-  if (B.net) d = B.net.hit(t, d);   // online the server rolls the damage, the phones only show it
+  if (B.net) [d, crit] = B.net.hit(t, d, crit);   // online the server rolls the damage, the phone only shows it
   if (src && src.side !== t.side) src.dealt = (src.dealt || 0) + Math.min(d, t.hp);   // picks the MVP
   t.hp = Math.max(0, t.hp - d); t.flash = 0.15; t.hurtT = 0.35; t.sq = 1; t.lagT = 0; B.lastHit = t; if (t.hp <= 0) rise(t);
   if (src && src.side && src.side !== t.side && src.hp > 0) {
@@ -969,7 +969,7 @@ function updateBattle(dt) {
   }
   const sk = $("bskill"), su = B.cur && !B.auto && !B.over && !B.timers.length && B.wait <= 0 ? B.cur : null; sk.hidden = !su;
   if (su) { const txt = `${HEROES[su.kind].skills[0][0]} · ${SKILL_KI} Ki`; if (sk.textContent !== txt) { sk.textContent = txt; sk.style.setProperty("--c", ELEM[ELEM_OF[su.kind]].col); } sk.disabled = !skillReady(su); }
-  if (B.net && B.net.info) { const [t, c] = B.net.info(), el = $("bturn"); if (el.innerHTML !== t) el.innerHTML = t; if (el.className !== c) el.className = c; return setHTML($("btitle"), `vs ${B.title} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`); }
+  if (B.net && B.net.info) { const [t, c] = B.net.info(), el = $("bturn"); if (el.innerHTML !== t) el.innerHTML = t; if (el.className !== c) el.className = c; return setHTML($("btitle"), `vs ${B.title} · Round ${Math.min(B.round, B.maxRounds)}`); }
   setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`);
 }
 
