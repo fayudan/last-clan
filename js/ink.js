@@ -4,7 +4,7 @@
 // =====================================================================
 const INKSCENE = (() => {
   const C = { ink: "#120f0e", paper: "#f0e8d6", red: "#c4201e" }, END = 3.2;
-  const SOUNDS = [[0, "brush"], [0.95, "skill"], [1.62, "slash"], [1.82, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "slash"]];
+  const SOUNDS = [[0, "brush"], [0.95, "skill"], [1.6, "swing"], [1.72, "cut"], [1.82, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.6, "sheath"]];
   const SRC = {}, P = {};   // SRC: downloaded pictures; P: the opened ones, only for the hero on screen
   const rnd = s => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };   // same marks every time
   const out = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
@@ -70,13 +70,13 @@ const INKSCENE = (() => {
   // ---- the other heroes: standing print, eyes, one breath, two impact drawings, the strike, and an ending of their own ----
   const K = {
     miku: { snd: SOUNDS },
-    kagari: { col: "#e2601a", dark: 1, eyes: [0.5, 0.45], breath: "ember", exit: "burn", snd: [[0, "brush"], [0.3, "fire"], [0.95, "skill"], [1.7, "fire"], [1.86, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "fire"]] },
-    iwao: { col: "#169696", eyes: [0.5, 0.33], hit: [0.5, 0.29, 0.42], breath: "drop", exit: "crack", snd: [[0, "brush"], [0.95, "skill"], [1.7, "hit"], [1.84, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "hit"]] },
-    hotaru: { col: "#a0b81c", dark: 1, eyes: [0.5, 0.5], breath: "ember", exit: "dots", snd: [[0, "brush"], [0.95, "skill"], [1.7, "heal"], [2.12, "brush"], [2.4, "stamp"]] },
-    shiden: { col: "#703eaa", dark: 1, eyes: [0.5, 0.42], hit: [0.5, 0.3, 0.36], breath: "bolt", exit: "zigzag", snd: [[0, "brush"], [0.6, "bolt"], [0.95, "skill"], [1.6, "bolt"], [1.86, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "bolt"]] },
-    renji: { col: "#2662b0", eyes: [0.5, 0.45], hit: [0.5, 0.2, 0.33], breath: "three", exit: "strips", snd: [[0, "brush"], [0.95, "skill"], [1.48, "slash"], [1.56, "slash"], [1.64, "slash"], [1.84, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "slash"]] },
-    yuki: { col: "#5ca6ce", dark: 1, eyes: [0.5, 0.38], hit: [0.5, 0.17, 0.3], breath: "still", exit: "glass", snd: [[0, "brush"], [0.95, "skill"], [1.7, "ice"], [1.88, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "ice"]] },
-    goro: { col: "#dea01c", eyes: [0.5, 0.4], hit: [0.5, 0.25, 0.45], breath: "fuse", exit: "hole", snd: [[0, "brush"], [0.95, "skill"], [1.5, "fire"], [1.7, "hit"], [1.86, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "hit"]] },
+    kagari: { col: "#e2601a", dark: 1, eyes: [0.5, 0.45], breath: "ember", exit: "burn", snd: [[0, "brush"], [0.3, "flame"], [0.95, "skill"], [1.7, "flame"], [1.86, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "flame"]] },
+    iwao: { col: "#169696", eyes: [0.5, 0.33], hit: [0.5, 0.29, 0.42], breath: "drop", exit: "crack", snd: [[0, "brush"], [0.95, "skill"], [1.7, "shield"], [1.84, "quake"], [2.12, "brush"], [2.4, "stamp"], [2.8, "shield"]] },
+    hotaru: { col: "#a0b81c", dark: 1, eyes: [0.5, 0.5], breath: "ember", exit: "dots", snd: [[0, "brush"], [0.95, "skill"], [1.7, "chime"], [2.12, "brush"], [2.4, "stamp"]] },
+    shiden: { col: "#703eaa", dark: 1, eyes: [0.5, 0.42], hit: [0.5, 0.3, 0.36], breath: "bolt", exit: "zigzag", snd: [[0, "brush"], [0.6, "zap"], [0.95, "skill"], [1.6, "thunder"], [1.86, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "thunder"]] },
+    renji: { col: "#2662b0", eyes: [0.5, 0.45], hit: [0.5, 0.2, 0.33], breath: "three", exit: "strips", snd: [[0, "brush"], [0.95, "skill"], [1.4, "wind"], [1.48, "swing"], [1.56, "swing"], [1.64, "cut"], [1.84, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "swing"]] },
+    yuki: { col: "#5ca6ce", dark: 1, eyes: [0.5, 0.38], hit: [0.5, 0.17, 0.3], breath: "still", exit: "glass", snd: [[0, "brush"], [0.95, "skill"], [1.7, "shatter"], [1.88, "taiko"], [2.12, "brush"], [2.4, "stamp"], [2.8, "shatter"]] },
+    goro: { col: "#dea01c", eyes: [0.5, 0.4], hit: [0.5, 0.25, 0.45], breath: "fuse", exit: "hole", snd: [[0, "brush"], [0.95, "skill"], [1.5, "jet"], [1.7, "punch"], [1.86, "boom"], [2.12, "brush"], [2.4, "stamp"], [2.8, "punch"]] },
   };
   const PICS = kind => kind === "miku" ? ["start", "end", "face", "cut"] : ["full", "face", "cut", "hit"];
   // called when the battle opens, so no ult waits for the network

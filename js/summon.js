@@ -91,7 +91,7 @@ const RITUAL = (() => {
       requestAnimationFrame(frame);
     };
     leave = end; mine.querySelector(".rnext").onclick = tap; mine.querySelector(".rskip").onclick = end; addEventListener("resize", fit); addEventListener("keydown", key, true);
-    fit(); t0 = performance.now(); snd = [[0, "brush"], [0.24, "brush"], [HIT, "stamp"], ...(g === 3 ? [[HIT + 0.6, "taiko"]] : []), [HIT + 0.55 + (g === 3 ? 0.7 : 0), "slash"]]; requestAnimationFrame(frame); return true;
+    fit(); t0 = performance.now(); snd = [[0, "brush"], [0.24, "brush"], [HIT, "stamp"], ...(g === 3 ? [[HIT + 0.6, "taiko"]] : []), [HIT + 0.55 + (g === 3 ? 0.7 : 0), "swing"]]; requestAnimationFrame(frame); return true;
   }
   return { play, gradeOf, ritual, reveal, get on() { return !!box; } };
 })();

@@ -303,7 +303,7 @@ function dmgMul(src, t) {
 function dmg(src, t, amount, color) {
   if (!t || t.hp <= 0) return;
   const { k, counter, em } = dmgMul(src, t); let d = amount * k;
-  if (t.frozen) { t.frozen = false; floatText(t.x, t.y - 90 * usc(t), "Shatter!", "#bdefff", 14); }
+  if (t.frozen) { t.frozen = false; SND.play("shatter"); floatText(t.x, t.y - 90 * usc(t), "Shatter!", "#bdefff", 14); }
   d = Math.max(1, Math.round(d * (0.9 + Math.random() * 0.2)));
   if (t.ward > 0) { const w = Math.min(t.ward, d); t.ward -= w; d -= w; addFx({ k: "ring", x: t.x, y: t.y, dur: 0.5, col: "#ffd76a", r: 40 }); }
   if (B.net) d = B.net.hit(t, d);   // online the server rolls the damage, the phones only show it
@@ -344,7 +344,7 @@ function heal(t, v) {
   t.hp += h; SND.play("heal"); floatText(t.x, t.y - 72 * usc(t), "+" + h, "#7dff8c", 15);
 }
 function breakUnit(t) {
-  t.broken = 1; t.tough = 0; SND.play("taiko"); B.shake = Math.max(B.shake, 0.25); camPunch(t.x, t.y - 40, 0.07, 0.45);
+  t.broken = 1; t.tough = 0; SND.play("shield"); B.shake = Math.max(B.shake, 0.25); camPunch(t.x, t.y - 40, 0.07, 0.45);
   floatText(t.x, t.y - 96 * usc(t), "Break!", "#e8f4ff", 18); burst(t.x, t.y - 40, "#e8f4ff", 16, 140); impact(t.x, t.y - 40 * usc(t));
 }
 const freeze = t => { if (t.hp > 0) { t.stun = Math.max(t.stun, 1); t.frozen = true; } };
@@ -369,22 +369,22 @@ const KIT = {
       B.st[u.side].seal = 2; B.shake = 0.3; addFx({ k: "seal", under: 1, x: u.x, y: u.y, dur: 1.2, r: 78 });
       for (const h of allies(u)) { if (h !== u) addFx({ k: "seal", under: 1, x: h.x, y: h.y, dur: 1.2, r: 38 }); addFx({ k: "ki", under: 1, x: h.x, y: h.y, dur: 1.2 }); }
       after(0.6, () => { const t = lowestRatio(foes(u)); if (!t || u.hp <= 0) return; const side = Math.sign(u.x - t.x) || -1;
-        addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.45 }); u.x = t.x - side * 42; u.y = t.y; u.facing = side; u.pz = "atk"; SND.play("slash");
+        addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.45 }); u.x = t.x - side * 42; u.y = t.y; u.facing = side; u.pz = "atk"; SND.play("swing");
         addFx({ k: "moonCut", x: t.x, y: t.y - 40 * usc(t), dir: -side, dur: 0.95 });
-        after(0.12, () => SND.play("slash")); after(0.34, () => { dmg(u, t, u.atk * 2.5, "#ffd76a"); B.shake = 0.4; }); goHome(u, 0.75); });
+        after(0.12, () => SND.play("swing")); after(0.34, () => { thud("cut", t); dmg(u, t, u.atk * 2.5, "#ffd76a"); B.shake = 0.4; }); goHome(u, 0.75); });
     },
   },
   kagari: {
     skill(u) {
-      const es = foes(u); if (es.length) scene(u, es[0], "Crimson Fan", () => es.sort((a, b) => apart(a, u) - apart(b, u)).forEach((e, i) => after(i * 0.07, () => { if (e.hp <= 0) return; dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 2, u); SND.play("fire");
+      const es = foes(u); if (es.length) scene(u, es[0], "Crimson Fan", () => es.sort((a, b) => apart(a, u) - apart(b, u)).forEach((e, i) => after(i * 0.07, () => { if (e.hp <= 0) return; dmg(u, e, u.atk); burnOn(e, u.atk * 0.3, 2, u); SND.play(i ? "flame" : "boom", i ? 0.5 : 0.8);
         addFx({ k: "firePillar", x: e.x, y: e.y, s: 0.5 * usc(e), dur: 0.5 }); addFx({ k: "fireBoom", x: e.x, y: e.y - 34 * usc(e), dur: 0.36 }); })), es);
     },
     aim: true,   // the player picks the phoenix's target
     ult(u, t) {
       if (!t || t.hp <= 0) t = aiTarget(u); if (!t) return;
-      addFx({ k: "phoenix", x0: u.x, y0: u.y - 95 * usc(u), x1: t.x, y1: t.y - 34, dur: 0.85, hit: 0.85, dir: t.x >= u.x ? 1 : -1 }); SND.play("fire");
+      addFx({ k: "phoenix", x0: u.x, y0: u.y - 95 * usc(u), x1: t.x, y1: t.y - 34, dur: 0.85, hit: 0.85, dir: t.x >= u.x ? 1 : -1 }); SND.play("flame");
       after(0.85, () => {
-        dmg(u, t, u.atk * 2.8, "#ffb13b"); burnOn(t, u.atk * 0.6, 2, u); addFx({ k: "firePillar", x: t.x, y: t.y, dur: 0.9, s: 1 }); SND.play("fire");
+        dmg(u, t, u.atk * 2.8, "#ffb13b"); burnOn(t, u.atk * 0.6, 2, u); addFx({ k: "firePillar", x: t.x, y: t.y, dur: 0.9, s: 1 }); SND.play("boom");
         for (const e of foes(u)) if (e !== t && apart(e, t) < 170) { dmg(u, e, u.atk * 1.4, "#ffb13b"); burnOn(e, u.atk * 0.4, 2, u); addFx({ k: "firePillar", x: e.x, y: e.y, dur: 0.75, s: 0.55 }); }
         burst(t.x, t.y - 30, "#ff8a2a", 22, 170); B.shake = 0.45;
       });
@@ -392,9 +392,9 @@ const KIT = {
   },
   iwao: {
     ok: u => B.st[u.side].shield <= 0,
-    skill(u) { scene(u, u, "Iron Wall", () => { B.st[u.side].shield = 2; allies(u).forEach((h, i) => after(0.06 + i * 0.09, () => { SND.play("stamp"); addFx({ k: "wall", x: h.x, y: h.y - 36 * usc(h), dir: h.facing, dur: 0.9 }); })); }, allies(u)); },
+    skill(u) { scene(u, u, "Iron Wall", () => { B.st[u.side].shield = 2; allies(u).forEach((h, i) => after(0.06 + i * 0.09, () => { SND.play("shield", 0.45); addFx({ k: "wall", x: h.x, y: h.y - 36 * usc(h), dir: h.facing, dur: 0.9 }); })); }, allies(u)); },
     ult(u) {
-      B.st[u.side].taunt = 2; B.shake = 0.45; SND.play("taiko"); addFx({ k: "mountain", under: 1, x: u.x, y: u.y, dur: 1.5 }); addFx({ k: "stomp", x: u.x, y: u.y, dur: 0.9 });
+      B.st[u.side].taunt = 2; B.shake = 0.45; SND.play("quake"); addFx({ k: "mountain", under: 1, x: u.x, y: u.y, dur: 1.5 }); addFx({ k: "stomp", x: u.x, y: u.y, dur: 0.9 });
       foes(u).forEach((e, i) => { e.target = u; after(0.35 + i * 0.07, () => addFx({ k: "taunt", x1: u.x, y1: u.y - 50 * usc(u), x2: e.x, y2: e.y - 36 * usc(e), dur: 0.8 })); }); after(1.1, () => {});
     },
   },
@@ -410,9 +410,9 @@ const KIT = {
   shiden: {
     skill(u) { const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.atk >= b.atk ? a : b); scene(u, t, "Violet Lightning", () => { dmg(u, t, u.atk, "#d6b3ff"); halt(t, 0); }); },
     ult(u) {
-      const top = Math.max(60, B.gTop - 150), es = foes(u), end = 0.4 + es.length * 0.14; addFx({ k: "stormSky", x: 0, y: top, hx: u.x + u.facing * 8, hy: u.y - 92 * usc(u), dur: end + 0.8 });
-      es.forEach((e, i) => after(0.4 + i * 0.14, () => { if (e.hp <= 0) return; SND.play("bolt"); B.shake = 0.3; addFx({ k: "strike", x: e.x, y: e.y, dur: 0.5 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); pushTurn(e, 25); if (Math.random() < 0.6) e.stun = 1; }));
-      after(end, () => { addFx({ k: "web", pts: es.map(e => [e.x, e.y - 36 * usc(e)]), dur: 0.65 }); SND.play("bolt"); });
+      const top = Math.max(60, B.gTop - 150), es = foes(u), end = 0.4 + es.length * 0.14; SND.play("zap"); addFx({ k: "stormSky", x: 0, y: top, hx: u.x + u.facing * 8, hy: u.y - 92 * usc(u), dur: end + 0.8 });
+      es.forEach((e, i) => after(0.4 + i * 0.14, () => { if (e.hp <= 0) return; SND.play("thunder"); B.shake = 0.3; addFx({ k: "strike", x: e.x, y: e.y, dur: 0.5 }); dmg(u, e, u.atk * 1.3, "#d6b3ff"); pushTurn(e, 25); if (Math.random() < 0.6) e.stun = 1; }));
+      after(end, () => { addFx({ k: "web", pts: es.map(e => [e.x, e.y - 36 * usc(e)]), dur: 0.65 }); SND.play("zap"); });
     },
   },
   renji: {
@@ -424,22 +424,22 @@ const KIT = {
       const es = foes(u); if (!es.length) return; const xs = es.map(e => e.x), my = es.reduce((a, e) => a + e.y, 0) / es.length, mx = xs.reduce((a, x) => a + x, 0) / xs.length;
       const stop = x => Math.min(B.W - 34, Math.max(34, x)), far = stop(u.facing > 0 ? Math.max(...xs) + 60 : Math.min(...xs) - 60), near = stop(u.facing > 0 ? Math.min(...xs) - 60 : Math.max(...xs) + 60);
       [far, near, far].forEach((x, k) => after(k * 0.35, () => { if (u.hp <= 0) return;
-        addFx({ k: "dash", x1: u.x, y1: u.y - 42, x2: x, y2: my - 42, dur: 0.35 }); u.facing = Math.sign(x - u.x) || 1; u.x = x; u.y = my; u.pz = "atk"; SND.play("slash");
-        es.forEach((e, i) => after(i * 0.05, () => { if (e.hp <= 0) return; addFx({ k: "gale", x: e.x, y: e.y - 38 * usc(e), dir: k % 2 ? -u.facing : u.facing, a: [-0.5, 0.5, 0][k], dur: 0.35 }); dmg(u, e, u.atk * 0.9); })); }));
-      after(0.8, () => { addFx({ k: "tornado", x: mx, y: my + 8, dur: 0.95 }); B.shake = 0.3; }); goHome(u, 1.35);
+        addFx({ k: "dash", x1: u.x, y1: u.y - 42, x2: x, y2: my - 42, dur: 0.35 }); u.facing = Math.sign(x - u.x) || 1; u.x = x; u.y = my; u.pz = "atk"; SND.play("wind");
+        es.forEach((e, i) => after(i * 0.05, () => { if (e.hp <= 0) return; addFx({ k: "gale", x: e.x, y: e.y - 38 * usc(e), dir: k % 2 ? -u.facing : u.facing, a: [-0.5, 0.5, 0][k], dur: 0.35 }); thud("cut", e, 0.6); dmg(u, e, u.atk * 0.9); })); }));
+      after(0.8, () => { SND.play("wind"); addFx({ k: "tornado", x: mx, y: my + 8, dur: 0.95 }); B.shake = 0.3; }); goHome(u, 1.35);
     },
   },
   yuki: {
     skill(u) { const es = foes(u); if (!es.length) return; const t = es.reduce((a, b) => a.hp >= b.hp ? a : b); scene(u, t, "Frost Needle", () => { dmg(u, t, u.atk * 2.2, "#9adfff"); halt(t, 1); }); },
     ult(u) {
-      addFx({ k: "blizzard", x: 0, y: 0, dir: u.facing, dur: 1.6 });
-      foes(u).forEach((e, i) => after(0.45 + i * 0.1, () => { if (e.hp <= 0) return; addFx({ k: "iceSpikes", x: e.x, y: e.y, s: Math.min(1.35, usc(e) / BS), dur: 0.95 }); SND.play("ice"); B.shake = 0.25; dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) freeze(e); }));
+      SND.play("wind"); addFx({ k: "blizzard", x: 0, y: 0, dir: u.facing, dur: 1.6 });
+      foes(u).forEach((e, i) => after(0.45 + i * 0.1, () => { if (e.hp <= 0) return; addFx({ k: "iceSpikes", x: e.x, y: e.y, s: Math.min(1.35, usc(e) / BS), dur: 0.95 }); SND.play("frost"); B.shake = 0.25; dmg(u, e, u.atk * 1.4, "#9adfff"); if (Math.random() < 0.7) freeze(e); }));
     },
   },
   goro: {
     skill(u) { const t = aiTarget(u); if (t) scene(u, t, "Rocket Punch", () => { dmg(u, t, u.atk * 2.4); if (t.hp > 0) pushTurn(t, 25); t.kb = 1.6; t.kbDir = u.facing; }); },
-    ult(u) { addFx({ k: "gears", under: 1, x: u.x, y: u.y, dur: 1.4 }); addFx({ k: "overdrive", x: u.x, y: u.y, dur: 1.4 }); SND.play("fire"); B.shake = 0.35;
-      after(0.5, () => { heal(u, u.maxHp * 0.35); if (!u.overdrive) { u.overdrive = true; u.atk *= 1.5; } SND.play("taiko"); B.shake = 0.3; }); after(1, () => {}); },
+    ult(u) { addFx({ k: "gears", under: 1, x: u.x, y: u.y, dur: 1.4 }); addFx({ k: "overdrive", x: u.x, y: u.y, dur: 1.4 }); SND.play("jet"); B.shake = 0.35;
+      after(0.5, () => { heal(u, u.maxHp * 0.35); if (!u.overdrive) { u.overdrive = true; u.atk *= 1.5; } SND.play("boom"); B.shake = 0.3; }); after(1, () => {}); },
   },
 };
 const ULT_NAMES = { renji: "Tempest Dance", yuki: "Blizzard", goro: "Overdrive", miku: "Seal Awakening", kagari: "Phoenix Awakening", iwao: "Like a Mountain", hotaru: "Thousand Fireflies", shiden: "Storm Web" };
@@ -481,15 +481,20 @@ function pickTarget(u) {
 // the look of each fighter's plain melee hit
 const MELEE = { miku: { k: "cut", col: "#ffc93c", core: "#140d1c", a: -0.6 }, renji: { k: "cut", col: "#58c4ee", a: 0.4 }, iwao: { k: "bash", col: "#3fe0d0" }, goro: { k: "bash", col: "#ff9a3a" }, robot: { k: "cut", col: "#ffb02e" }, colossus: { k: "bash", col: "#ff6a3a" }, dog: { k: "cut", col: "#b46aff", a: 0.8, s: 0.8 }, toxic: { k: "bash", col: "#7ddc3a" }, warlord: { k: "cut", col: "#5fc03a", s: 1.3 }, violet: { k: "cut", col: "#a24aff", s: 1.15 }, boss: { k: "cut", col: "#ff3a3a", s: 1.35 },
   frost: { k: "cut", col: "#7ad8ff" }, ash: { k: "cut", col: "#ff8a3a" }, oni: { k: "cut", col: "#7ad8ff", s: 1.35 }, mirror: { k: "cut", col: "#ff3a4a", core: "#140d1c", s: 1.2 }, titan: { k: "bash", col: "#ff6a3a" }, emperor: { k: "cut", col: "#ff8a3a", s: 1.4 } };
+// what a blow sounds like: a blade rings on armor and cuts everything else
+const ARMOR = new Set(["robot", "boss", "warlord", "ash", "oni", "emperor", "colossus", "titan", "iwao", "troopShield"]);
+const BLOW = { dog: "bite", toxic: "punch", colossus: "quake", titan: "quake", iwao: "shield", goro: "punch", troopShield: "shield" }, SHOT_SND = { fire: "flame", light: "chime", bullet: "bow" };   // everyone else has a blade, or throws one
+const BIG_SND = { violet: "zap", oni: "shatter", titan: "quake", warlord: "flame", emperor: "flame" };
+const thud = (snd, t, v) => SND.play(snd === "cut" && ARMOR.has(t.kind) ? "clang" : snd, v);
 const meleeFx = (u, t) => addFx({ ...(MELEE[u.kind] || { k: "cut", col: "#ff6a4a" }), x: t.x, y: t.y - 36 * usc(t), dir: u.facing, dur: 0.34 });
 const SHOT_HIT = { fire: ["fireBoom", 0.45], ice: ["iceBreak", 0.4], light: ["lightPop", 0.4], kunai: ["spark", 0.28, "#b07aff"], bullet: ["spark", 0.25, "#9adfff"] };
 function strike(u) {
   const t = u.strikeT; if (!t || t.hp <= 0) return;
   if (u.isHero) u.energy = Math.min(100, u.energy + 25 * u.kiMul);
-  SND.play(u.lunge?.cut ? COMBO[u.kind].snd : u.proj ? (u.proj === "fire" ? "fire" : "shoot") : (isTroop(u) ? "hit" : "slash"));
+  if (u.proj && !u.lunge?.cut) SND.play(SHOT_SND[u.proj] || "kunai"); else thud(u.lunge?.cut ? COMBO[u.kind].snd : BLOW[u.kind] || "cut", t);
   if (u.proj && !u.lunge?.cut) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 44 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : u.proj === "kunai" ? 520 : 400, src: u, amt: u.atk });
   else { dmg(u, t, u.atk); onHit(u, t); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u) && !u.lunge?.cut) meleeFx(u, t);
-    if (u.rel === "renji") { u.cnt = (u.cnt || 0) + 1; if (u.cnt % 2 === 0 && t.hp > 0) after(0.18, () => { if (u.hp > 0 && t.hp > 0) { SND.play("slash"); dmg(u, t, u.atk * u.rv); meleeFx(u, t); } }); } }
+    if (u.rel === "renji") { u.cnt = (u.cnt || 0) + 1; if (u.cnt % 2 === 0 && t.hp > 0) after(0.18, () => { if (u.hp > 0 && t.hp > 0) { thud("cut", t); dmg(u, t, u.atk * u.rv); meleeFx(u, t); } }); } }
 }
 // ---- turn engine: our side acts, then the enemy side ----
 function validTargets(u) {
@@ -556,7 +561,7 @@ function bossMove(u) {
   if (B.round % 3 === 2 && u.warned !== B.round) { u.warned = B.round; floatText(u.x, u.y - 100 * usc(u), "Charging a big attack...", "#ff8a8a", 13); }
   if (B.round % 3 !== 0 || u.bigRound === B.round) return false;
   u.bigRound = B.round; u.strikeT = null; u.anim = 0; u.facing = -1; B.shake = 0.45; B.wait = 1.2;
-  castLabel(u, BOSS_MOVE[u.kind] || "Big attack");
+  castLabel(u, BOSS_MOVE[u.kind] || "Big attack"); SND.play(BIG_SND[u.kind] || "cut");
   for (const f of pSide()) {
     dmg(u, f, u.atk * 0.55, "#ff5a5a"); meleeFx(u, f);
     if (u.kind === "warlord") { f.burn = 2; f.burnDps = u.atk * 0.12; }
@@ -581,7 +586,7 @@ const CUT_S = 1.5, CUT_HIT = 0.94;
 // k: s = seconds, at(v) = just passed v, pt(a, b) = 0..1 between two moments, near/far = in front of / behind the target, lift = target's height
 const eOut = v => 1 - Math.pow(1 - v, 3), eIn = v => v * v * v, mix = (a, b, k) => a + (b - a) * k;
 const COMBO = {
-  miku: { snd: "slash", kb: 0, ghosts: ["run", "spin", "dive"], run(u, t, k) {
+  miku: { snd: "cut", kb: 0, ghosts: ["run", "spin", "dive"], run(u, t, k) {
     const { s, f, at, pt, z, near, far, y1, ty } = k, x0 = u.hx - f * 12, col = "#d8283c";
     if (s < 0.24) { k.pz = "crouch"; u.x = mix(u.hx, x0, eOut(pt(0, 0.2))); u.sq = 0.5 * pt(0.1, 0.24); }
     else if (s < 0.38) { k.pz = "run"; k.go(x0, near, y1, eOut(pt(0.24, 0.38))); }
@@ -592,6 +597,8 @@ const COMBO = {
     else if (s < 1.28) { k.pz = "sheath"; u.facing = -f; u.x = near - f * 22; u.y = y1; }
     else { k.pz = "leap"; k.home(near - f * 22, y1, 1.28, 26); }
     k.lift = 30 * eOut(pt(0.4, 0.6)) * (1 - Math.pow(pt(0.84, CUT_HIT), 2));
+    if (at(0.34) || at(0.56) || at(0.88)) SND.play("swing");
+    if (at(1)) SND.play("sheath");   // the click falls 0.2 s later, with the glint
     if (at(0.08)) addFx({ k: "glint", x: u.x - f * 22 * z, y: u.y - 14 * z, dur: 0.18 });
     if (at(0.26)) addFx({ k: "inkLine", x1: x0 - f * 10, y1: u.hy - 26 * z, x2: near, y2: y1 - 26 * z, col, dur: 0.3 });
     if (at(0.4)) k.mark("moonHit", { a: -1.2, s: 0.85, col });
@@ -601,7 +608,7 @@ const COMBO = {
     if (at(1.2)) addFx({ k: "glint", x: u.x - f * 6 * z, y: u.y - 34 * z, dur: 0.16 });
   } },
   // two spins throw two crescents of fire, then the fan comes down and a small phoenix dives
-  kagari: { snd: "fire", kb: 1, ghosts: ["turn"], run(u, t, k) {
+  kagari: { snd: "boom", kb: 1, ghosts: ["turn"], run(u, t, k) {
     const { s, f, at, pt, z, ty } = k, x0 = u.hx - f * 10, x1 = u.hx + f * 26, hand = [x1 + f * 26 * z, u.hy - 46 * z];
     u.x = s < 0.22 ? mix(u.hx, x0, eOut(pt(0, 0.2))) : mix(x0, x1, eOut(pt(0.22, 0.5)));
     if (s < 0.22) { k.pz = "win"; u.sq = 0.5 * pt(0.1, 0.22); }
@@ -611,15 +618,15 @@ const COMBO = {
     else { k.pz = "win"; k.home(x1 + f * 6, u.hy, 1.22, 10); }
     if (at(0.06)) addFx({ k: "gather", x: x0 - f * 14 * z, y: u.hy - 56 * z, col: "#ff8a2a", dur: 0.26 });
     for (const [a, i] of [[0.34, 1], [0.54, -1]]) {
-      if (at(a)) { SND.play("shoot"); addFx({ k: "fly", what: "cres", x1: hand[0], y1: hand[1], x2: t.x, y2: ty, bow: 26 * i, dur: 0.15 }); }
-      if (at(a + 0.14)) k.mark("fireBoom", { s: 0.7 });
+      if (at(a)) { SND.play("swing"); addFx({ k: "fly", what: "cres", x1: hand[0], y1: hand[1], x2: t.x, y2: ty, bow: 26 * i, dur: 0.15 }); }
+      if (at(a + 0.14)) k.mark("fireBoom", { s: 0.7 }, "flame");
     }
     if (at(0.66)) addFx({ k: "gather", x: x1, y: u.hy - 86 * z, col: "#ffb13b", dur: 0.2 });
-    if (at(0.6)) addFx({ k: "phoenix", x0: x1, y0: u.hy - 92 * z, x1: t.x, y1: ty, dir: f, hit: 0.34, s: 0.55, dur: 0.34 });
+    if (at(0.6)) { SND.play("flame"); addFx({ k: "phoenix", x0: x1, y0: u.hy - 92 * z, x1: t.x, y1: ty, dir: f, hit: 0.34, s: 0.55, dur: 0.34 }); }
     if (at(CUT_HIT)) { addFx({ k: "firePillar", x: t.x, y: t.y, s: 0.6 * usc(t), dur: 0.55 }); addFx({ k: "crack", x: t.x, y: t.y, col: "#ff7a1e", dur: 0.45 }); addFx({ k: "fireBoom", x: t.x, y: ty, s: 1.1, dur: 0.36 }); }
   } },
   // rams with the shield, lifts it over his head and breaks the ground
-  iwao: { snd: "hit", kb: 0, ghosts: ["charge"], run(u, t, k) {
+  iwao: { snd: "shield", kb: 0, ghosts: ["charge"], run(u, t, k) {
     const { s, f, at, pt, z, near, y1, ty } = k, x0 = u.hx - f * 14, x = near - f * 16, col = "#3fe0d0";
     if (s < 0.24) { k.pz = "smash"; u.x = mix(u.hx, x0, eOut(pt(0, 0.2))); u.sq = 0.4 * pt(0.1, 0.24); }
     else if (s < 0.4) { k.pz = "charge"; k.go(x0, x, y1, pt(0.24, 0.4) ** 1.4); }
@@ -629,19 +636,19 @@ const COMBO = {
     else k.home(x + f * 8, y1, 1.24, 12);
     k.lift = 12 * Math.sin(Math.PI * pt(0.42, 0.6)); k.push = 9 * eOut(pt(0.4, 0.5)) * (1 - pt(1.1, 1.3));
     if (at(0.27)) addFx({ k: "inkLine", x1: x0, y1: u.hy - 30 * z, x2: x, y2: y1 - 30 * z, col, dur: 0.3 });
-    if (at(0.4)) { k.mark("bash", { col, s: 0.7, dur: 0.26 }, "hit"); B.shake = Math.max(B.shake, 0.16); }
+    if (at(0.4)) { k.mark("bash", { col, s: 0.7, dur: 0.26 }, "shield"); B.shake = Math.max(B.shake, 0.16); }
     if (at(0.76)) addFx({ k: "glint", x: u.x + f * 12 * z, y: u.y - u.hop - 92 * z, dur: 0.16 });
-    if (at(CUT_HIT)) { SND.play("taiko"); addFx({ k: "stomp", x: t.x - f * 12, y: t.y, dur: 0.7 }); addFx({ k: "crack", x: t.x - f * 12, y: t.y, col, s: 1.5, dur: 0.6 }); addFx({ k: "bash", x: t.x, y: ty, col, s: 0.8, dur: 0.3 }); B.shake = Math.max(B.shake, 0.34); }
+    if (at(CUT_HIT)) { SND.play("quake"); addFx({ k: "stomp", x: t.x - f * 12, y: t.y, dur: 0.7 }); addFx({ k: "crack", x: t.x - f * 12, y: t.y, col, s: 1.5, dur: 0.6 }); addFx({ k: "bash", x: t.x, y: ty, col, s: 0.8, dur: 0.3 }); B.shake = Math.max(B.shake, 0.34); }
   } },
   // gathers fireflies, sends three lights one after another, and a flower of light opens under the target
-  hotaru: { snd: "shoot", kb: 0.6, ghosts: [], run(u, t, k) {
+  hotaru: { snd: "chime", kb: 0.6, ghosts: [], run(u, t, k) {
     const { s, f, at, pt, z, ty } = k, col = "#b8f04a", hx = u.hx + f * 24 * z, hy = u.hy - 52 * z;
     k.pz = s < 0.3 ? "ult" : s < 0.68 ? "atk" : s < 1.1 ? "ult" : "win"; u.hop = 9 * eOut(pt(0.04, 0.3)) * (1 - pt(1.24, CUT_S)) + 1.5 * Math.sin(s * 9) * pt(0, 0.3) * (1 - pt(1.2, 1.4));
     u.x = u.hx + f * 8 * eOut(pt(0.3, 0.44)) * (1 - pt(1.24, CUT_S));
     k.lift = 16 * eOut(pt(0.66, 0.88)) * (1 - pt(0.88, CUT_HIT));
     if (at(0.03)) addFx({ k: "gather", x: u.hx, y: u.hy - 50 * z, col, dur: 0.3 });
     for (const [a, bow] of [[0.32, 44], [0.42, -30], [0.52, 60]]) {
-      if (at(a)) { SND.play("shoot"); addFx({ k: "fly", what: "light", x1: hx, y1: hy, x2: t.x, y2: ty, bow, dur: 0.17 }); }
+      if (at(a)) { SND.play("chime"); addFx({ k: "fly", what: "light", x1: hx, y1: hy, x2: t.x, y2: ty, bow, dur: 0.17 }); }
       if (at(a + 0.16)) k.mark("lightPop", {}, null);
     }
     if (at(0.7)) addFx({ k: "gather", x: t.x, y: t.y - 6, col, dur: 0.24 });
@@ -649,7 +656,7 @@ const COMBO = {
     if (at(CUT_HIT)) { SND.play("heal"); addFx({ k: "lightPillar", x: t.x, y: t.y, dur: 0.5 }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.45 }); addFx({ k: "lightPop", x: t.x, y: ty, dur: 0.4 }); }
   } },
   // throws a kunai, appears beside it, cuts upwards and lets the lightning fall behind his back
-  shiden: { snd: "slash", kb: 0, ghosts: ["rise", "atk"], run(u, t, k) {
+  shiden: { snd: "cut", kb: 0, ghosts: ["rise", "atk"], run(u, t, k) {
     const { s, f, at, pt, z, near, far, y1, ty } = k, col = "#9a5aff";
     if (s < 0.14) { k.pz = "crouch"; u.x = u.hx - f * 8 * eOut(pt(0, 0.12)); u.sq = 0.4 * pt(0.04, 0.14); }
     else if (s < 0.4) { k.pz = "throw"; u.x = u.hx - f * 8 + f * 12 * eOut(pt(0.14, 0.22)); k.fade = 1 - pt(0.34, 0.4); }
@@ -659,17 +666,18 @@ const COMBO = {
     else if (s < 1.28) { k.pz = "done"; u.x = near - f * 22 - f * 8 * eOut(pt(0.88, 1)); u.y = y1; u.facing = -f; k.fade = 1 - pt(1.2, 1.28); }
     else { k.pz = "crouch"; k.fade = pt(1.28, 1.36); }
     k.lift = 32 * eOut(pt(0.54, 0.68)) * (1 - Math.pow(pt(0.84, CUT_HIT), 2));
-    if (at(0.16)) { SND.play("shoot"); addFx({ k: "fly", what: "kunai", x1: u.x + f * 34 * z, y1: u.hy - 46 * z, x2: t.x, y2: ty, bow: 0, dur: 0.17 }); }
-    if (at(0.32)) k.mark("spark", { col: "#b07aff", a: 0, dur: 0.28 }, null);
+    if (at(0.16)) { SND.play("kunai"); addFx({ k: "fly", what: "kunai", x1: u.x + f * 34 * z, y1: u.hy - 46 * z, x2: t.x, y2: ty, bow: 0, dur: 0.17 }); }
+    if (at(0.32)) k.mark("spark", { col: "#b07aff", a: 0, dur: 0.28 });
     if (at(0.36) || at(1.22)) addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.36 });
     if (at(0.4)) addFx({ k: "vanish", x: far, y: y1, dur: 0.2 });
     if (at(1.28)) addFx({ k: "vanish", x: u.hx, y: u.hy, dur: 0.3 });
-    if (at(0.55)) { k.mark("moonHit", { a: -1.2, s: 0.95, col }); addFx({ k: "arc", x1: far, y1: y1 - 10, x2: t.x, y2: ty - 20, dur: 0.24 }); }
+    if (at(0.5) || at(0.8)) SND.play("swing");
+    if (at(0.55)) { SND.play("zap"); k.mark("moonHit", { a: -1.2, s: 0.95, col }); addFx({ k: "arc", x1: far, y1: y1 - 10, x2: t.x, y2: ty - 20, dur: 0.24 }); }
     if (at(0.8)) addFx({ k: "inkLine", x1: behind(t, f, 40), y1: ty - 34, x2: near - f * 40, y2: y1 - 16, col, dur: 0.3 });
-    if (at(CUT_HIT)) { SND.play("bolt"); addFx({ k: "strike", x: t.x, y: t.y, dur: 0.5 }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.45 }); }
+    if (at(CUT_HIT)) { SND.play("thunder"); addFx({ k: "strike", x: t.x, y: t.y, dur: 0.5 }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.45 }); }
   } },
   // passes through twice like the wind, then comes down spinning
-  renji: { snd: "slash", kb: 0, ghosts: ["run", "pass", "wheel"], run(u, t, k) {
+  renji: { snd: "cut", kb: 0, ghosts: ["run", "pass", "wheel"], run(u, t, k) {
     const { s, f, at, pt, z, near, far, y1, ty } = k, x0 = u.hx - f * 14, a = near - f * 26, b = far + f * 6, col = "#58c4ee";
     if (s < 0.2) { k.pz = "land"; u.x = mix(u.hx, x0, eOut(pt(0, 0.16))); u.sq = 0.5 * pt(0.08, 0.2); }
     else if (s < 0.3) { k.pz = "run"; k.go(x0, near, y1, pt(0.2, 0.3)); }
@@ -679,14 +687,15 @@ const COMBO = {
     else if (s < 1.22) { k.pz = "land"; u.x = t.x - f * 34; u.y = y1; }
     else { k.pz = "run"; u.facing = -f; k.home(t.x - f * 34, y1, 1.22, 0, 1); }
     k.lift = 16 * eOut(pt(0.3, 0.42)) + 14 * eOut(pt(0.5, 0.62)); k.lift *= 1 - Math.pow(pt(0.84, CUT_HIT), 2);
-    if (at(0.22)) addFx({ k: "dash", x1: x0, y1: u.hy - 34 * z, x2: b, y2: y1 - 34 * z, dur: 0.34 });
+    if (at(0.22)) { SND.play("wind"); addFx({ k: "dash", x1: x0, y1: u.hy - 34 * z, x2: b, y2: y1 - 34 * z, dur: 0.34 }); }
+    if (at(0.68) || at(0.86)) SND.play("swing");
     if (at(0.32)) k.mark("moonHit", { a: 0.4, s: 0.85, col });
     if (at(0.48)) { k.mark("moonHit", { a: -0.7, s: 0.95, col }); addFx({ k: "inkLine", x1: b, y1: ty - 20, x2: a, y2: ty - 20, col, dur: 0.3 }); }
     if (at(0.66)) addFx({ k: "gather", x: t.x - f * 12, y: y1 - 110, col, dur: 0.2 });
     if (at(CUT_HIT)) { addFx({ k: "moonFall", x: t.x, y: t.y, h: 36 * usc(t), dir: f, col, dur: 0.4 }); addFx({ k: "gale", x: t.x, y: t.y - 20, a: 0.2, dir: f, dur: 0.35 }); }
   } },
   // skates in, spikes follow her hand over the ground, then she throws an ice lance
-  yuki: { snd: "ice", kb: 0.8, ghosts: ["glide", "twirl"], run(u, t, k) {
+  yuki: { snd: "shatter", kb: 0.8, ghosts: ["glide", "twirl"], run(u, t, k) {
     const { s, f, at, pt, z, ty } = k, d = Math.abs(t.x - u.hx), m = u.hx + f * d * 0.3, yy = mix(u.hy, t.y, 0.3);
     if (s < 0.14) { k.pz = "glide"; u.x = u.hx - f * 10 * eOut(pt(0, 0.14)); }
     else if (s < 0.46) { k.pz = "glide"; k.go(u.hx - f * 10, m, yy, eOut(pt(0.14, 0.44))); }
@@ -695,14 +704,15 @@ const COMBO = {
     else if (s < 1.2) { k.pz = "cast"; u.x = m + f * 8 * eOut(pt(0.8, 0.9)); u.y = yy; }
     else { k.pz = "twirl"; k.home(m + f * 8, yy, 1.2, 14); }
     k.lift = 20 * eOut(pt(0.5, 0.64)) * (1 - pt(0.88, CUT_HIT));
+    if (at(0.28)) SND.play("frost");
     for (let i = 0; i < 3; i++) if (at(0.28 + i * 0.07)) addFx({ k: "iceSpikes", x: mix(m, t.x, 0.35 + i * 0.22), y: mix(yy, t.y, 0.35 + i * 0.22), s: 0.32 + i * 0.1, dur: 0.6 });
-    if (at(0.5)) { k.mark("iceBreak", {}, "ice"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: 0.5, dur: 0.55 }); }
+    if (at(0.5)) { k.mark("iceBreak", {}, "shatter"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: 0.5, dur: 0.55 }); }
     if (at(0.66)) addFx({ k: "glint", x: m + f * 20 * z, y: yy - 78 * z, dur: 0.16 });
-    if (at(0.81)) { SND.play("shoot"); addFx({ k: "fly", what: "lance", x1: m + f * 30 * z, y1: yy - 58 * z, x2: t.x, y2: ty, bow: 0, dur: 0.13 }); }
+    if (at(0.81)) { SND.play("kunai"); addFx({ k: "fly", what: "lance", x1: m + f * 30 * z, y1: yy - 58 * z, x2: t.x, y2: ty, bow: 0, dur: 0.13 }); }
     if (at(CUT_HIT)) { addFx({ k: "iceBreak", x: t.x, y: ty, s: 1.15, dur: 0.42 }); addFx({ k: "crack", x: t.x, y: t.y, col: "#6cd0ff", dur: 0.5 }); addFx({ k: "inkLine", x1: t.x - f * 50, y1: ty - 8, x2: t.x + f * 60, y2: ty + 10, col: "#6cd0ff", dur: 0.3 }); }
   } },
   // jab, uppercut, then the rocket arm meets the target in the air
-  goro: { snd: "hit", kb: 1.4, ghosts: ["wind", "upper"], run(u, t, k) {
+  goro: { snd: "punch", kb: 1.4, ghosts: ["wind", "upper"], run(u, t, k) {
     const { s, f, at, pt, z, near, y1, ty } = k, x0 = u.hx - f * 14, x = near - f * 12, b = near - f * 34, col = "#ff9a3a";
     if (s < 0.2) { k.pz = "wind"; u.x = mix(u.hx, x0, eOut(pt(0, 0.18))); u.sq = 0.4 * pt(0.08, 0.2); }
     else if (s < 0.31) { k.pz = "wind"; k.go(x0, x, y1, eOut(pt(0.2, 0.31))); }
@@ -712,11 +722,11 @@ const COMBO = {
     else if (s < 1.22) { k.pz = "rocket"; u.x = b + f * 20 * eOut(pt(0.86, CUT_HIT)) - f * 8 * eOut(pt(CUT_HIT, 1.1)); u.y = y1; u.hop = 5 * (1 - pt(CUT_HIT, 1.02)) * pt(0.86, CUT_HIT); }
     else k.home(b + f * 12, y1, 1.22, 14);
     k.lift = 42 * eOut(pt(0.48, 0.66)) * (1 - 0.6 * pt(0.72, CUT_HIT) ** 2) * (1 - eIn(pt(0.98, 1.12)));
-    if (at(0.32)) { k.mark("bash", { col, s: 0.6, dur: 0.22 }, "hit"); }
-    if (at(0.49)) { k.mark("bash", { col, s: 0.75, dur: 0.26 }, "hit"); addFx({ k: "inkLine", x1: t.x - f * 8, y1: y1, x2: t.x + f * 4, y2: y1 - 110, col, dur: 0.3 }); B.shake = Math.max(B.shake, 0.12); }
-    if (at(0.68)) { SND.play("fire"); addFx({ k: "gather", x: b - f * 20 * z, y: y1 - 48 * z, col: "#ff7a1e", dur: 0.2 }); }
+    if (at(0.32)) { k.mark("bash", { col, s: 0.6, dur: 0.22 }, "punch"); }
+    if (at(0.49)) { k.mark("bash", { col, s: 0.75, dur: 0.26 }, "punch"); addFx({ k: "inkLine", x1: t.x - f * 8, y1: y1, x2: t.x + f * 4, y2: y1 - 110, col, dur: 0.3 }); B.shake = Math.max(B.shake, 0.12); }
+    if (at(0.68)) { SND.play("jet"); addFx({ k: "gather", x: b - f * 20 * z, y: y1 - 48 * z, col: "#ff7a1e", dur: 0.2 }); }
     if (at(0.86)) addFx({ k: "fly", what: "fist", s: 0.6, x1: b + f * 46, y1: y1 - 48 * z, x2: t.x - f * 8, y2: ty - 16, bow: 0, dur: 0.09 });
-    if (at(CUT_HIT)) { const y = ty - (t.hop || 0); SND.play("fire"); addFx({ k: "fireBoom", x: t.x, y, s: 1.35, dur: 0.42 }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.45 }); B.shake = Math.max(B.shake, 0.3); }
+    if (at(CUT_HIT)) { const y = ty - (t.hop || 0); SND.play("boom"); addFx({ k: "fireBoom", x: t.x, y, s: 1.35, dur: 0.42 }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.45 }); B.shake = Math.max(B.shake, 0.3); }
   } },
 };
 // the 30 Ki skills, played by the same engine; hit = the moment the skill takes effect
@@ -734,12 +744,14 @@ const SKILL_FX = {
     k.lift = 20 * eOut(pt(0.32, 0.5)) * (1 - pt(HIT_M - 0.06, HIT_M));
     if (at(0.04)) addFx({ k: "gather", x: u.hx, y: u.hy - 30 * z, col, dur: 0.22 });
     if (at(0.2)) addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.36 });
+    if (at(0.29) || at(0.45) || at(0.65)) SND.play("swing");
+    if (at(HIT_M - 0.2)) SND.play("sheath");   // click, and the wound opens
     if (at(0.34)) k.mark("moonHit", { a: -1.1, s: 0.9, col });
     if (at(0.5)) k.mark("moonHit", { a: 0.5, s: 0.9, col });
     if (at(0.7)) { k.mark("moonHit", { a: 0, s: 1.1, col }); addFx({ k: "crack", x: t.x, y: t.y, col, dur: 0.4 }); }
     if (at(0.76)) addFx({ k: "inkLine", x1: near - f * 40, y1: ty, x2: far + f * 20, y2: ty, col, dur: 0.34 });
     if (at(1.02)) addFx({ k: "glint", x: u.x + f * 4 * z, y: u.y - 36 * z, dur: 0.18 });
-    if (at(HIT_M)) { SND.play("slash"); addFx({ k: "shadowCut", x: t.x, y: ty, dur: 0.6 }); addFx({ k: "moonFall", x: t.x, y: t.y, h: 36 * usc(t), dir: f, col, dur: 0.42 }); B.shake = Math.max(B.shake, 0.3); }
+    if (at(HIT_M)) { thud("cut", t); addFx({ k: "shadowCut", x: t.x, y: ty, dur: 0.6 }); addFx({ k: "moonFall", x: t.x, y: t.y, h: 36 * usc(t), dir: f, col, dur: 0.42 }); B.shake = Math.max(B.shake, 0.3); }
     if (at(1.36)) addFx({ k: "vanish", x: u.x, y: u.y, dur: 0.34 });
     if (at(1.44)) addFx({ k: "vanish", x: u.hx, y: u.hy, dur: 0.26 });
   } },
@@ -752,7 +764,7 @@ const SKILL_FX = {
     else { k.pz = "win"; k.home(x1 + f * 10, u.hy, 1.3, 10); }
     if (at(0.04)) addFx({ k: "gather", x: u.hx - f * 8, y: u.hy - 66 * z - 6, col: "#ff8a2a", dur: 0.26 });
     if (at(0.28)) { addFx({ k: "gather", x: u.hx - f * 8, y: u.hy - 66 * z - 18, col: "#ffd23a", dur: 0.24 }); addFx({ k: "firePillar", x: u.x, y: u.hy, s: 0.5, under: 1, dur: 0.5 }); }
-    if (at(0.6)) { SND.play("fire"); addFx({ k: "fanWave", x: u.x + f * 14, y: u.hy - 42, dir: f, dur: 0.95 }); addFx({ k: "crack", x: x1, y: u.hy, col: "#ff7a1e", dur: 0.4 }); B.shake = Math.max(B.shake, 0.25); }
+    if (at(0.6)) { SND.play("flame"); addFx({ k: "fanWave", x: u.x + f * 14, y: u.hy - 42, dir: f, dur: 0.95 }); addFx({ k: "crack", x: x1, y: u.hy, col: "#ff7a1e", dur: 0.4 }); B.shake = Math.max(B.shake, 0.25); }
   } },
   // slams the shield down in front of his friends and a wall of light rises before each of them
   iwao: { dur: 1.6, hit: 0.66, ghosts: [], run(u, t, k) {
@@ -763,7 +775,7 @@ const SKILL_FX = {
     else k.home(x1, u.hy, 1.34, 8);
     if (at(0.24)) addFx({ k: "gather", x: u.hx + f * 14, y: u.hy - 100 * z, col, dur: 0.34 });
     if (at(0.5)) addFx({ k: "glint", x: x1 + f * 8 * z, y: u.hy - 112 * z, dur: 0.16 });
-    if (at(0.66)) { SND.play("taiko"); addFx({ k: "stomp", x: x1 + f * 12, y: u.hy, dur: 0.8 }); addFx({ k: "crack", x: x1 + f * 12, y: u.hy, col, s: 1.7, dur: 0.7 }); B.shake = Math.max(B.shake, 0.38); }
+    if (at(0.66)) { SND.play("shield"); SND.play("quake"); addFx({ k: "stomp", x: x1 + f * 12, y: u.hy, dur: 0.8 }); addFx({ k: "crack", x: x1 + f * 12, y: u.hy, col, s: 1.7, dur: 0.7 }); B.shake = Math.max(B.shake, 0.38); }
   } },
   // rises among her fireflies and sends them all to the friend who needs them
   hotaru: { dur: 1.65, hit: 1, ghosts: [], run(u, t, k) {
@@ -772,7 +784,7 @@ const SKILL_FX = {
     if (t !== u) k.lift = 9 * Math.sin(Math.PI * pt(0.9, 1.45));
     if (at(0.02)) addFx({ k: "gather", x: u.hx, y: u.hy - 50 * z, col, dur: 0.3 });
     if (at(0.2)) { addFx({ k: "lotus", x: u.hx, y: u.hy, dur: 1, under: 1 }); addFx({ k: "gather", x: u.hx, y: u.hy - 66 * z, col: "#e8ff9a", dur: 0.26 }); }
-    if (at(0.36)) { SND.play("heal"); addFx({ k: "swarm", x: u.hx, y: u.hy - 92 * z, to: [[t.x, t.y]], dur: 1.2 }); }
+    if (at(0.36)) { SND.play("chime"); addFx({ k: "swarm", x: u.hx, y: u.hy - 92 * z, to: [[t.x, t.y]], dur: 1.2 }); }
     if (at(0.86)) addFx({ k: "lotus", under: 1, x: t.x, y: t.y, dur: 0.75 });
     if (at(1)) { addFx({ k: "lightPillar", x: t.x, y: t.y, dur: 0.6 }); addFx({ k: "lightPop", x: t.x, y: t.y - 36 * usc(t), dur: 0.4 }); }
   } },
@@ -787,12 +799,12 @@ const SKILL_FX = {
     if (at(0.24)) addFx({ k: "vanish", x, y: y1 - up, dur: 0.16 });
     if (at(1.4)) addFx({ k: "vanish", x: u.hx, y: u.hy, dur: 0.24 });
     for (let i = 0; i < 3; i++) {
-      if (at(0.36 + i * 0.09)) { SND.play("shoot"); addFx({ k: "fly", what: "kunai", s: 0.8, x1: x + f * 24, y1: y1 - up - 40 * z, x2: pin[i][0], y2: pin[i][1], bow: 0, dur: 0.12 }); }
+      if (at(0.36 + i * 0.09)) { SND.play("kunai"); addFx({ k: "fly", what: "kunai", s: 0.8, x1: x + f * 24, y1: y1 - up - 40 * z, x2: pin[i][0], y2: pin[i][1], bow: 0, dur: 0.12 }); }
       if (at(0.48 + i * 0.09)) { addFx({ k: "crack", x: pin[i][0], y: pin[i][1], col: "#9a5aff", s: 0.45, dur: 0.3 }); addFx({ k: "stake", x: pin[i][0], y: pin[i][1], dur: 1.1 - 0.42 - i * 0.09 }); }
-      if (at(0.76 + i * 0.05)) { const [a, b] = [pin[i], pin[(i + 1) % 3]]; if (!i) SND.play("bolt"); addFx({ k: "arc", x1: a[0], y1: a[1] - 14, x2: b[0], y2: b[1] - 14, s: 0.45, dur: 0.36 }); }
+      if (at(0.76 + i * 0.05)) { const [a, b] = [pin[i], pin[(i + 1) % 3]]; if (!i) SND.play("zap"); addFx({ k: "arc", x1: a[0], y1: a[1] - 14, x2: b[0], y2: b[1] - 14, s: 0.45, dur: 0.36 }); }
     }
     if (at(0.8)) { t.flash = 0.08; t.hurtT = 0.4; }
-    if (at(1.08)) { SND.play("bolt"); addFx({ k: "strike", x: t.x, y: t.y, dur: 0.5 }); addFx({ k: "crack", x: t.x, y: t.y, col: "#9a5aff", s: 1.3, dur: 0.5 }); addFx({ k: "arc", x1: t.x - 60, y1: t.y - 8, x2: t.x + 60, y2: t.y - 8, s: 0.5, dur: 0.4 }); B.shake = Math.max(B.shake, 0.35); }
+    if (at(1.08)) { SND.play("thunder"); addFx({ k: "strike", x: t.x, y: t.y, dur: 0.5 }); addFx({ k: "crack", x: t.x, y: t.y, col: "#9a5aff", s: 1.3, dur: 0.5 }); addFx({ k: "arc", x1: t.x - 60, y1: t.y - 8, x2: t.x + 60, y2: t.y - 8, s: 0.5, dur: 0.4 }); B.shake = Math.max(B.shake, 0.35); }
   } },
   // spins up the wind and lets go of two blades of air
   renji: { dur: 1.6, hit: 0.8, ghosts: ["wheel", "pass"], run(u, t, k) {
@@ -803,11 +815,11 @@ const SKILL_FX = {
     else if (s < 1.34) { k.pz = "win"; u.x = x1 + f * 16; }
     else { k.pz = "run"; u.facing = -f; k.home(x1 + f * 16, u.hy, 1.34, 0, 1); }
     if (at(0.08)) addFx({ k: "gather", x: u.hx, y: u.hy - 40 * z, col, dur: 0.2 });
-    if (at(0.24)) { SND.play("slash"); addFx({ k: "tornado", x: x1 - f * 14, y: u.hy + 6, s: 0.5, under: 1, dur: 0.55 }); }
+    if (at(0.24)) { SND.play("wind"); addFx({ k: "tornado", x: x1 - f * 14, y: u.hy + 6, s: 0.5, under: 1, dur: 0.55 }); }
     T.forEach((e, i) => {
       const a = 0.6 + i * 0.14, ey = e.y - 36 * usc(e);
-      if (at(a)) { SND.play("slash"); addFx({ k: "fly", what: "blade", x1: x1 + f * 30, y1: y, x2: e.x, y2: ey, bow: 0, dur: 0.2 }); }
-      if (at(a + 0.2)) { SND.play("slash"); addFx({ k: "gale", x: e.x, y: ey, dir: f, a: i ? 0.5 : -0.5, dur: 0.4 }); addFx({ k: "moonHit", x: e.x, y: ey, dir: f, a: i ? 0.6 : -0.6, s: 1, col, dur: 0.36 }); addFx({ k: "crack", x: e.x, y: e.y, col, dur: 0.45 }); }
+      if (at(a)) { SND.play("swing"); addFx({ k: "fly", what: "blade", x1: x1 + f * 30, y1: y, x2: e.x, y2: ey, bow: 0, dur: 0.2 }); }
+      if (at(a + 0.2)) { thud("cut", e); addFx({ k: "gale", x: e.x, y: ey, dir: f, a: i ? 0.5 : -0.5, dur: 0.4 }); addFx({ k: "moonHit", x: e.x, y: ey, dir: f, a: i ? 0.6 : -0.6, s: 1, col, dur: 0.36 }); addFx({ k: "crack", x: e.x, y: e.y, col, dur: 0.45 }); }
       if (e !== t) k.air(e, 20 * Math.sin(Math.PI * pt(a + 0.2, a + 0.6))); else k.lift = 20 * Math.sin(Math.PI * pt(a + 0.2, a + 0.6));
     });
   } },
@@ -818,14 +830,14 @@ const SKILL_FX = {
     u.hop = 34 * eOut(pt(0.06, 0.44)) * (1 - pt(1.2, 1.5) ** 2); u.x = u.hx + f * (8 * eOut(pt(0.92, 1)) - 6 * pt(0.6, 0.9)) * (1 - pt(1.4, 1.65));
     k.lift = 14 * eOut(pt(0.62, 0.8)) * (1 - pt(1, 1.06));
     if (at(0.03)) addFx({ k: "gather", x: u.hx, y: u.hy - 44 * z, col, dur: 0.28 });
-    if (at(0.12)) addFx({ k: "iceSpikes", x: u.hx, y: u.hy + 4, s: 0.42, dur: 1.1 });
+    if (at(0.12)) { SND.play("frost", 0.7); addFx({ k: "iceSpikes", x: u.hx, y: u.hy + 4, s: 0.42, dur: 1.1 }); }
     for (let i = 0; i < 3; i++) {
-      if (at(0.46 + i * 0.1)) { SND.play("shoot"); addFx({ k: "fly", what: "lance", s: 0.5, x1: hx - f * (24 - i * 24), y1: hy - 16 + i * 16, x2: t.x, y2: ty + (i - 1) * 12, bow: 0, dur: 0.14 }); }
-      if (at(0.6 + i * 0.1)) k.mark("iceBreak", { s: 0.75, dur: 0.3 }, "ice");
+      if (at(0.46 + i * 0.1)) { SND.play("kunai"); addFx({ k: "fly", what: "lance", s: 0.5, x1: hx - f * (24 - i * 24), y1: hy - 16 + i * 16, x2: t.x, y2: ty + (i - 1) * 12, bow: 0, dur: 0.14 }); }
+      if (at(0.6 + i * 0.1)) k.mark("iceBreak", { s: 0.75, dur: 0.3 }, "shatter");
     }
     if (at(0.72)) addFx({ k: "gather", x: u.hx, y: hy - 12 * z, col: "#e8f8ff", dur: 0.2 });
-    if (at(0.92)) { SND.play("shoot"); addFx({ k: "fly", what: "lance", s: 1.5, x1: hx, y1: hy, x2: t.x, y2: ty, bow: 0, dur: 0.14 }); }
-    if (at(1.06)) { SND.play("ice"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: Math.min(1, usc(t) / BS * 0.72), dur: 0.75 }); addFx({ k: "iceBreak", x: t.x, y: ty, s: 1.4, dur: 0.45 }); addFx({ k: "crack", x: t.x, y: t.y, col, s: 1.4, dur: 0.5 }); B.shake = Math.max(B.shake, 0.32); }
+    if (at(0.92)) { SND.play("kunai"); addFx({ k: "fly", what: "lance", s: 1.5, x1: hx, y1: hy, x2: t.x, y2: ty, bow: 0, dur: 0.14 }); }
+    if (at(1.06)) { SND.play("frost"); SND.play("shatter"); addFx({ k: "iceSpikes", x: t.x, y: t.y, s: Math.min(1, usc(t) / BS * 0.72), dur: 0.75 }); addFx({ k: "iceBreak", x: t.x, y: ty, s: 1.4, dur: 0.45 }); addFx({ k: "crack", x: t.x, y: t.y, col, s: 1.4, dur: 0.5 }); B.shake = Math.max(B.shake, 0.32); }
   } },
   // charges the arm until it glows; the fist drags the target along and blows up
   goro: { dur: 1.7, hit: 1.1, ghosts: [], run(u, t, k) {
@@ -835,11 +847,11 @@ const SKILL_FX = {
     else { k.pz = "win"; u.x = mix(u.hx - f * 16, u.hx, pt(1.24, 1.4)); u.hop = 8 * Math.sin(Math.PI * pt(1.24, 1.42)); }
     k.push = 26 * eOut(pt(0.86, 1.08)) * (1 - eOut(pt(1.3, 1.6))); k.lift = 10 * pt(0.86, 1.06) + 26 * Math.sin(Math.PI * pt(1.1, 1.5)) - 10 * pt(1.1, 1.3);
     for (const [a, c] of [[0.06, col], [0.24, "#ff7a1e"], [0.42, "#ffe08a"]]) if (at(a)) addFx({ k: "gather", x: ax, y: ay, col: c, dur: 0.2 });
-    if (at(0.3)) SND.play("fire");
-    if (at(0.62)) { SND.play("fire"); addFx({ k: "fireBoom", x: u.hx + f * 40 * z, y: ay - 6, s: 0.8, dur: 0.3 }); addFx({ k: "crack", x: u.hx - f * 10, y: u.hy, col, s: 0.9, dur: 0.4 }); addFx({ k: "fly", what: "fist", s: 1.1, x1: u.hx + f * 46 * z, y1: ay - 6, x2: t.x - f * 10, y2: ty, bow: 0, dur: 0.24 }); B.shake = Math.max(B.shake, 0.22); }
-    if (at(0.86)) { k.mark("bash", { col, s: 0.7, dur: 0.24 }, "hit"); addFx({ k: "fly", what: "fist", s: 1.1, x1: t.x - f * 10, y1: ty, x2: x2 - f * 10, y2: ty - 8, bow: 0, dur: 0.24 }); }
-    if (at(0.98)) k.mark("bash", { x: t.x + f * 16, col, s: 0.6, dur: 0.2 }, "hit");
-    if (at(1.1)) { SND.play("taiko"); addFx({ k: "fireBoom", x: x2, y: ty - 8, s: 1.6, dur: 0.5 }); addFx({ k: "crack", x: x2, y: t.y, col, s: 1.5, dur: 0.5 }); B.shake = Math.max(B.shake, 0.42); }
+    if (at(0.3)) SND.play("jet");
+    if (at(0.62)) { SND.play("jet"); addFx({ k: "fireBoom", x: u.hx + f * 40 * z, y: ay - 6, s: 0.8, dur: 0.3 }); addFx({ k: "crack", x: u.hx - f * 10, y: u.hy, col, s: 0.9, dur: 0.4 }); addFx({ k: "fly", what: "fist", s: 1.1, x1: u.hx + f * 46 * z, y1: ay - 6, x2: t.x - f * 10, y2: ty, bow: 0, dur: 0.24 }); B.shake = Math.max(B.shake, 0.22); }
+    if (at(0.86)) { k.mark("bash", { col, s: 0.7, dur: 0.24 }, "punch"); addFx({ k: "fly", what: "fist", s: 1.1, x1: t.x - f * 10, y1: ty, x2: x2 - f * 10, y2: ty - 8, bow: 0, dur: 0.24 }); }
+    if (at(0.98)) k.mark("bash", { x: t.x + f * 16, col, s: 0.6, dur: 0.2 }, "punch");
+    if (at(1.1)) { SND.play("boom"); addFx({ k: "fireBoom", x: x2, y: ty - 8, s: 1.6, dur: 0.5 }); addFx({ k: "crack", x: x2, y: t.y, col, s: 1.5, dur: 0.5 }); B.shake = Math.max(B.shake, 0.42); }
   } },
 };
 const HIT_M = SKILL_FX.miku.hit;
@@ -863,7 +875,7 @@ function combo(u, dt) {
     go(from, to, y, p) { u.x = mix(from, to, p); u.y = mix(u.hy, y, p); },
     home(x, y, from, hop, back) { const p = pt(from, END); u.x = mix(x, u.hx, back ? eOut(p) : p); u.y = mix(y, u.hy, p); u.hop = Math.sin(p * Math.PI) * hop; },
     air(e, h) { e.hop = e.hp > 0 ? h * (e.boss || e.kind === "colossus" ? 0.1 : 1) : 0; (G.up ||= new Set()).add(e); },
-    mark(fx, o, snd = "slash") { if (snd) SND.play(snd); t.flash = 0.08; t.hurtT = 0.4; t.sq = 0.8; B.hs = Math.max(B.hs || 0, 0.04 / B.speed); addFx({ k: fx, x: t.x, y: ty - (t.hop || 0), dir: u.facing, dur: 0.36, ...o }); } };
+    mark(fx, o, snd = "cut") { if (snd) thud(snd, t); t.flash = 0.08; t.hurtT = 0.4; t.sq = 0.8; B.hs = Math.max(B.hs || 0, 0.04 / B.speed); addFx({ k: fx, x: t.x, y: ty - (t.hop || 0), dir: u.facing, dur: 0.36, ...o }); } };
   C.run(u, t, k); G.pz = k.pz; u.fade = k.fade;
   if (k.at(HIT)) { if (G.deal) G.deal(); else { strike(u); t.kb = C.kb; } B.hs = Math.max(B.hs || 0, 0.11 / B.speed); B.shake = Math.max(B.shake, 0.2); }
   // the target hangs in the air between the hits; the heavy ones only shake
@@ -882,11 +894,11 @@ function updUnit(u, dt) {
   if (u.lag === undefined || u.hp >= u.lag) { u.lag = u.hp; u.lagT = 0; } else if ((u.lagT += dt) > 0.35) u.lag = Math.max(u.hp, u.lag - u.maxHp * 0.9 * dt);
   if (u.hp <= 0) {   // dissolve upward into motes of its element
     if (dt > 0 && u.deadT < 0.55) for (let i = 0; i < 2; i++) B.parts.push({ x: u.x + (Math.random() - 0.5) * 26 * usc(u), y: u.y - Math.random() * 64 * usc(u), vx: (Math.random() - 0.5) * 24, vy: -30 - Math.random() * 50, life: 0.8, t: 0, color: ELEM[ELEM_OF[u.kind]]?.col || "#e8e8f0", r: 1 + Math.random() * 1.8, g: -40 });
-    u.deadT += dt; if (u.lunge?.cut) { settle(u); u.lunge = null; } return;   // killed by its own hit coming back
+    const d0 = u.deadT; u.deadT += dt; if (d0 < 0.2 && u.deadT >= 0.2) SND.play(u.kind === "colossus" || u.kind === "titan" ? "quake" : "fall"); if (u.lunge?.cut) { settle(u); u.lunge = null; } return;   // killed by its own hit coming back
   }
   if (u.flash > 0) u.flash -= dt;
   if (u.kb > 0) u.kb -= dt * 4;
-  if (u.anim >= 0 && !u.lunge?.cut) { const pr = u.anim; u.anim += dt / 0.45; if (pr < 0.5 && u.anim >= 0.5) strike(u); if (u.anim >= 1) u.anim = -1; }
+  if (u.anim >= 0 && !u.lunge?.cut) { const pr = u.anim; u.anim += dt / 0.45; if (pr < 0.38 && u.anim >= 0.38 && u.lunge && !BLOW[u.kind]) SND.play("swing"); if (pr < 0.5 && u.anim >= 0.5) strike(u); if (u.anim >= 1) u.anim = -1; }
   if (u.lunge?.cut) combo(u, dt);
   else if (u.lunge) {
     // wind up (step back and crouch), dash in leaving afterimages, hold for the hit, hop home
@@ -922,7 +934,7 @@ function updateBattle(dt) {
   B.projs = B.projs.filter(p => {
     const tg = p.tg; if (!tg || tg.hp <= 0) return false;
     const tx = tg.x, ty = tg.y - 34 * usc(tg), dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
-    if (d < 12 || d <= p.speed * dt) { if (p.fn) p.fn(); else if (p.src) { dmg(p.src, tg, p.amt); onHit(p.src, tg); const h = SHOT_HIT[p.kind]; if (h) addFx({ k: h[0], x: tx, y: ty, dur: h[1], col: h[2], a: Math.atan2(dy, dx) }); } return false; }
+    if (d < 12 || d <= p.speed * dt) { if (p.fn) p.fn(); else if (p.src) { dmg(p.src, tg, p.amt); onHit(p.src, tg); const h = SHOT_HIT[p.kind]; thud(p.kind === "fire" ? "boom" : p.kind === "ice" ? "shatter" : p.kind === "light" ? "chime" : "cut", tg, 0.8); if (h) addFx({ k: h[0], x: tx, y: ty, dur: h[1], col: h[2], a: Math.atan2(dy, dx) }); } return false; }
     const sp = p.speed * dt; p.x += dx / d * sp; p.y += dy / d * sp; p.t = (p.t || 0) + dt; return true;
   });
   B.fx = B.fx.filter(f => (f.t += dt) < f.dur);

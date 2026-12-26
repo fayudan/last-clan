@@ -52,21 +52,24 @@ const SND = (() => {
     summon: () => { noise(1.2, { vol: 0.25, freq: 200, sweep: 20 }); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.5, { type: "triangle", vol: 0.08, t: 0.6 + i * 0.09 })); },
   };
   // recorded sounds: sfx/<name>-<take>.m4a; the takes alternate so a fight does not repeat one sound
-  const TAKES = { slash: [1, 3, 4], hit: [1, 2, 3], shoot: [1, 2, 3, 4], fire: [1, 2, 3, 4], ice: [1, 2, 3, 4], bolt: [1, 2, 3, 4], heal: [1, 2, 3, 4], taiko: [1, 2, 3, 4], skill: [1, 2, 3, 4],
+  const TAKES = { swing: [1, 2, 3, 4], cut: [1, 2, 3, 4], clang: [1, 2, 3, 4], sheath: [1, 2, 3], kunai: [1, 2, 3, 4], thunder: [1, 2, 3], zap: [1, 2, 3, 4], flame: [1, 2, 3, 4], boom: [1, 2, 3], jet: [1, 2, 3], frost: [1, 2, 3, 4], shatter: [1, 2, 3, 4],
+    punch: [1, 2, 3], shield: [1, 2, 3, 4], quake: [1, 2, 3, 4], fall: [1, 2, 3, 4], wind: [1, 2, 3], bow: [1, 2, 3], bite: [1, 2, 3], chime: [1, 2, 3], heal: [1, 2, 3, 4], taiko: [1, 2, 3, 4], skill: [1, 2, 3, 4],
     ult: [1, 2, 3, 4], win: [1, 2, 3, 4], lose: [1, 2, 3, 4], stamp: [1, 2, 3, 4], brush: [1, 2, 3, 4],
     click: [1, 4], coin: [1, 2, 3, 4], build: [1, 2, 3, 4], star: [1, 2, 3, 4], summon: [1, 2, 3, 4] }, REC = {}, used = {};
+  // the coded sound that stands in while a recording is missing
+  const LIKE = { swing: "slash", cut: "slash", clang: "hit", sheath: "slash", kunai: "shoot", thunder: "bolt", zap: "bolt", flame: "fire", boom: "fire", jet: "fire", frost: "ice", shatter: "ice", punch: "hit", shield: "hit", quake: "taiko", fall: "hit", wind: "slash", bow: "shoot", bite: "hit", chime: "heal" };
   function loadFx() {
     for (const n in TAKES) for (const i of TAKES[n]) fetch(`sfx/${n}-${i}.m4a`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => ac.decodeAudioData(a)).then(b => (REC[n] ||= []).push(b)).catch(() => {});
   }
-  function playRec(name) {
+  function playRec(name, v) {
     const l = REC[name]; let i = Math.floor(Math.random() * l.length); if (l.length > 1 && l[i] === used[name]) i = (i + 1) % l.length;
     const s = ac.createBufferSource(); s.buffer = used[name] = l[i]; if (name !== "win" && name !== "lose") s.playbackRate.value = 0.95 + Math.random() * 0.1;
-    s.connect(sfxBus); s.start();
+    const g = ac.createGain(); g.gain.value = v; s.connect(g); g.connect(sfxBus); s.start();
   }
-  function play(name) {
+  function play(name, v = 1) {   // v: 0 to 1, for sounds under another one
     if (!ac || !opts().sfx || ac.state !== "running") return;
     const now = performance.now(); if (now - (last[name] || 0) < 45) return; last[name] = now;
-    try { REC[name] ? playRec(name) : FX[name] && FX[name](); } catch {}
+    try { const f = FX[name] || FX[LIKE[name]]; REC[name] ? playRec(name, v) : f && f(); } catch {}
   }
 
   // ---- music: every place has its own pieces. They take turns with a soft crossfade, so nothing loops in your ear.
