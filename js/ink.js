@@ -222,6 +222,6 @@ const INKSCENE = (() => {
     box.onclick = () => { SND.hush(); end(); }; stop = play(box, who, name, end, kind); const mine = box; open(kind).then(() => { if (box !== mine) drop(kind); }, () => { if (box === mine) end(); });
     return true;
   }
-  const tools = { C, rnd, out, brush, rays, drops, title, mark, jag, disc, col: kind => K[kind].col || C.red };   // shared with js/summon.js
+  const tools = { C, rnd, out, brush, rays, drops, title, mark, jag, disc, say: SAY, col: kind => K[kind].col || C.red };   // shared with js/summon.js
   return { load, ult, prep, open, shot, leave, ready, tools, get on() { return !!box; } };
 })();
