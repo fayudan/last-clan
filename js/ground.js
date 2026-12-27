@@ -6,7 +6,7 @@
 const GROUND = (() => {
   const TAU = Math.PI * 2, LEN = .34, SHEAR = .42;   // how long and how slanted the thrown shadow is
   const TONE = { waste: ["58,26,12", "214,168,104"], valley: ["12,32,22", "124,138,100"], snow: ["34,48,92", "232,236,248"], ash: ["10,6,12", "84,76,80"], arena: ["44,28,40", "206,196,186"] };   // shadow, earth
-  const tone = () => TONE[B.mode === "arena" || B.mode === "pvp" ? "arena" : regionOf(campOf(B.stage || 1)).key] || TONE.waste;
+  const tone = () => TONE[inArena() ? "arena" : B.raid ? "ash" : regionOf(campOf(B.stage || 1)).key] || TONE.waste;
   const shapes = new Map(), dust = [], seen = new WeakMap();
   // which drawing is on screen, and where it touches the floor
   function look(u) {

@@ -20,7 +20,7 @@ const CHEER = (() => {
   let bits = [], shake = 0;
   // who celebrates: the winners' heroes, the hardest hitter first, the others from near to far
   function start() {
-    const side = B.win ? "p" : B.mode === "pvp" && !B.left ? "e" : ""; bits = []; shake = 0;
+    const side = B.win || B.raid && !B.left ? "p" : B.mode === "pvp" && !B.left ? "e" : ""; bits = []; shake = 0;
     const who = B.units.filter(u => u.side === side && u.isHero && u.hp > 0 && MOVES[u.kind]); if (!who.length) return B.cheer = { who };
     const mvp = who.reduce((a, u) => (u.dealt || 0) > (a.dealt || 0) ? u : a); who.sort((a, b) => Math.hypot(a.hx - mvp.hx, a.hy - mvp.hy) - Math.hypot(b.hx - mvp.hx, b.hy - mvp.hy));
     const rate = B.speed > 1 ? 1.45 : 1; B.endAt = (calm.matches ? 1.1 : 2.75 / rate);   // faster for players who run the fights fast

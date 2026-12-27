@@ -616,3 +616,9 @@
 .rival .rh { display: flex; gap: 4px; margin-top: 8px; } .rival .rh span { position: relative; } .rival .rh small { position: absolute; right: 0; bottom: 0; padding: 0 4px; border-radius: 6px 0 6px 0; background: #10173ae6; font-size: 11px; font-weight: 700; line-height: 16px; } .rival.done { opacity: .55; }
 .flog { list-style: none; margin: 0; padding: 0; } .flog li { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--edge); } .flog .w { flex: none; width: 44px; font-weight: 700; font-size: 13px; color: #ff9a8f; } .flog .won .w { color: #8dffa8; } .flog .grow b { display: block; font-size: 14px; } .flog .grow small { font-size: 12px; color: var(--t2); } .flog .d { font-weight: 700; font-size: 14px; } .flog .b { min-height: 44px; padding: 8px 12px; font-size: 13px; }
 #sheetBox .fgrid ~ .b.full.aback { position: static; } .aback { margin-top: 16px; }
+
+/* clan and its boss */
+.wbh.oro { background: linear-gradient(90deg, #182046d9 10%, #18204610), url(../art/bg-ash.jpg) center 70% / cover; } .wbh.oro > img { height: 190px; right: -56px; bottom: -4px; transform: scaleX(-1); }
+.clhp { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 0 12px; font-size: 13px; color: var(--t2); } .clhp .bar { flex: 1 0 100%; height: 16px; } .clhp b { color: var(--t1); } .clhp .fill { background: linear-gradient(#ff6a55, #c4232f); }
+.cltwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 16px; } .clget { margin: 12px 0; }
+.clmem li { min-height: 52px; } .clmem span small { display: block; font-size: 12px; color: var(--t2); } .clmem .x2 { width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: var(--t2); font-size: 14px; }

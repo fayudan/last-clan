@@ -59,7 +59,7 @@ const ART = (() => {
                cape: "#6a2aaa", weapon: "katana", sparks: true, w: 18 },
   };
   PAL.kagari.ranged = true; PAL.hotaru.ranged = true; PAL.shiden.ranged = true;
-  const SCALE = { miku: 1.12, colossus: 2.2, goro: 1.2, toxic: 1.15, warlord: 1.3, violet: 1.25, iwao: 1.2, boss: 1.45, troop: 0.75, troopGun: 0.75, troopShield: 0.8, robot: 1.15, oni: 1.35, mirror: 1.2, titan: 1.7, emperor: 1.5 };
+  const SCALE = { miku: 1.12, colossus: 2.2, goro: 1.2, toxic: 1.15, warlord: 1.3, violet: 1.25, iwao: 1.2, boss: 1.45, troop: 0.75, troopGun: 0.75, troopShield: 0.8, robot: 1.15, oni: 1.35, mirror: 1.2, titan: 1.7, emperor: 1.5, orochi: 1.62 };
 
   function weapon(c, P, L, s) {
     const k = P.weapon;
@@ -232,8 +232,8 @@ const ART = (() => {
   // painted art (art/<id>.png, feet at the bottom): [where the feet sit across the image, drawn height]
   const SPRITE = { miku: [0.52, 70], kagari: [0.38, 70], iwao: [0.35, 70], hotaru: [0.44, 70], shiden: [0.38, 70], renji: [0.65, 70], yuki: [0.56, 70], goro: [0.43, 70],
     raider: [0.37, 70], dog: [0.55, 54], robot: [0.47, 68], sniper: [0.41, 84], boss: [0.47, 70], toxic: [0.45, 70],
-    shade: [0.43, 70], warlord: [0.42, 64], violet: [0.32, 60], colossus: [0.53, 70], fang: [0.26, 70], oni: [0.44, 70], mirror: [0.5, 70], emperor: [0.35, 70], frost: [0.41, 70], ash: [0.5, 70] }, IMG = {};
-  const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, renji: 1, yuki: 1, goro: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: 1, raider: 1, dog: 1, robot: 1, sniper: 1, toxic: 1, shade: 1, oni: 1, mirror: 1, emperor: 1, frost: 1, ash: 1 };
+    shade: [0.43, 70], warlord: [0.42, 64], violet: [0.32, 60], colossus: [0.53, 70], fang: [0.26, 70], oni: [0.44, 70], mirror: [0.5, 70], emperor: [0.35, 70], orochi: [0.44, 70], frost: [0.41, 70], ash: [0.5, 70] }, IMG = {};
+  const FACE = { miku: 1, kagari: 1, iwao: 1, hotaru: 1, shiden: 1, renji: 1, yuki: 1, goro: 1, boss: 1, warlord: 1, violet: 1, colossus: 1, fang: 1, raider: 1, dog: 1, robot: 1, sniper: 1, toxic: 1, shade: 1, oni: 1, mirror: 1, emperor: 1, orochi: 1, frost: 1, ash: 1 };
   const BG = {}; for (const k of ["waste", "valley", "snow", "ash", "arena"]) { BG[k] = new Image(); BG[k].src = `art/bg-${k}.jpg`; }
   const BIMG = {}; for (const k of ["hq", "scrap", "food", "reactor", "barracks", "dojo", "lab"]) { BIMG[k] = new Image(); BIMG[k].src = `art/b-${k}.webp`; }
   // chibi heroes for the village (art/c-<id>): waddle walk, gentle idle breathing
@@ -262,6 +262,7 @@ const ART = (() => {
       glide: [0.5, 0.74], twirl: [0.48, 1.08], aim: [0.55, 1.15], cast: [0.55, 0.93] },
     goro:   { atk: [0.46, 0.88], hurt: [0.5, 0.91],  ult: [0.47, 0.92], win: [0.51, 1],
       jab: [0.44, 0.98], upper: [0.5, 1.43], wind: [0.5, 0.84], rocket: [0.42, 0.95] },
+    orochi: { atk: [0.355, 0.983], hurt: [0.454, 1.006] },
   }, PIMG = {};
   for (const k in POSE) { PIMG[k] = {}; for (const p in POSE[k]) { PIMG[k][p] = new Image(); PIMG[k][p].src = `art/${k}-${p}.webp`; } }
   function sprite(c, kind, s) {

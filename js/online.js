@@ -162,7 +162,7 @@ const ONLINE = (() => {
     const again = () => { if (over || game && B !== game) return; if (++tries > 25) { if (game) over = { win: "none", why: "lost" }; else { unpanel(); toast("The connection was lost. Try again"); } return; } setTimeout(connect, 1500); };
     const connect = () => {
       heard = performance.now(); ws = new WebSocket(`${SERVER.replace("http", "ws")}/match/${room}`); ws.onopen = () => ws.send(JSON.stringify({ ticket }));
-      ws.onmessage = e => { const m = JSON.parse(e.data); tries = 0; heard = performance.now(); if (m.t === "start") begin(m); else if (m.t === "turn") { q.push(m); busy = false; } else if (m.t === "bad") { busy = false; if (game && B === game && !q.length && !next) turn(game.net.last); } else if (m.t === "end") { over = m; ws.onclose = null; if (!game) { unpanel(); toast("The fight ended while you were away. See History"); } } };
+      ws.onmessage = e => { const m = JSON.parse(e.data); tries = 0; heard = performance.now(); if (m.t === "start") begin(m); else if (m.t === "turn") { q.push(m); busy = false; } else if (m.t === "bad") { busy = false; if (game && B === game && !q.length && !next) turn(game.net.last); } else if (m.t === "end") { over = m; ws.onclose = null; if (!game) { unpanel(); toast(m.raid ? "The fight ended while you were away. The damage counts" : "The fight ended while you were away. See History"); } } };
       ws.onclose = again;
     };
     // puts the server's truth on the field: the phone and the referee agree after every move
@@ -178,9 +178,9 @@ const ONLINE = (() => {
     function begin(m) {
       foe = m.foe; n = m.n; q = []; next = null; busy = false;
       if (!game) {
-        unpanel(); closeSheet(); if (!initBattle(esc(foe.name), "pvp")) return ws.close(); game = B;
+        unpanel(); closeSheet(); if (!initBattle(m.raid ? `Orochi Lv ${m.raid.lv}` : esc(foe.name), "pvp")) return ws.close(); game = B; if (m.raid) { B.raid = m.raid; B.maxRounds = RAID.rounds; }
         B.net = { step, send, quit, skip, cur: null, info, hit: (t, d) => { const i = hits.findIndex(h => h[0] === U.indexOf(t)); if (i < 0) return [d, false]; const h = hits.splice(i, 1)[0]; return [h[1], !!h[2]]; }, pick: t => U[picks.shift()] || t };
-        U = m.units.map(x => { const u = unitAt(x.kind, x.side, x.hp, 1, x.cell, { isHero: true, spd: x.spd, kiMul: x.kiMul, healMul: x.healMul, rel: x.rel, rv: x.rv, sty: x.sty, set: x.set }); B.units.push(u); return u; });
+        U = m.units.map(x => { const u = unitAt(x.kind, x.side, x.hp, 1, x.cell, { isHero: !x.boss, boss: x.boss, spd: x.spd, kiMul: x.kiMul, healMul: x.healMul, rel: x.rel, rv: x.rv, sty: x.sty, set: x.set }); B.units.push(u); return u; });
         openBattleUI(); U.forEach((u, i) => { u.tMax = m.units[i].tMax; });
       } else if (B !== game) return ws.close();
       B.timers = []; B.projs = []; B.wait = 0; B.aim = null; show(m.s);
@@ -191,9 +191,9 @@ const ONLINE = (() => {
       if (q.length) {
         const m = q.shift(); n = m.n; B.cur = B.aim = null;
         const u = U[m.u], t = U[m.x]; hits = m.hits; picks = m.picks; next = m.s; B.phase = u.side; u.energy = Math.max(u.energy, m.k === "ult" ? 100 : 0);
-        if (m.k === "act") act(u, t); else if (m.k === "skill") castSkill(u); else castUlt(u, t); return;
+        if (m.k === "act") act(u, t); else if (m.k === "big") bossMove(u); else if (m.k === "skill") castSkill(u); else castUlt(u, t); return;
       }
-      if (over) { if (over.s) { show(over.s); B.cur = null; } B.over = true; B.win = over.win === "you"; B.left = over.win === "none"; B.endT = 0; B.net.end = over; B.cur = null; SND.play(B.win ? "win" : "lose"); return; }
+      if (over) { if (over.s) { show(over.s); B.cur = null; } B.over = true; B.win = over.win === "you"; B.left = over.win === "none"; B.endT = 0; B.net.end = over; B.cur = null; SND.play(B.win || B.raid ? "win" : "lose"); return; }
       if (B.auto && B.cur && !busy) send("auto", B.cur);
     }
     function send(k, u, t) { if (busy || over || ws.readyState !== 1) return; busy = true; B.cur = null; ws.send(JSON.stringify({ n, k, u: U.indexOf(u), t: t ? U.indexOf(t) : -1 })); }
@@ -225,5 +225,5 @@ const ONLINE = (() => {
   // after the tutorial: asks to keep the code, again every three days until it is kept
   function remind() { if (!acc || S.codeKept || window.desktop || inTest() || TUTOR.on() || S.stage < 6 || ST || !$("sheet").hidden || Date.parse(dayKey()) - Date.parse(S.codeAsk) < 3 * 864e5) return; ACT.keepsafe(); }
   boot();
-  return { remind, loaded, remove, start, html, open() { sel = null; view = ""; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
+  return { net: { post, esc, push, panel, unpanel, play, down }, remind, loaded, remove, start, html, open() { sel = null; view = ""; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
 })();

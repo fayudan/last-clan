@@ -69,7 +69,7 @@ const HUD = (() => {
     c.shadowBlur = 0; c.fillStyle = "#101635e6"; c.beginPath(); c.roundRect(x - 2, y - 2, w + 4, 20, 5); c.fill();
     const part = (v, col) => { if (v <= 0) return; c.fillStyle = col; c.beginPath(); c.roundRect(x, y, Math.max(6, w * Math.min(1, v)), 11, 3); c.fill(); };
     const g = c.createLinearGradient(0, y, 0, y + 11); g.addColorStop(0, "#ff6a55"); g.addColorStop(1, "#c4232f"); part(u.lag / u.maxHp, "#fff4d8"); part(u.hp / u.maxHp, g);
-    if (!u.enraged && u.boss) { c.fillStyle = "#101635b0"; c.fillRect(x + w / 2 - 1, y, 2, 11); }   // half HP: it enrages here
+    if (!u.enraged && u.boss && u.kind !== "orochi") { c.fillStyle = "#101635b0"; c.fillRect(x + w / 2 - 1, y, 2, 11); }   // half HP: it enrages here
     if (u.tMax) { const p = w / u.tMax; for (let i = 0; i < u.tMax; i++) { c.fillStyle = i < u.tough ? "#e8f4ff" : "#ffffff26"; c.fillRect(x + i * p + 1, y + 13, p - 2, 3); } }
     c.font = `800 10px ${F}`; c.textAlign = "right"; c.lineWidth = 2.5; c.strokeStyle = "#4a0c16"; const t = Math.ceil(u.hp / u.maxHp * 100) + "%"; c.strokeText(t, x + w - 5, y + 9.2); c.fillStyle = "#fff"; c.fillText(t, x + w - 5, y + 9.2);
     c.restore();

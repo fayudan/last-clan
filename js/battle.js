@@ -30,7 +30,7 @@ const BEATS = { sword: "gun", gun: "shield", shield: "sword" };
 const ELEM = { fire: { name: "Fire", col: "#ff8a4a" }, ice: { name: "Ice", col: "#7ad8ff" }, wind: { name: "Wind", col: "#8dffa8" }, light: { name: "Light", col: "#ffe27a" }, shadow: { name: "Shadow", col: "#c09aff" }, steel: { name: "Steel", col: "#c4ccd8" } };
 const ELEM_OF = { miku: "shadow", kagari: "fire", iwao: "steel", hotaru: "light", shiden: "shadow", renji: "wind", yuki: "ice", goro: "steel",
   raider: "fire", dog: "wind", robot: "steel", sniper: "ice", boss: "fire", toxic: "wind", shade: "shadow", warlord: "shadow", violet: "shadow", colossus: "steel",
-  frost: "ice", ash: "fire", oni: "ice", mirror: "shadow", titan: "steel", emperor: "fire" };
+  frost: "ice", ash: "fire", oni: "ice", mirror: "shadow", titan: "steel", emperor: "fire", orochi: "fire" };
 const ELEM_BEATS = { fire: ["ice"], ice: ["wind"], wind: ["fire"], light: ["shadow"], shadow: ["light"], steel: [] };
 const elemMul = (a, b) => { const x = ELEM_OF[a], y = ELEM_OF[b]; return !x || !y ? 1 : ELEM_BEATS[x].includes(y) ? 1.3 : ELEM_BEATS[y].includes(x) ? 0.8 : 1; };
 const elTag = k => ELEM_OF[k] ? `<span class="el" style="--c:${ELEM[ELEM_OF[k]].col}">${ELEM[ELEM_OF[k]].name}</span>` : "";
@@ -39,10 +39,10 @@ const isTroop = u => u.kind.startsWith("troop");
 // speed decides who acts next: 100 = once per round, faster units get extra turns over a fight
 const SPD = { miku: 115, kagari: 104, iwao: 86, hotaru: 98, shiden: 124, renji: 120, yuki: 108, goro: 90,
   raider: 102, dog: 122, robot: 82, sniper: 94, boss: 100, toxic: 92, shade: 112, warlord: 100, violet: 110, colossus: 100,
-  frost: 104, ash: 92, oni: 98, mirror: 115, titan: 84, emperor: 104 };
+  frost: 104, ash: 92, oni: 98, mirror: 115, titan: 84, emperor: 104, orochi: 130 };
 // enemy toughness: every hit chips 1 (2 with a weak element); at 0 the enemy is Broken: skips its next turn and takes +50% damage
 // (simulated: with these values camp win rates stay close to the old engine)
-const TOUGH = u => u.kind === "colossus" ? 16 : u.kind === "titan" ? 12 : u.boss ? 8 : u.isHero ? 5 : 4;
+const TOUGH = u => u.kind === "colossus" || u.kind === "orochi" ? 16 : u.kind === "titan" ? 12 : u.boss ? 8 : u.isHero ? 5 : 4;
 
 function makeUnit(kind, side, hp, atk, x, y, extra = {}) {
   return Object.assign({ kind, side, hp, maxHp: hp, atk, x, y, ...COMBAT[kind], range: COMBAT[kind].range * BS, cd: Math.random() * 0.6, anim: -1, facing: side === "p" ? 1 : -1, energy: 0, spd: SPD[kind] || 100, av: 0,
@@ -57,7 +57,7 @@ const findHero = (id, side) => B.units.find(x => x.kind === id && x.isHero && x.
 
 // ---- 3x3 grid per side. cell = col * 3 + row, col 0 = back, col 2 = front ----
 const FRONT_FIRST = [7, 6, 8, 3, 5, 4, 1, 0, 2], BACK_FIRST = [1, 0, 2, 4, 3, 5, 7, 6, 8];
-const WIDE = ["boss", "warlord", "violet", "oni", "mirror", "titan", "emperor"];
+const WIDE = ["boss", "warlord", "violet", "oni", "mirror", "titan", "emperor", "orochi"];
 const isRanged = k => COMBAT[k].range > 60;
 const colOf = cell => Math.floor(cell / 3);
 function cellXY(side, cell) {
@@ -89,7 +89,7 @@ function troopBonus(t, own) {
 const pct = v => `+${Math.round(v * 100)}%`;
 function unitAt(kind, side, hp, atk, cell, extra = {}) {
   let [x, y] = cellXY(side, cell);
-  if (side === "e" && WIDE.includes(kind)) x = Math.min(B.W - 64, Math.max(x, B.W / 2 - 16 + ART.ahead(extra.art || kind) * (ART.SCALE[kind] || 1) * BS));   // wide bosses keep to their own half
+  if (side === "e" && WIDE.includes(kind)) x = Math.min(B.W - (kind === "orochi" ? 80 : 64), Math.max(x, B.W / 2 - 16 + ART.ahead(extra.art || kind) * (ART.SCALE[kind] || 1) * BS));   // wide bosses keep to their own half
   return makeUnit(kind, side, hp, atk, x, y, Object.assign({ cell, hx: x, hy: y }, extra));
 }
 function addHeroes(side, list, statsOf, cells, bonus = { atk: 0, hp: 0, ki: 0 }) {
@@ -104,6 +104,7 @@ function addHeroes(side, list, statsOf, cells, bonus = { atk: 0, hp: 0, ki: 0 })
   });
 }
 
+const inArena = () => B.mode === "arena" || B.mode === "pvp" && !B.raid;   // B.raid: the clan boss, played on the server like an Arena fight
 function initBattle(title, mode) {
   if (!$("battle").hidden) return false;
   B = { title, mode, units: [], projs: [], fx: [], parts: [], texts: [], timers: [], time: 0, shake: 0, speed: 1, auto: false, over: false, endT: 0,
@@ -123,12 +124,12 @@ function openBattleUI() {
   SND.loadVoices(B.units.filter(u => u.isHero).map(u => u.kind));
   if (typeof INKSCENE !== "undefined" && S.opts.scenes !== false) INKSCENE.load(B.units.filter(u => u.isHero).map(u => u.kind));
   if (typeof FINALE !== "undefined") FINALE.load(B.units.filter(u => u.isHero && u.side === "p").map(u => u.kind));
-  $("bresult").hidden = true; $("battle").hidden = false; placeOrder(); SND.music(B.mode === "arena" || B.mode === "pvp" ? "arena" : B.units.some(u => u.side === "e" && (u.boss || u.kind === "colossus")) ? "boss" : "battle"); SND.play("taiko");
-  floatText(B.W / 2, B.H * 0.32, B.mode === "arena" || B.mode === "pvp" ? "Arena" : "Fight", "#ffd76a", isPC() ? 48 : 40);
+  $("bresult").hidden = true; $("battle").hidden = false; placeOrder(); SND.music(inArena() ? "arena" : B.units.some(u => u.side === "e" && (u.boss || u.kind === "colossus")) ? "boss" : "battle"); SND.play("taiko");
+  floatText(B.W / 2, B.H * 0.32, inArena() ? "Arena" : "Fight", "#ffd76a", isPC() ? 48 : 40);
   for (const u of B.units) faceImg(u.art || u.kind);   // the turn order needs them at once
   B.clock = 0; B.roundAt = 100;
   // first turns come at half a cycle; ties go to our side, then the front column
-  for (const u of B.units) { u.av = 5000 / u.spd + (u.side === "e" ? 0.3 : 0) + (8 - u.cell) * 0.01; if (u.set && u.set.gale > 2) u.av *= 0.4; if (u.side === "e" || B.mode === "pvp") u.tough = u.tMax = TOUGH(u); }
+  for (const u of B.units) { u.av = 5000 / u.spd + (u.side === "e" ? 0.3 : 0) + (8 - u.cell) * 0.01; if (u.set && u.set.gale > 2) u.av *= 0.4; if (u.side === "e" || B.mode === "pvp" && !B.raid) u.tough = u.tMax = TOUGH(u); }
   newRound();
 }
 
@@ -269,7 +270,7 @@ bc.addEventListener("pointerup", e => {
 });
 $("bspeed").onclick = () => { if (!B) return; B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 3 : 1; $("bspeed").textContent = `x${B.speed}`; S.opts.speed = B.speed; };
 $("bauto").onclick = () => { if (!B) return; B.auto = !B.auto; S.opts.auto = B.auto; $("bauto").classList.toggle("on", B.auto); };
-const pause = on => { if (!B || B.over) return; B.paused = on; $("bpause").hidden = !on; $("bskip").hidden = !B.net; };
+const pause = on => { if (!B || B.over) return; B.paused = on; $("bpause").hidden = !on; $("bskip").hidden = !B.net; $("bnote").textContent = B.raid ? "If you leave, the damage so far still counts" : "Leaving counts as a defeat"; };
 $("bstop").onclick = () => pause(true); $("bgo").onclick = () => pause(false); $("bskip").onclick = () => { if (!B || B.over || !B.net) return; pause(false); B.net.skip(); };
 // leaving counts as a defeat (the weekly boss keeps the damage dealt)
 $("bquit").onclick = () => { if (!B || B.over) return; pause(false); if (B.net) return B.net.quit(); B.over = true; B.win = false; B.left = true; endBattle(false); };
@@ -366,7 +367,7 @@ function onHit(src, t) {
   if (src.kind === "toxic") { t.poison = 2; t.pStack = Math.min(3, (t.pStack || 0) + 1); t.pDmg = Math.max(t.pDmg || 0, src.atk * 0.15); }
   if (src.kind === "shade" && t.isHero && Math.random() < 0.25) { t.silence = 2; floatText(t.x, t.y - 90 * usc(t), "Silenced", "#c09aff", 13); }
   if (src.kind === "frost" && t.isHero && Math.random() < 0.25) { pushTurn(t, 20); floatText(t.x, t.y - 90 * usc(t), "Slowed", "#7ad8ff", 13); }
-  if (src.kind === "ash") burnOn(t, src.atk * 0.08, 1);
+  if (src.kind === "ash" || src.kind === "orochi") burnOn(t, src.atk * 0.08, 1);
 }
 const burnOn = (t, dps, s, by) => { if (t.hp > 0) { t.burnBy = by; t.burn = Math.max(t.burn, s); t.burnDps = Math.max(t.burnDps, dps * (by && by.burnUp || 1)); } };
 const lowestRatio = list => list.reduce((a, b) => (a.hp / a.maxHp <= b.hp / b.maxHp ? a : b), list[0]);
@@ -495,9 +496,9 @@ function pickTarget(u) {
 const MELEE = { miku: { k: "cut", col: "#ffc93c", core: "#140d1c", a: -0.6 }, renji: { k: "cut", col: "#58c4ee", a: 0.4 }, iwao: { k: "bash", col: "#3fe0d0" }, goro: { k: "bash", col: "#ff9a3a" }, robot: { k: "cut", col: "#ffb02e" }, colossus: { k: "bash", col: "#ff6a3a" }, dog: { k: "cut", col: "#b46aff", a: 0.8, s: 0.8 }, toxic: { k: "bash", col: "#7ddc3a" }, warlord: { k: "cut", col: "#5fc03a", s: 1.3 }, violet: { k: "cut", col: "#a24aff", s: 1.15 }, boss: { k: "cut", col: "#ff3a3a", s: 1.35 },
   frost: { k: "cut", col: "#7ad8ff" }, ash: { k: "cut", col: "#ff8a3a" }, oni: { k: "cut", col: "#7ad8ff", s: 1.35 }, mirror: { k: "cut", col: "#ff3a4a", core: "#140d1c", s: 1.2 }, titan: { k: "bash", col: "#ff6a3a" }, emperor: { k: "cut", col: "#ff8a3a", s: 1.4 } };
 // what a blow sounds like: a blade rings on armor and cuts everything else
-const ARMOR = new Set(["robot", "boss", "warlord", "ash", "oni", "emperor", "colossus", "titan", "iwao", "troopShield"]);
+const ARMOR = new Set(["robot", "boss", "warlord", "ash", "oni", "emperor", "colossus", "titan", "orochi", "iwao", "troopShield"]);
 const BLOW = { dog: "bite", toxic: "punch", colossus: "quake", titan: "quake", iwao: "shield", goro: "punch", troopShield: "shield" }, SHOT_SND = { fire: "flame", light: "chime", bullet: "bow" };   // everyone else has a blade, or throws one
-const BIG_SND = { violet: "zap", oni: "shatter", titan: "quake", warlord: "flame", emperor: "flame" };
+const BIG_SND = { violet: "zap", oni: "shatter", titan: "quake", warlord: "flame", emperor: "flame", orochi: "boom" };
 const thud = (snd, t, v) => SND.play(snd === "cut" && ARMOR.has(t.kind) ? "clang" : snd, v);
 const meleeFx = (u, t) => addFx({ ...(MELEE[u.kind] || { k: "cut", col: "#ff6a4a" }), x: t.x, y: t.y - 36 * usc(t), dir: u.facing, dur: 0.34 });
 const SHOT_HIT = { fire: ["fireBoom", 0.45], ice: ["iceBreak", 0.4], light: ["lightPop", 0.4], kunai: ["spark", 0.28, "#b07aff"], bullet: ["spark", 0.25, "#9adfff"] };
@@ -505,7 +506,7 @@ function strike(u) {
   const t = u.strikeT; if (!t || t.hp <= 0) return;
   if (u.isHero) u.energy = Math.min(100, u.energy + 25 * u.kiMul);
   if (u.proj && !u.lunge?.cut) SND.play(SHOT_SND[u.proj] || "kunai"); else thud(u.lunge?.cut ? COMBO[u.kind].snd : BLOW[u.kind] || "cut", t);
-  if (u.proj && !u.lunge?.cut) B.projs.push({ kind: u.proj, x: u.x + u.facing * 14, y: u.y - 44 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : u.proj === "kunai" ? 520 : 400, src: u, amt: u.atk });
+  if (u.proj && !u.lunge?.cut) B.projs.push({ kind: u.proj, x: u.x + u.facing * (u.kind === "orochi" ? 38 * usc(u) : 14), y: u.y - 44 * usc(u), tg: t, speed: u.proj === "bullet" ? 650 : u.proj === "kunai" ? 520 : 400, src: u, amt: u.atk });
   else { dmg(u, t, u.atk); onHit(u, t); t.kb = 1; t.kbDir = u.facing; if (!isTroop(u) && !u.lunge?.cut) meleeFx(u, t);
     if (u.rel === "renji") { u.cnt = (u.cnt || 0) + 1; if (u.cnt % 2 === 0 && t.hp > 0) after(0.18, () => { if (u.hp > 0 && t.hp > 0) { thud("cut", t); dmg(u, t, u.atk * u.rv); meleeFx(u, t); } }); } }
 }
@@ -518,7 +519,7 @@ function validTargets(u) {
   return fs.filter(f => colOf(f.cell) === front);
 }
 function aiTarget(u) {
-  const v = validTargets(u); let t = v.reduce((a, b) => (a.hp <= b.hp ? a : b), v[0]);
+  const v = validTargets(u); let t = u.kind === "orochi" ? rnd(v) : v.reduce((a, b) => (a.hp <= b.hp ? a : b), v[0]);
   const iwao = t && t.kind === "kagari" && findHero("iwao", t.side);   // Sworn Shield
   if (iwao && Math.random() < 0.5) t = iwao;
   return B.net ? B.net.pick(t) : t;
@@ -568,15 +569,17 @@ function turnStep() {
   act(u, aiTarget(u));
 }
 // camp bosses: enrage below half HP, warn one round ahead, then hit the whole team every 3rd round
-const BOSS_MOVE = { boss: "Crimson Massacre", warlord: "Venom Rain", violet: "Shadow Veil", oni: "Avalanche", mirror: "Black Reflection", titan: "Siege Stomp", emperor: "Rain of Ash" };
+const BOSS_MOVE = { boss: "Crimson Massacre", warlord: "Venom Rain", violet: "Shadow Veil", oni: "Avalanche", mirror: "Black Reflection", titan: "Siege Stomp", emperor: "Rain of Ash", orochi: "Eight Breaths" };
 function bossMove(u) {
-  if (!u.enraged && u.hp < u.maxHp / 2) { u.enraged = true; u.atk *= 1.35; castLabel(u, "Enraged!"); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff3a3a", r: 60 }); B.shake = 0.3; }
+  if (!u.enraged && u.kind !== "orochi" && u.hp < u.maxHp / 2) { u.enraged = true; u.atk *= 1.35; castLabel(u, "Enraged!"); addFx({ k: "ring", x: u.x, y: u.y, dur: 0.8, col: "#ff3a3a", r: 60 }); B.shake = 0.3; }
+  if (u.kind === "orochi" && u.bigRound !== B.round && B.round % 3 === 0) u.atk *= RAID.rage;   // the clan boss grows angrier with every big attack
   if (B.round % 3 === 2 && u.warned !== B.round) { u.warned = B.round; floatText(u.x, u.y - 100 * usc(u), "Charging a big attack...", "#ff8a8a", 13); }
   if (B.round % 3 !== 0 || u.bigRound === B.round) return false;
   u.bigRound = B.round; u.strikeT = null; u.anim = 0; u.facing = -1; B.shake = 0.45; B.wait = 1.2;
   castLabel(u, BOSS_MOVE[u.kind] || "Big attack"); SND.play(BIG_SND[u.kind] || "cut");
   for (const f of pSide()) {
     dmg(u, f, u.atk * 0.55, "#ff5a5a"); meleeFx(u, f);
+    if (u.kind === "orochi") { burnOn(f, u.atk * 0.12, 2); addFx({ k: "firePillar", x: f.x, y: f.y, s: 0.6 * usc(f), dur: 0.6 }); }
     if (u.kind === "warlord") { f.burn = 2; f.burnDps = u.atk * 0.12; }
     if (u.kind === "oni") pushTurn(f, 20);
     if (u.kind === "emperor") { burnOn(f, u.atk * 0.12, 2); f.silence = 2; }
@@ -908,7 +911,7 @@ function updUnit(u, dt) {
   if (u.lag === undefined || u.hp >= u.lag) { u.lag = u.hp; u.lagT = 0; } else if ((u.lagT += dt) > 0.35) u.lag = Math.max(u.hp, u.lag - u.maxHp * 0.9 * dt);
   if (u.hp <= 0) {   // dissolve upward into motes of its element
     if (dt > 0 && u.deadT < 0.55) for (let i = 0; i < 2; i++) B.parts.push({ x: u.x + (Math.random() - 0.5) * 26 * usc(u), y: u.y - Math.random() * 64 * usc(u), vx: (Math.random() - 0.5) * 24, vy: -30 - Math.random() * 50, life: 0.8, t: 0, color: ELEM[ELEM_OF[u.kind]]?.col || "#e8e8f0", r: 1 + Math.random() * 1.8, g: -40 });
-    const d0 = u.deadT; u.deadT += dt; if (d0 < 0.2 && u.deadT >= 0.2) { SND.play(u.kind === "colossus" || u.kind === "titan" ? "quake" : "fall"); if (u.isHero) SND.voice(u.kind, "die"); } if (u.lunge?.cut) { settle(u); u.lunge = null; } return;   // killed by its own hit coming back
+    const d0 = u.deadT; u.deadT += dt; if (d0 < 0.2 && u.deadT >= 0.2) { SND.play(["colossus", "titan", "orochi"].includes(u.kind) ? "quake" : "fall"); if (u.isHero) SND.voice(u.kind, "die"); } if (u.lunge?.cut) { settle(u); u.lunge = null; } return;   // killed by its own hit coming back
   }
   if (u.flash > 0) u.flash -= dt;
   if (u.kb > 0) u.kb -= dt * 4;
@@ -967,15 +970,15 @@ function updateBattle(dt) {
     el.classList.toggle("dead", u.hp <= 0);
     el.classList.toggle("cur", !!B.cur && B.cur === u);
   }
-  const sk = $("bskill"), su = B.cur && !B.auto && !B.over && !B.timers.length && B.wait <= 0 ? B.cur : null; sk.hidden = !su;
+  const sk = $("bskill"), su = B.cur && B.cur.isHero && !B.auto && !B.over && !B.timers.length && B.wait <= 0 ? B.cur : null; sk.hidden = !su;
   if (su) { const txt = `${HEROES[su.kind].skills[0][0]} · ${SKILL_KI} Ki`; if (sk.txt !== txt) { sk.textContent = sk.txt = txt; sk.style.setProperty("--c", ELEM[ELEM_OF[su.kind]].col); } sk.disabled = !skillReady(su); }
-  if (B.net && B.net.info) { const [t, c] = B.net.info(), el = $("bturn"); if (el.txt !== t) el.innerHTML = el.txt = t; if (el.className !== c) el.className = c; return setHTML($("btitle"), `vs ${B.title} · Round ${Math.min(B.round, B.maxRounds)}`); }
+  if (B.net && B.net.info) { const [t, c] = B.net.info(), el = $("bturn"); if (el.txt !== t) el.innerHTML = el.txt = t; if (el.className !== c) el.className = c; return setHTML($("btitle"), B.raid ? `${B.title} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}` : `vs ${B.title} · Round ${Math.min(B.round, B.maxRounds)}`); }
   setHTML($("btitle"), `${B.title}${B.mode === "boss" ? ` · ${Math.round(Math.max(0, B.units.find(u => u.kind === "colossus").hp) / B.bossMax * 100)}%` : ""} · Round ${Math.min(B.round, B.maxRounds)}/${B.maxRounds}`);
 }
 
 // which drawn pose a hero shows right now (null = the standing sprite)
 const turn = (c, a) => { c.translate(0, -32); c.rotate(a); c.translate(0, 32); };   // somersault round the body
-const heroPose = u => !u.isHero || u.hp <= 0 ? null : u.ch ? u.ch.pose : u.pz ? u.pz : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
+const heroPose = u => u.kind === "orochi" && u.hp > 0 ? (u.anim >= 0.12 && u.anim < 0.9 ? "atk" : u.hurtT > 0 ? "hurt" : null) : !u.isHero || u.hp <= 0 ? null : u.ch ? u.ch.pose : u.pz ? u.pz : B.dim && B.dim.who.has(u) && B.dim.t < B.dim.dur - 0.3 ? "ult"
   : u.lunge?.cut ? u.lunge.pz : u.anim >= 0.18 && u.anim < 0.85 ? "atk" : u.hurtT > 0 ? "hurt" : null;
 // the painted background, scaled to the screen once: scaling it every frame halves the frame rate on a big screen
 let bgCache = null;
@@ -991,8 +994,7 @@ function drawBattle() {
   if (B.cam) { const { t, dur, k, hold } = B.cam, e = v => v * v * (3 - 2 * v), s = 1 + k * (hold ? e(Math.min(1, t / dur * 4, (dur - t) / dur * 4)) : Math.sin(Math.PI * t / dur)); c.translate(B.cam.x, B.cam.y); c.scale(s, s); c.translate(-B.cam.x, -B.cam.y); }
   if (B.shake > 0) { const a = Math.min(1, B.shake / 0.3) * 9; c.translate((Math.random() - 0.5) * a + (B.shakeDir || 0) * a * 0.4, (Math.random() - 0.5) * a * 0.7); }
   if (B.over && B.look) { const { x, y, z, dx, dy } = B.look; c.translate(x + dx, y + dy); c.scale(1 + z, 1 + z); c.translate(-x, -y); }
-  const arena = B.mode === "arena" || B.mode === "pvp";
-  const zone = regionOf(campOf(B.stage || 1)).key, valley = zone === "valley";
+  const arena = inArena(), zone = B.raid ? "ash" : regionOf(campOf(B.stage || 1)).key, valley = zone === "valley";
   const bg = ART.BG[arena ? "arena" : zone], painted = bg.complete && bg.naturalWidth > 0;
   if (painted) { if (B.cam) c.imageSmoothingQuality = "low"; c.drawImage(scaledBg(bg), 0, 0, W, H); c.imageSmoothingQuality = "high"; } else {   // zooming resamples the whole picture, high quality is too slow for that
   const sky = c.createLinearGradient(0, 0, 0, B.gTop); sky.addColorStop(0, arena ? "#10141e" : valley ? "#0e1410" : "#1e1012"); sky.addColorStop(1, arena ? "#3a4a6a" : valley ? "#3a5a2a" : "#8a4a2a");
@@ -1149,12 +1151,12 @@ function showResult(win, html) {
   if (typeof HUD !== "undefined") $("bresult").querySelector(".b.full, .b")?.insertAdjacentHTML("beforebegin", HUD.report(team));
   $("bresult").hidden = false; save();
   // the balance tools run without js/finale.js
-  if (typeof FINALE !== "undefined" && !B.left) { const mvp = team.reduce((a, u) => (u.dealt || 0) > (a.dealt || 0) ? u : a); FINALE.play(win, mvp.kind, mvp.dealt || 0, B.mode === "boss" || B.mode === "pvp" && B.net.end.win === "draw"); }
+  if (typeof FINALE !== "undefined" && !B.left) { const mvp = team.reduce((a, u) => (u.dealt || 0) > (a.dealt || 0) ? u : a); FINALE.play(win, mvp.kind, mvp.dealt || 0, B.mode === "boss" || B.raid || B.mode === "pvp" && B.net.end.win === "draw"); }
 }
 function endBattle(win) {
   const lost = B.mode !== "stage" ? "none (friendly fight)" : troopLosses(win);
   let html;
-  if (B.mode === "pvp") html = ONLINE.result();
+  if (B.mode === "pvp") html = B.raid ? CLAN.result() : ONLINE.result();
   else if (B.mode === "boss") {
     if (!S.story.colossus_after) B.post = ["colossus_after"];
     const boss = B.units.find(u => u.kind === "colossus"), dealt = Math.round(B.bossMax - Math.max(0, boss.hp));

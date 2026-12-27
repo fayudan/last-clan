@@ -609,6 +609,14 @@ function colossusStats() {
   return { hp: Math.round(A * WB_K.hp * wbGrow()), atk: Math.round(H * WB_K.atk) };
 }
 
+// Clan boss: the whole clan shares Orochi's HP. Each level is stronger; it starts again at level 1 every Monday. The server plays Orochi and counts the damage (sunucu/)
+// Orochi hits as hard as the attacking team can take, so everybody gets a real fight; how much HP goes depends on the team
+const RAID = { camp: 10, seats: 20, tries: 2, rounds: 8, hp0: 5000, grow: 1.6, atk: 0.12, rage: 1.25, par: 16,
+  lvRw: { crystal: 25 }, tiers: [{ k: 1, rw: { crystal: 30 } }, { k: 4, rw: { crystal: 60 }, shards: 3 }, { k: 8, rw: { crystal: 100 }, shards: 6 }, { k: 12, rw: { crystal: 150 }, shards: 10 }] };
+const raidHp = lv => Math.round(RAID.hp0 * RAID.grow ** (lv - 1));
+// what a fair fight takes off Orochi, from the team's attack: the personal goals are counted in this
+const raidPar = h => Math.round(Object.values(h).reduce((a, x) => a + x.atk, 0) * RAID.par);
+
 // Ki Tapınağı (çağırma)
 const SUMMON_COST = 60, SUMMON10_COST = 540, PITY = 30;
 const freeSummon = () => dayTurned(S.summon.free);
@@ -659,11 +667,11 @@ const ENEMIES = {
   toxic: { name: "Venom Oni", hp: 150, atk: 14 }, shade: { name: "Shadow Ninja", hp: 70, atk: 20 }, warlord: { name: "Venom Warlord", hp: 360, atk: 24 },
   violet: { name: "Violet Shadow", hp: 600, atk: 30 },
   frost: { name: "Frost Raider", hp: 110, atk: 17 }, ash: { name: "Ash Soldier", hp: 140, atk: 16 },
-  oni: { name: "White Oni", hp: 420, atk: 26 }, mirror: { name: "Miku's Shadow", hp: 480, atk: 30 }, titan: { name: "Iron Colossus II", hp: 640, atk: 24 }, emperor: { name: "Ashen Emperor", hp: 680, atk: 32 },
+  orochi: { name: "Orochi", hp: 1000, atk: 20 }, oni: { name: "White Oni", hp: 420, atk: 26 }, mirror: { name: "Miku's Shadow", hp: 480, atk: 30 }, titan: { name: "Iron Colossus II", hp: 640, atk: 24 }, emperor: { name: "Ashen Emperor", hp: 680, atk: 32 },
 };
 // what some enemies do besides hitting (shown on the camp sheet)
 const ETRAIT = { toxic: "poisons on hit", shade: "may silence a hero (no ult)", violet: "big attack silences your team", warlord: "big attack burns", boss: "enrages below half HP",
-  frost: "may slow a hero", ash: "burns on hit", oni: "big attack slows your team", mirror: "big attack heals her", titan: "very tough", emperor: "big attack burns and silences" };
+  frost: "may slow a hero", ash: "burns on hit", oni: "big attack slows your team", mirror: "big attack heals her", titan: "very tough", orochi: "breathes fire at anyone, big attack burns the whole team", emperor: "big attack burns and silences" };
 // Savaş hareket ayarları: menzil (px), hız (px/sn), saldırı aralığı (sn)
 const COMBAT = {
   miku: { range: 42, speed: 85, int: 0.9 }, kagari: { range: 140, speed: 70, int: 1.1, proj: "fire" }, iwao: { range: 44, speed: 60, int: 1.3 },
@@ -673,7 +681,7 @@ const COMBAT = {
   raider: { range: 40, speed: 70, int: 1.2 }, dog: { range: 38, speed: 100, int: 0.9 }, robot: { range: 46, speed: 45, int: 1.5 },
   sniper: { range: 190, speed: 55, int: 1.6, proj: "bullet" }, boss: { range: 60, speed: 55, int: 1.4 },
   toxic: { range: 44, speed: 55, int: 1.4 }, shade: { range: 140, speed: 85, int: 1.0, proj: "kunai" }, warlord: { range: 60, speed: 55, int: 1.3 },
-  violet: { range: 50, speed: 80, int: 0.9 }, colossus: { range: 80, speed: 28, int: 1.5 },
+  orochi: { range: 200, speed: 40, int: 1.3, proj: "fire" }, violet: { range: 50, speed: 80, int: 0.9 }, colossus: { range: 80, speed: 28, int: 1.5 },
   frost: { range: 46, speed: 65, int: 1.2 }, ash: { range: 44, speed: 60, int: 1.2 }, oni: { range: 60, speed: 55, int: 1.3 }, mirror: { range: 50, speed: 85, int: 0.9 }, titan: { range: 60, speed: 28, int: 1.5 }, emperor: { range: 60, speed: 50, int: 1.3 },
 };
 const STAGE_COUNT = 48, BOSS_CAMPS = [5, 10, 15, 20, 24, 30, 36, 42, 48];

@@ -191,6 +191,7 @@ const VIEWS = {
     }
     return h + `</div><div class="mdock"><div>
       ${mode("arena", "Arena", S.stage > ARENA_UNLOCK, () => { const r = S.pvp?.rating ?? 1000; return `${league(r)[0]} ${r}`; }, ARENA_UNLOCK)}
+      ${mode("clan", "Clan", S.stage > RAID.camp, () => "Orochi", RAID.camp)}
       ${mode("tower", "Tower", S.stage > TOWER_UNLOCK, () => (towerCheck(), `Floor ${S.tower.floor + 1}`), TOWER_UNLOCK)}
       ${mode("exp", "Expedition", S.stage > EXP_UNLOCK, () => (expCheck(), S.exp.run ? `Floor ${S.exp.run.f + 1}/${EXP_FLOORS}` : `${S.exp.runs} run left`), EXP_UNLOCK)}
       ${mode("dungeon", "Dungeons", S.stage > 5, () => `${dngRuns()}/${DNG_RUNS} runs`, 5)}</div></div>`;
@@ -569,7 +570,7 @@ const ACT = {
   dquit() { save(); desktop.quit(); },
   opt(k) { S.opts[k] = !(S.opts[k] ?? k === "vox"); SND.init(); SND.applyOpts(); refreshSheet(); save(); },
   reset() { if (store) { store.removeItem(SAVE_KEY); store.removeItem(BAK_KEY); } S = newState(); fillNodes(); closeSheet(); render(); intro(); },
-  bdone() { SND.music("base"); const post = B && B.post, arena = B && (B.mode === "arena" || B.mode === "pvp"), exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (arena) ACT.arena(); else if (exp) ACT.exp(); else ONLINE.remind(); },
+  bdone() { SND.music("base"); const post = B && B.post, raid = B && B.raid, arena = B && (B.mode === "arena" || B.mode === "pvp"), exp = B && B.mode === "exp" && S.exp.run; $("battle").hidden = true; B = null; render(); if (post) playScenes(post); else if (raid) ACT.clan(); else if (arena) ACT.arena(); else if (exp) ACT.exp(); else ONLINE.remind(); },
 };
 // volume sliders: heard while dragging, saved on release; moving one also turns its sound on
 document.addEventListener("input", e => {
