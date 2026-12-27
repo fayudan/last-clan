@@ -539,7 +539,7 @@ const TECH = {
   body:       { name: "Body of Steel",         icon: "❤️", eff: l => `Hero HP +${5 * l}%`, req: ["kiflow", 1] },
 };
 const techLv = k => (S.research && S.research[k]) || 0;
-const techMax = () => Math.min(10, S.b.lab);
+const TECH_TOP = 10, techMax = () => Math.min(TECH_TOP, S.b.lab);   // a Laboratory above this level would give nothing
 const techCost = k => ({ ...costAt({ scrap: 300, food: 240 }, techLv(k) + 1, POW.tech), crystal: 8 * (techLv(k) + 1) });
 const techTime = k => 35 * Math.pow(techLv(k) + 1, POW.techTime);
 
@@ -592,10 +592,12 @@ const ACH = [
   { k: "star3",  text: "Raise a hero to ★3",      v: () => Math.max(...Object.values(S.heroes).map(h => h.stars || 1)), n: 3, rw: 80 },
 ];
 const achReady = () => ACH.filter(a => !S.ach[a.k] && a.v() >= a.n).length;
-const weekKey = () => { const d = gameDate(), j = new Date(d.getFullYear(), 0, 1); return d.getFullYear() + "-" + Math.ceil(((d - j) / 864e5 + j.getDay() + 1) / 7); };
+// weeks start on Monday, at the player's midnight. Older saves hold a key like "2026-52": they keep this week's progress
+const weekNo = () => Math.floor((Math.floor((gameNow() - gameDate().getTimezoneOffset() * 6e4) / 864e5) + 3) / 7), weekKey = () => "w" + weekNo();
+const weekTurned = o => { if (/^\d+-\d+$/.test(o.week)) o.week = weekKey(); return o.week !== weekKey(); };
 function wbossCheck() {
   if (!timeKnown()) return; const w = S.wboss, wk = weekKey();
-  if (w.week !== wk) Object.assign(w, { week: wk, dmg: 0, prog: 0, best: 0, claimed: {} });
+  if (weekTurned(w)) Object.assign(w, { week: wk, dmg: 0, prog: 0, best: 0, claimed: {} });
   if (dayTurned(w.date)) { w.date = dayKey(); w.tries = 2; }
 }
 // weekly boss scales to your full team (best TEAM_MAX heroes + troop bonus), so it is beatable at any point of the game.
@@ -645,8 +647,8 @@ function summonOnce() {
 }
 const cardAt = i => 0.35 + i * 0.16;   // seconds until card i of the results turns over
 function summonHtml(results) {
-  const buy = `<div class="hact"><button class="b alt" data-act="summon" data-arg="1" ${needAttr({ crystal: SUMMON_COST })}>Summon x1<br>💠${SUMMON_COST}</button>
-    <button class="b" data-act="summon" data-arg="10" ${needAttr({ crystal: SUMMON10_COST })}>Summon x10<br>💠${SUMMON10_COST}</button></div>`;
+  const buy = `<div class="hact"><button class="b alt" data-act="summon" data-arg="1" ${needAttr({ crystal: SUMMON_COST })}>Summon x1<br>${price({ crystal: SUMMON_COST })}</button>
+    <button class="b" data-act="summon" data-arg="10" ${needAttr({ crystal: SUMMON10_COST })}>Summon x10<br>${price({ crystal: SUMMON10_COST })}</button></div>`;
   if (results) {
     const star = results.find(x => x.isNew);
     const card = (x, i) => { const [pic, name, sub, col] = x.art ? [artPic(x.art, 48), ARTS[x.art].name, x.sub, x.fresh ? "#ff9a6b" : "#d8a48a"] : x.item ? [SLOTS[x.item.slot].icon, x.item.name, RARITY[x.item.rarity].name, RARITY[x.item.rarity].color]
@@ -714,14 +716,14 @@ const towerMul = f => Math.pow(1.05, Math.max(0, f + 4 - TOWER_TOP));
 const towerCost = f => f % 5 ? 6 : 10;
 const towerReward = f => ({ crystal: f % 5 ? 8 : 40, ...(f % 2 ? { scrap: worth("scrap", f % 5 ? 0.15 : 0.5, 200) } : { food: worth("food", f % 5 ? 0.15 : 0.5, 160) }) });
 function towerEnemies(f) { const m = towerMul(f); return stageEnemies(towerCamp(f)).map(e => Object.assign({}, e, { hp: Math.round(e.hp * m), atk: Math.round(e.atk * m) })); }
-function towerCheck() { if (!timeKnown()) return; const t = S.tower, wk = weekKey(); if (t.week !== wk) Object.assign(t, { week: wk, floor: 0 }); }
+function towerCheck() { if (!timeKnown()) return; const t = S.tower, wk = weekKey(); if (weekTurned(t)) Object.assign(t, { week: wk, floor: 0 }); }
 // weekend events (Fri-Sun), a different one each week
 const EVENTS = [
   { k: "harvest", name: "Harvest Festival", icon: "🌾", text: "Camp and dungeon rewards x2" },
   { k: "kistorm", name: "Ki Storm", icon: "🌀", text: "Heroes gain Ki 50% faster in every battle" },
   { k: "crystal", name: "Crystal Rain", icon: "💠", text: "+50% Ki crystals from camps, dungeons, the tower and the expedition" },
 ];
-const evOfWeek = () => EVENTS[Math.floor((Math.floor((gameNow() - gameDate().getTimezoneOffset() * 6e4) / 864e5) + 3) / 7) % EVENTS.length];   // weeks start on Monday
+const evOfWeek = () => EVENTS[weekNo() % EVENTS.length];
 const eventNow = () => [5, 6, 0].includes(gameDate().getDay()) ? evOfWeek() : null;
 function evBoost(rw, camp) {   // camp: camp/dungeon rewards (Harvest doubles those only)
   const ev = eventNow(), o = Object.assign({}, rw); if (!ev) return o;

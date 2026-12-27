@@ -15,10 +15,12 @@ const $ = id => document.getElementById(id);
 // the PC layout; the same limits stand in css/style.css
 const isPC = () => innerWidth >= 1000 && innerHeight >= 560;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const fmt = n => n >= 1e6 ? +(n / 1e6).toFixed(1) + "M" : n >= 1e5 ? Math.floor(n / 1e3) + "K" : n >= 1e4 ? +(n / 1e3).toFixed(1) + "K" : Math.floor(n).toLocaleString("en-US");
+const fmt = n => n >= 1e9 ? +(n / 1e9).toFixed(1) + "B" : n >= 1e6 ? +(n / 1e6).toFixed(1) + "M" : n >= 1e5 ? Math.floor(n / 1e3) + "K" : n >= 1e4 ? +(n / 1e3).toFixed(1) + "K" : Math.floor(n).toLocaleString("en-US");
 const canPay = c => Object.keys(c).every(r => S.res[r] >= c[r]);
 const pay = c => { for (const r in c) S.res[r] -= c[r]; };
 const costTxt = c => Object.keys(c).map(r => `${RES[r].icon}${fmt(c[r])}`).join(" ");
+// a cost on a button: what the clan is short of turns red (live)
+const price = c => Object.keys(c).map(r => `<span class="pr" data-r="${r}" data-v="${c[r]}">${RES[r].icon}${fmt(c[r])}</span>`).join(" ");
 const dur = s => { s = Math.max(0, Math.ceil(s)); return s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -105,6 +107,8 @@ function qAdd(k, n = 1) {
   if (S.tab === "quests" && $("battle").hidden) render();
 }
 const questReady = () => { dailyCheck(); return QUESTS.filter(q => (S.daily.prog[q.k] || 0) >= q.n && !S.daily.claimed[q.k]).length + (QUESTS.every(q => S.daily.claimed[q.k]) && !S.daily.chest ? 1 : 0); };
+
+const bossReady = () => { wbossCheck(); return WB_TIERS.filter((t, i) => (S.wboss.prog || 0) >= t.prog && !S.wboss.claimed[i]).length; };
 
 // ---- hikâye oynatıcı ----
 let ST = null;
@@ -352,11 +356,12 @@ function live() {
     `⚡ ${energy()}/${EN_MAX}<small>${S.en.v >= EN_MAX ? "Stamina" : "+1 " + clock(enNext())}</small>`, `💪 ${clanLevel()}<small>Clan Level</small>`];
   // rebuild the bar only when its text changes, so the icon images are not recreated 4 times a second
   const top = chips.map(c => `<div class="chip">${c}</div>`).join(""); if (top !== live.top) { live.top = top; setHTML($("top"), top); }
-  const qr = questReady() + achReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
+  const qr = questReady() + achReady() + bossReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
   document.querySelectorAll("[data-fin]").forEach(b => {   // the crystal price falls with the time left
     const p = progress(b.dataset.fin), n = p && finishCost(p.left); if (!n || b.dataset.n === String(n)) return;
-    b.dataset.n = n; b.dataset.need = JSON.stringify({ crystal: n }); b.querySelector("b").textContent = n;
+    b.dataset.n = n; b.dataset.need = JSON.stringify({ crystal: n }); b.querySelector("b").textContent = fmt(n); b.querySelector(".pr").dataset.v = n;
   });
+  document.querySelectorAll(".pr").forEach(e => e.classList.toggle("no", S.res[e.dataset.r] < +e.dataset.v));
   document.querySelectorAll("[data-need]").forEach(b => { b.disabled = b.dataset.block === "1" || !canPay(JSON.parse(b.dataset.need)); });
   document.querySelectorAll("[data-prog]").forEach(el => {
     const p = progress(el.dataset.prog); if (!p) return;

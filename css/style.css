@@ -474,7 +474,7 @@
 
   /* progress bars: a thick sunken track and a lit gold fill with faint notches */
   .bar { position: relative; height: 16px; margin-top: 8px; padding: 2px; border-radius: 8px; background: #151d40; border: 1px solid rgba(255, 200, 39, .24); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .65); overflow: hidden; }
-  .bar .fill { border-radius: 6px; background: repeating-linear-gradient(90deg, transparent 0 22px, rgba(90, 62, 20, .22) 22px 24px), linear-gradient(#ffe373, #f6b700 55%, #cf9200); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2px 0 rgba(0, 0, 0, .18); }
+  .bar .fill { border-radius: 6px; background: linear-gradient(#ffe373, #f6b700 55%, #cf9200); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2px 0 rgba(0, 0, 0, .18); }
   .qrow .bar { height: 16px; margin: 8px 0 4px; }
   .vsl { height: 14px; border-radius: 7px; border: 1px solid rgba(255, 200, 39, .24); background: linear-gradient(#e0322f, #971a28); box-shadow: inset 0 2px 3px rgba(0, 0, 0, .45); }
   .vsl i { background: linear-gradient(#ffe373, #e6a800); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); }
@@ -622,3 +622,11 @@
 .clhp { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 0 12px; font-size: 13px; color: var(--t2); } .clhp .bar { flex: 1 0 100%; height: 16px; } .clhp b { color: var(--t1); } .clhp .fill { background: linear-gradient(#ff6a55, #c4232f); }
 .cltwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 16px; } .clget { margin: 12px 0; }
 .clmem li { min-height: 52px; } .clmem span small { display: block; font-size: 12px; color: var(--t2); } .clmem .x2 { width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: var(--t2); font-size: 14px; }
+
+/* costs, blocked upgrades, bars and small buttons */
+.pr.no, .b:disabled .pr.no { color: #ff8a8a; } .nextl b { color: #8dffa8; font-weight: 600; }
+.first { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; margin-top: 12px; padding: 8px 16px; border: 1px dashed var(--edge2); border-radius: 10px; background: none; color: var(--t2); font-size: 13px; text-align: left; } .first i { color: var(--champ); font-style: normal; font-weight: 700; }
+.bar:not(.hp, .ki) .fill:not([style*="width:0%"], [style*="width: 0%"]) { min-width: 12px; }
+.qbar small { min-width: 52px; }
+#view .b, #sheetBox .b { min-height: 40px; } .item .b { min-width: 64px; } #view .qrow .b { min-height: 44px; } .mstars button { min-height: 36px; } .seg button { min-height: 40px; }
+.mdock .mev { position: absolute; left: 12px; bottom: calc(100% - 26px); margin: 0; }
