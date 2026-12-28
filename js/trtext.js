@@ -1110,4 +1110,12 @@ Power = Güç
 Set = Set
 Better than the worn item = Takılı olandan iyi
 {}, {}, better than worn = {}, {}, takılı olandan iyi
+{} rewards are waiting for you = {} ödül seni bekliyor
+A reward is waiting for you = Bir ödül seni bekliyor
+You are ready for {} = Hazırsın: {}
+Upgrade: {} = Yükselt: {}
+Send a hero to gather on the map = Haritada kaynak toplamaya bir kahraman gönder
+Your next step = Sıradaki işin
+{} min left = {} dk kaldı
+{}h left = {} sa kaldı
 `;

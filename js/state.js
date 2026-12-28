@@ -383,6 +383,7 @@ function live() {
   if (performance.now() - (live.grow || -1e4) > 2000) {   // trying on all the gear is too much work for four times a second
     live.grow = performance.now(); const up = Object.keys(S.heroes).filter(canGrow); $("hdot").hidden = !up.length;
     document.querySelectorAll("[data-grow]").forEach(e => { e.hidden = !up.includes(e.dataset.grow); });
+    if ($("battle").hidden) drawNext();
   }
   document.querySelectorAll("[data-fin]").forEach(b => {   // the crystal price falls with the time left
     const p = progress(b.dataset.fin), n = p && finishCost(p.left); if (!n || b.dataset.n === String(n)) return;
