@@ -110,6 +110,13 @@ const questReady = () => { dailyCheck(); return QUESTS.filter(q => (S.daily.prog
 
 const bossReady = () => { wbossCheck(); return WB_TIERS.filter((t, i) => (S.wboss.prog || 0) >= t.prog && !S.wboss.claimed[i]).length; };
 
+// a hero can get stronger right now: stars for anybody, level and gear for the team (the bench rises for free)
+function canGrow(id) {
+  const h = S.heroes[id]; if (!h) return false;
+  if (h.stars < 5 && h.shards >= STAR_SHARDS[h.stars - 1] && canPay(starCost(h.stars))) return true;
+  return S.team.includes(id) && (h.lv < heroCap() && canPay(heroLvCost(id)) || !!gearBetter(id));
+}
+
 // ---- hikâye oynatıcı ----
 let ST = null;
 function playStory(key, then) {
@@ -357,6 +364,10 @@ function live() {
   // rebuild the bar only when its text changes, so the icon images are not recreated 4 times a second
   const top = chips.map(c => `<div class="chip">${c}</div>`).join(""); if (top !== live.top) { live.top = top; setHTML($("top"), top); }
   const qr = questReady() + achReady() + bossReady() + (loginReady() ? 1 : 0); $("qbadge").textContent = qr ? qr : "";
+  if (performance.now() - (live.grow || -1e4) > 2000) {   // trying on all the gear is too much work for four times a second
+    live.grow = performance.now(); const up = Object.keys(S.heroes).filter(canGrow); $("hdot").hidden = !up.length;
+    document.querySelectorAll("[data-grow]").forEach(e => { e.hidden = !up.includes(e.dataset.grow); });
+  }
   document.querySelectorAll("[data-fin]").forEach(b => {   // the crystal price falls with the time left
     const p = progress(b.dataset.fin), n = p && finishCost(p.left); if (!n || b.dataset.n === String(n)) return;
     b.dataset.n = n; b.dataset.need = JSON.stringify({ crystal: n }); b.querySelector("b").textContent = fmt(n); b.querySelector(".pr").dataset.v = n;

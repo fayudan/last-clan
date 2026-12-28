@@ -1098,4 +1098,10 @@ Finish now = Hemen bitir
 Technologies = Araştırmalar
 Troops make every hero stronger. They eat 🥫{} = Askerler bütün kahramanları güçlendirir. Yedikleri: 🥫{}
 tickets = bilet
+Claim all = Hepsini al
+Rewards claimed = Ödüller alındı
+Can get stronger = Güçlendirilebilir
+{} x 5m = {} x 5 dk
+{} x 30m = {} x 30 dk
+{} x 2h = {} x 2 sa
 `;

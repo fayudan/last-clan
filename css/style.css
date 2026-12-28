@@ -382,7 +382,6 @@
   .hb.cur { border-color: #fff; } .hb.ready { border: 2px solid var(--champ); background: linear-gradient(#6a5320, #232d5c 80%); } .hb.ready .ki .fill { background: var(--champ); }
   .hb.ready::after { transform: translateX(-50%); top: -12px; padding: 2px 12px; font: 800 12px var(--disp); border: 0; border-radius: 4px; background: var(--champ); color: #2c3767; }
   #btop .b { min-width: 44px; min-height: 36px; }
-  #sheetBox .fgrid ~ .b.full { position: sticky; bottom: 0; z-index: 2; }
   @media (max-height: 700px) { .fcells button { height: 60px; } .fcells img { height: 54px; } }
 
   /* lists: buildings, research, army, quests, arena */
@@ -416,7 +415,7 @@
   .bgrid button { position: relative; aspect-ratio: 1; padding: 0 0 12px; border: 1px solid color-mix(in srgb, var(--rc) 55%, transparent); border-radius: 12px; background: linear-gradient(#232d5c, color-mix(in srgb, var(--rc) 30%, #232d5c)); color: var(--t1); }
   .bgrid button.on { border-color: #fff; box-shadow: 0 0 0 1px #fff; } .bgrid .ic { width: 44px; height: 44px; } .bgrid small { position: absolute; left: 0; right: 0; bottom: 4px; font-size: 11px; font-weight: 700; }
   .bgrid button > img:last-child:not(.ic) { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--champ); }
-  #sheetBox:has(.bgrid) { padding-bottom: 0; }
+  #sheetBox:has(.bfoot) { padding-bottom: 0; }
   .bfoot { position: sticky; bottom: 0; margin: 0 -16px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: #1f2854; border-top: 1px solid var(--edge); } .bfoot .upb { margin: 0; }
   .bdet { display: flex; align-items: center; gap: 12px; min-height: 56px; } .bdet b { display: block; color: var(--rc); } .bdet small { font-size: 12px; } .bdet .grow div { font-size: 14px; margin-top: 4px; }
   .scn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -615,7 +614,7 @@
 .arow2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; } .arow2 h2 { margin: 0; } .arow2 .b { min-height: 44px; padding: 8px 14px; font-size: 13px; }
 .rival .rh { display: flex; gap: 4px; margin-top: 8px; } .rival .rh span { position: relative; } .rival .rh small { position: absolute; right: 0; bottom: 0; padding: 0 4px; border-radius: 6px 0 6px 0; background: #10173ae6; font-size: 11px; font-weight: 700; line-height: 16px; } .rival.done { opacity: .55; }
 .flog { list-style: none; margin: 0; padding: 0; } .flog li { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--edge); } .flog .w { flex: none; width: 44px; font-weight: 700; font-size: 13px; color: #ff9a8f; } .flog .won .w { color: #8dffa8; } .flog .grow b { display: block; font-size: 14px; } .flog .grow small { font-size: 12px; color: var(--t2); } .flog .d { font-weight: 700; font-size: 14px; } .flog .b { min-height: 44px; padding: 8px 12px; font-size: 13px; }
-#sheetBox .fgrid ~ .b.full.aback { position: static; } .aback { margin-top: 16px; }
+.aback { margin-top: 16px; }
 
 /* clan and its boss */
 .wbh.oro { background: linear-gradient(90deg, #182046d9 10%, #18204610), url(../art/bg-ash.jpg) center 70% / cover; } .wbh.oro > img { height: 190px; right: -56px; bottom: -4px; transform: scaleX(-1); }
@@ -630,3 +629,14 @@
 .qbar small { min-width: 52px; }
 #view .b, #sheetBox .b { min-height: 40px; } .item .b { min-width: 64px; } #view .qrow .b { min-height: 44px; } .mstars button { min-height: 36px; } .seg button { min-height: 40px; }
 .mdock .mev { position: absolute; left: 12px; bottom: calc(100% - 26px); margin: 0; }
+
+/* marks for a hero that can get stronger */
+.hup { position: absolute; z-index: 1; right: 10px; bottom: 12px; width: 26px; height: 26px; border-radius: 8px; background: var(--ok); } .hup::after { content: ""; position: absolute; inset: 6px; background: #14361c; clip-path: polygon(50% 0, 100% 55%, 68% 55%, 68% 100%, 32% 100%, 32% 55%, 0 55%); } .hup[hidden], .qdot[hidden] { display: none; }
+#tabs button { position: relative; } #tabs .qdot { top: 8px; right: calc(50% - 22px); background: var(--ok); }
+.bfoot { z-index: 2; } #sheetBox .goals ~ .bfoot { margin-top: 12px; }
+/* notifications: small, low on the left where no button waits; at the top only while something covers the screen */
+.toast { font-size: 12px; padding: 6px 12px; } #toasts { gap: 6px; }
+body:not(:has(#sheet:not([hidden]), #battle:not([hidden]), #net:not([hidden]), #story:not([hidden]))) #toasts { top: auto; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); align-items: flex-start; }
+body:not(:has(#sheet:not([hidden]), #battle:not([hidden]))):has(#guide:not([hidden])) #toasts { bottom: calc(138px + env(safe-area-inset-bottom)); }
+body:not(:has(#sheet:not([hidden]), #battle:not([hidden]))):has(#view.mapv) #toasts { bottom: calc(226px + env(safe-area-inset-bottom)); }
+@media (min-width: 1000px) and (min-height: 560px) { .toast { font-size: 14px; padding: 8px 14px; } body:not(:has(#battle:not([hidden]), #net:not([hidden]), #story:not([hidden]), .hpage)) #toasts { top: auto !important; right: auto; left: 124px; width: 440px; bottom: 20px !important; align-items: flex-start; } body:not(:has(#battle:not([hidden]), .hpage)):has(#view.mapv) #toasts { bottom: 128px !important; } #sheetBox .bfoot { margin: 0 -20px; padding: 12px 20px 20px; } }

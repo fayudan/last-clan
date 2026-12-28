@@ -10,7 +10,7 @@ function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.arg === S.tab));
   const v = $("view"), dy = $("bdock") ? $("bdock").scrollTop : 0; v.dataset.tab = S.tab;
   v.classList.toggle("full", S.tab === "base"); v.classList.toggle("mapv", S.tab === "map");
-  setHTML(v, VIEWS[S.tab]());
+  setHTML(v, VIEWS[S.tab]()); live.grow = 0;
   if (S.tab === "base") { villageInit(); if ($("bdock")) $("bdock").scrollTop = dy; }
   live();
 }
@@ -41,7 +41,7 @@ function heroTile(id) {
   const d = HEROES[id], own = S.heroes[id], inTeam = S.team.includes(id);
   return `<button class="htile ${own ? inTeam ? "in" : "" : "lock"}" style="--c:${elCol(id)}" data-act="hsheet" data-arg="${id}"><img src="art/${id}-big.webp" alt="" style="--x:${FACE_AT[id][0]}%;--y:${FACE_AT[id][1]};--z:${FACE_AT[id][2]}">
     ${own ? `<span class="hlv">Lv ${own.lv}</span>${inTeam ? `<span class="tag team">In team</span>` : S.gathers[id] ? `<span class="tag">Gathering</span>` : ""}` : ""}
-    <span class="hcap"><b>${d.name}</b>${own ? `<span class="stars">${starTxt(own.stars)}</span>` : `<small>🔒 ${unlockTxt(d)}</small>`}</span></button>`;
+    <span class="hcap"><b>${d.name}</b>${own ? `<span class="stars">${starTxt(own.stars)}</span>` : `<small>🔒 ${unlockTxt(d)}</small>`}</span>${own ? `<i class="hup" data-grow="${id}" role="img" aria-label="Can get stronger" hidden></i>` : ""}</button>`;
 }
 function heroPage(id) {
   const d = HEROES[id], own = S.heroes[id];
@@ -159,7 +159,7 @@ const VIEWS = {
     const DO = { win: ["attack", "map"], build: ["hammer", "base"], train: ["troops", "army"], lvl: ["up", "heroes"], gather: ["food", "map"], ult: ["ki", "map"] };
     const GOAL = { camp: ["camp", "map"], win: ["attack", "map"], ult: ["ki", "map"], aren: ["arena", "map"], hero: ["story", "heroes"], hq8: ["hq", "base"], sum3: ["summon", "heroes"], star: ["star", "heroes"] }, goal = k => GOAL[Object.keys(GOAL).find(g => k.startsWith(g))] || ["quests", ""];
     const order = (x, n) => x.got ? 2 : x.p >= n ? 0 : 1;
-    const h = `<div class="seg" style="margin:4px 0 16px">${[["daily", "Daily"], ["login", "Login"], ["boss", "Boss"], ["goals", "Goals"]].map(([k, t]) => `<button class="${qtab === k ? "on" : ""}" data-act="qtab" data-arg="${k}">${t}${dot[k] ? `<i class="qdot"></i>` : ""}</button>`).join("")}</div>`;
+    const n = rewardsReady(), h = `<div class="seg" style="margin:4px 0 16px">${[["daily", "Daily"], ["login", "Login"], ["boss", "Boss"], ["goals", "Goals"]].map(([k, t]) => `<button class="${qtab === k ? "on" : ""}" data-act="qtab" data-arg="${k}">${t}${dot[k] ? `<i class="qdot"></i>` : ""}</button>`).join("")}</div>${n > 1 ? `<button class="b teal upb" style="margin:0 0 16px" data-act="claimall"><span>Claim all</span><span>${n}</span></button>` : ""}`;
     if (qtab === "login") return h + `<h2>Login calendar</h2><div class="lcal">${LOGIN.map((r, i) => { const big = (i + 1) % 7 === 0, k = Object.keys(r).find(x => RES[x]);
         return `<div class="${i < ld ? "got" : i === ld && ready ? "now" : ""} ${big ? "big" : ""}"><small>${i + 1}</small><span>${i < ld ? "✅" : big || r.item ? "🎁" : r.shards ? "⭐" : RES[k].icon}</span><b>${big ? "Chest" : r.item ? "Gear" : fmt(r.shards || r[k])}</b></div>`; }).join("")}</div>
       <button class="b teal full" data-act="login" ${ready ? "" : "disabled"}>${ready ? `Claim day ${ld + 1}: ${loginTxt(LOGIN[ld])} + ${boostTxt(loginBoost(ld))} + ⚡20` : "Come back tomorrow"}</button>`;
@@ -221,6 +221,9 @@ function evCard() {
 }
 const enemyRows = en => `<div class="foes${en.length > 4 ? " many" : ""}">${en.map(e => `<div class="foe" style="--c:${elCol(e.kind)}"><img src="${ART.portrait(e.art || e.kind)}" alt=""><b>${e.name}</b><small>❤️ ${fmt(e.hp)}</small><small>⚔️ ${fmt(e.atk)}</small>${weakTo(e.kind) ? `<small class="wk">Weak: ${weakTo(e.kind)}</small>` : ""}</div>`).join("")}</div>
   ${[...new Set(en.filter(e => ETRAIT[e.kind]).map(e => `<div class="desc">${e.name}: ${ETRAIT[e.kind]}</div>`))].join("")}`;
+// several rewards at once (Claim all) speak once, at the end
+let many = false; const claimed = msg => { if (many) return; SND.play("coin"); toast(msg); render(); save(); };
+const rewardsReady = () => QUESTS.filter(q => (S.daily.prog[q.k] || 0) >= q.n && !S.daily.claimed[q.k]).length + achReady() + bossReady() + (loginReady() ? 1 : 0);
 function stageSheet(n) {
   if (!campOpen(n)) return toast("Clear the previous camp first");
   openSheet(() => {
@@ -236,9 +239,9 @@ function stageSheet(n) {
       ${rwChips(rw)}${unlock && !replay ? `<div class="fbond">${avatar(unlock, 40)}<div class="grow"><b>${HEROES[unlock].name} joins your clan</b><div class="desc">${HEROES[unlock].role}</div></div></div>` : ""}
       ${busy.length ? `<div class="desc" style="margin-bottom:8px">${busy.join(", ")} cannot fight: out gathering</div>` : ""}
       ${n === 1 ? `<div class="desc" style="margin-bottom:8px">On each hero's turn tap an enemy. Tap a glowing hero card to use the ult</div>` : ""}
-      ${energy() < enCost(n) ? `<button class="b teal full" style="margin-bottom:8px" data-act="enbuy" ${(S.daily.enbuy || 0) < EN_BUY.perDay && S.res.crystal >= EN_BUY.cost ? "" : "disabled"}>Refill ⚡${EN_BUY.gain} for 💠${EN_BUY.cost} (${EN_BUY.perDay - (S.daily.enbuy || 0)} left today)</button>` : ""}
+      <div class="bfoot">${energy() < enCost(n) ? `<button class="b teal full" style="margin-bottom:8px" data-act="enbuy" ${(S.daily.enbuy || 0) < EN_BUY.perDay && S.res.crystal >= EN_BUY.cost ? "" : "disabled"}>Refill ⚡${EN_BUY.gain} for 💠${EN_BUY.cost} (${EN_BUY.perDay - (S.daily.enbuy || 0)} left today)</button>` : ""}
       ${replay && got === 3 ? `<div class="two">${[1, 5].map(k => `<button class="b alt" data-act="sweep" data-arg="${n}:${k}" ${energy() >= enCost(n) * k ? "" : "disabled"}>Quick clear x${k} · ⚡${enCost(n) * k}</button>`).join("")}</div>` : replay ? `<div class="desc" style="margin-bottom:8px">Earn 3 stars here to unlock Quick clear</div>` : ""}
-      <button class="b full" data-act="attack" data-arg="${n}" ${team.length && energy() >= enCost(n) ? "" : "disabled"}>Attack · ⚡${enCost(n)}</button>`;
+      <button class="b full" data-act="attack" data-arg="${n}" ${team.length && energy() >= enCost(n) ? "" : "disabled"}>Attack · ⚡${enCost(n)}</button></div>`;
   });
 }
 function nodeSheet(id) {
@@ -482,7 +485,7 @@ const ACT = {
   claim(k) {
     const q = QUESTS.find(x => x.k === k); dailyCheck();
     if (!q || S.daily.claimed[k] || (S.daily.prog[k] || 0) < q.n) return;
-    SND.play("coin"); S.daily.claimed[k] = true; for (const r in q.rw) S.res[r] += q.rw[r]; toast(`Reward claimed: ${costTxt(q.rw)}`); render(); save();
+    S.daily.claimed[k] = true; for (const r in q.rw) S.res[r] += q.rw[r]; claimed(`Reward claimed: ${costTxt(q.rw)}`);
   },
   chest() {
     dailyCheck(); if (S.daily.chest || !QUESTS.every(q => S.daily.claimed[q.k])) return;
@@ -499,23 +502,30 @@ const ACT = {
   replay(k) { closeSheet(); playStory(k); },
   login() {
     if (!loginReady()) return; const r = LOGIN[S.login.day % 28];
-    S.login.last = dayKey(); S.login.day++; SND.play("coin"); addEnergy(20); toast("⚡ +20 stamina");
+    S.login.last = dayKey(); S.login.day++; addEnergy(20); if (!many) toast("⚡ +20 stamina");
     const got = [giveBoost(loginBoost((S.login.day - 1) % 28))];
     for (const k in r) if (RES[k]) { S.res[k] += r[k]; got.push(costTxt({ [k]: r[k] })); }
     if (r.shards) got.push(giveShards(r.shards));
     if (r.item) got.push(`🎁 ${dropItem(Math.max(1, S.stage - 1), 0.1, 1).name}`);
-    toast(got.join(" · "));
-    render(); save();
+    claimed(got.join(" · "));
   },
   wboss() { formSheet("boss", 0); },
   wbclaim(i) {
     const t = WB_TIERS[+i]; if (!t || S.wboss.claimed[i] || (S.wboss.prog || 0) < t.prog) return;
-    S.wboss.claimed[i] = true; for (const k in t.rw) S.res[k] += t.rw[k]; SND.play("coin");
-    toast(`Reward: ${costTxt(t.rw)}${t.shards ? " · " + giveShards(t.shards) : ""}`); render(); save();
+    S.wboss.claimed[i] = true; for (const k in t.rw) S.res[k] += t.rw[k];
+    claimed(`Reward: ${costTxt(t.rw)}${t.shards ? " · " + giveShards(t.shards) : ""}`);
   },
   achclaim(k) {
     const a = ACH.find(x => x.k === k); if (!a || S.ach[k] || a.v() < a.n) return;
-    S.ach[k] = true; S.res.crystal += a.rw; SND.play("coin"); toast(`🏆 ${a.text}: 💠${fmt(a.rw)}`); render(); save();
+    S.ach[k] = true; S.res.crystal += a.rw; claimed(`🏆 ${a.text}: 💠${fmt(a.rw)}`);
+  },
+  claimall() {
+    const res = { ...S.res }, inv = S.inv.length, n = { ...S.boost }, shards = () => Object.values(S.heroes).reduce((s, h) => s + (h.shards || 0), 0), sh = shards(), day = loginReady();
+    many = true; try { ACT.login(); QUESTS.forEach(q => ACT.claim(q.k)); WB_TIERS.forEach((_, i) => ACT.wbclaim(i)); ACH.forEach(a => ACT.achclaim(a.k)); } finally { many = false; }
+    const rw = Object.fromEntries(Object.keys(RES).map(r => [r, Math.round(S.res[r] - res[r])]).filter(x => x[1] > 0)), up = Object.keys(S.boost).map(k => [k, S.boost[k] - (n[k] || 0)]).filter(x => x[1] > 0);
+    const more = [shards() > sh && `<span>⭐ <b>+${shards() - sh}</b></span>`, day && `<span>⚡ <b>+20</b></span>`, ...up.map(([k, v]) => `<span>⏱ <b>${v} x ${boostName(k)}</b></span>`)].filter(Boolean).join("");
+    SND.play("coin"); render(); save();
+    const html = `<div class="stitle2">Rewards claimed</div>${rwChips(rw)}${more ? `<div class="rrw">${more}</div>` : ""}${S.inv.slice(inv).map(i => itemRow(i)).join("")}<button class="b full" style="margin-top:12px" data-act="close">Continue</button>`; openSheet(() => html);
   },
   arts() { openSheet(() => artsHtml()); },
   artsheet(id) { openSheet(() => artsHtml(id), S.heroes[id] ? id : null); },

@@ -159,7 +159,7 @@ function formSheet(kind, arg) {
       <div class="fsup"><div>${TROOPS.sword.icon}<b>${pct(tb.atk)}</b><small>Attack</small></div><div>${TROOPS.shield.icon}<b>${pct(tb.hp)}</b><small>HP</small></div><div>${TROOPS.gun.icon}<b>${pct(tb.ki)}</b><small>Ki gain</small></div></div>
       ${hungry() ? `<div class="desc" style="color:#ff8a8a;margin-top:8px">Your army is hungry: support is 30% weaker</div>` : ""}
       ${bonds.length > 2 ? `<div class="fbonds">${bonds.map(b => `<div>${avatar(b.a, 28)}${avatar(b.b, 28)}<b>${b.link}</b></div>`).join("")}</div>` : bonds.map(b => `<div class="fbond">${avatar(b.a, 32)}${avatar(b.b, 32)}<div class="grow"><b>${b.link}</b><div class="desc">${b.text}</div></div></div>`).join("")}
-      <button class="b full" style="margin-top:12px" data-act="fight" data-arg="${kind}:${arg}" ${team.length && energy() >= fcost ? "" : "disabled"}>Fight${fcost ? ` · ⚡${fcost}` : ""}</button>`;
+      <div class="bfoot" style="margin-top:12px"><button class="b full" data-act="fight" data-arg="${kind}:${arg}" ${team.length && energy() >= fcost ? "" : "disabled"}>Fight${fcost ? ` · ⚡${fcost}` : ""}</button></div>`;
   });
 }
 function startBattle(n) {

@@ -11,9 +11,11 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#182046">
 <title>Last Clan</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Baskervville:wght@700&family=Mulish:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=ae025bcb">
+<link rel="preload" href="fonts/zen-kaku-gothic-new-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/zen-kaku-gothic-new-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/shippori-mincho-b1-800-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css?v=0054f4bd">
+<link rel="stylesheet" href="css/style.css?v=0054f4bd">
 </head>
 <body>
 <div id="app">
@@ -22,7 +24,7 @@
   <div id="guide" hidden></div>
   <nav id="tabs">
     <button data-act="tab" data-arg="base"><b>🏚️</b>Base</button>
-    <button data-act="tab" data-arg="heroes"><b>🥷</b>Heroes</button>
+    <button data-act="tab" data-arg="heroes"><b>🥷</b>Heroes<i class="qdot" id="hdot" hidden></i></button>
     <button data-act="tab" data-arg="army"><b>⚔️</b>Army</button>
     <button data-act="tab" data-arg="map"><b>🗺️</b>Map</button>
     <button data-act="tab" data-arg="quests"><b>📜</b>Quests<span class="badge" id="qbadge"></span></button>
@@ -48,30 +50,30 @@
 <div id="toasts"></div>
 <div id="turn"><b>Last Clan</b>Turn your phone upright to play</div>
 
-<script src="js/art.js?v=ae025bcb"></script>
-<script src="js/icons.js?v=ae025bcb"></script>
-<script src="js/audio.js?v=ae025bcb"></script>
-<script src="js/data.js?v=ae025bcb"></script>
-<script src="js/trstory.js?v=ae025bcb"></script>
-<script src="js/trtext.js?v=ae025bcb"></script>
-<script src="js/lang.js?v=ae025bcb"></script>
-<script src="js/state.js?v=ae025bcb"></script>
-<script src="js/screens.js?v=ae025bcb"></script>
-<script src="js/village.js?v=ae025bcb"></script>
-<script src="js/skills.js?v=ae025bcb"></script>
-<script src="js/finale.js?v=ae025bcb"></script>
-<script src="js/ink.js?v=ae025bcb"></script>
-<script src="js/summon.js?v=ae025bcb"></script>
-<script src="js/battle.js?v=ae025bcb"></script>
-<script src="js/feet.js?v=ae025bcb"></script>
-<script src="js/ground.js?v=ae025bcb"></script>
-<script src="js/cheer.js?v=ae025bcb"></script>
-<script src="js/idle.js?v=ae025bcb"></script>
-<script src="js/hud.js?v=ae025bcb"></script>
-<script src="js/online.js?v=ae025bcb"></script>
-<script src="js/clan.js?v=ae025bcb"></script>
-<script src="js/pc.js?v=ae025bcb"></script>
-<script src="js/tutor.js?v=ae025bcb"></script>
-<script src="js/main.js?v=ae025bcb"></script>
+<script src="js/art.js?v=0054f4bd"></script>
+<script src="js/icons.js?v=0054f4bd"></script>
+<script src="js/audio.js?v=0054f4bd"></script>
+<script src="js/data.js?v=0054f4bd"></script>
+<script src="js/trstory.js?v=0054f4bd"></script>
+<script src="js/trtext.js?v=0054f4bd"></script>
+<script src="js/lang.js?v=0054f4bd"></script>
+<script src="js/state.js?v=0054f4bd"></script>
+<script src="js/screens.js?v=0054f4bd"></script>
+<script src="js/village.js?v=0054f4bd"></script>
+<script src="js/skills.js?v=0054f4bd"></script>
+<script src="js/finale.js?v=0054f4bd"></script>
+<script src="js/ink.js?v=0054f4bd"></script>
+<script src="js/summon.js?v=0054f4bd"></script>
+<script src="js/battle.js?v=0054f4bd"></script>
+<script src="js/feet.js?v=0054f4bd"></script>
+<script src="js/ground.js?v=0054f4bd"></script>
+<script src="js/cheer.js?v=0054f4bd"></script>
+<script src="js/idle.js?v=0054f4bd"></script>
+<script src="js/hud.js?v=0054f4bd"></script>
+<script src="js/online.js?v=0054f4bd"></script>
+<script src="js/clan.js?v=0054f4bd"></script>
+<script src="js/pc.js?v=0054f4bd"></script>
+<script src="js/tutor.js?v=0054f4bd"></script>
+<script src="js/main.js?v=0054f4bd"></script>
 </body>
 </html>
