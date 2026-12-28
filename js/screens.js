@@ -45,13 +45,13 @@ function heroTile(id) {
 }
 function heroPage(id) {
   const d = HEROES[id], own = S.heroes[id];
-  const stage = `<div class="hstage"><img src="art/${id}-big.webp" alt=""><div class="hname"><div class="name">${d.name}</div><div class="desc">${elTag(id)} ${d.role}</div>${own ? `<div class="stars">${starTxt(own.stars)}</div>` : ""}</div>
+  const stage = `<div class="hstage"><img src="art/${id}-big.webp" alt=""><div class="hname"><div class="name">${d.name}</div><div class="desc">${elTag(id)} ${d.role}</div>${own ? `<div class="stars">${starTxt(own.stars).replace(/./g, "<span>$&</span>")}</div>` : ""}</div>
     <button class="info" data-act="hinfo" data-arg="${id}" aria-label="About ${d.name}">i</button></div>`;
   if (!own) return `<div class="hpage lock" data-id="${id}" style="--c:${elCol(id)}">${stage}<div class="hpanel"><div class="name">🔒 Not in your clan yet</div><div class="desc">${unlockTxt(d)}</div></div></div>`;
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), capped = own.lv >= heroCap();
   const need = STAR_SHARDS[own.stars - 1], sc = own.stars < 5 && starCost(own.stars);
   return `<div class="hpage" data-id="${id}" style="--c:${elCol(id)}">${stage}<div class="hpanel">
-    <div class="hstats"><div><small>Level</small><b>${own.lv}<i>/${heroCap()}</i></b></div><div><small>HP</small><b>${st.hp}</b></div><div><small>Attack</small><b>${Math.round(st.atk)}</b></div><div><small>Speed</small><b>${SPD[id] + st.g.spd}</b></div>${st.g.crit ? `<div><small>Critical</small><b>${st.g.crit}%</b></div>` : ""}${st.ki ? `<div><small>Ki gain</small><b>+${st.ki}%</b></div>` : ""}</div>
+    <div class="hstats"><div><small>Level</small><b><span data-n="lv">${own.lv}</span><i>/${heroCap()}</i></b></div><div><small>HP</small><b data-n="hp">${st.hp}</b></div><div><small>Attack</small><b data-n="atk">${Math.round(st.atk)}</b></div><div><small>Speed</small><b>${SPD[id] + st.g.spd}</b></div>${st.g.crit ? `<div><small>Critical</small><b>${st.g.crit}%</b></div>` : ""}${st.ki ? `<div><small>Ki gain</small><b>+${st.ki}%</b></div>` : ""}</div>
     <div class="eq">${Object.keys(SLOTS).map(sl => { const it = itemById(own.eq[sl]);
       return `<button class="slot" data-tip="${it ? `${it.name}|${[it.atk && `Attack +${it.atk}`, it.hp && `HP +${it.hp}`, it.ki && `Ki gain +${it.ki}%`].filter(Boolean).join(", ")}` : `${SLOTS[sl].name}|Empty`}" data-act="slot" data-arg="${id}:${sl}" style="border-color:${it ? RARITY[it.rarity].color : "#ffffff22"}">${SLOTS[sl].icon}<small style="color:${it ? RARITY[it.rarity].color : "inherit"}">${it ? it.name : "+ " + SLOTS[sl].name}</small></button>`; }).join("")}${artSlot(id)}</div>
     ${Object.entries(st.g.on).filter(([, n]) => n > 1).map(([k, n]) => setLine(k, n)).join("")}
@@ -62,6 +62,31 @@ function heroPage(id) {
       <button class="b ${own.shards < need ? "alt" : "teal"}" data-act="star" data-arg="${id}" ${needAttr(sc, own.shards < need)}>Star up ${price(sc)}</button></div>` : `<div class="desc hstar">⭐ Max stars</div>`}
     <div class="hact">${capped ? `<button class="b alt" data-act="go" data-arg="bsheet:dojo">Upgrade Dojo first</button>` : `<button class="b" data-act="lvl" data-arg="${id}" ${needAttr(cost)}>Level up<br>${price(cost)}</button>`}
     ${id === "miku" ? "" : `<button class="b alt" data-act="team" data-arg="${id}">${inTeam ? "Remove from team" : "Add to team"}</button>`}</div>${!inTeam && own.lv === sharedLv() && Object.keys(S.heroes).length > TEAM_MAX ? `<p class="note">${d.name} shares the level of your fourth highest hero. Raise your top four and ${d.name} rises for free</p>` : ""}${isPC() ? `<h3 class="sh">Skills</h3>${heroSkills(id)}` : ""}</div></div>`;
+}
+
+// a level or star gained on the open hero page: light climbs the hero, the numbers count up from the old ones
+const heroNums = id => { const s = heroStats(id); return { lv: S.heroes[id].lv, hp: s.hp, atk: Math.round(s.atk) }; };
+function grew(id, was, star) {
+  const pg = $("sheet").hidden ? null : $("sheet").querySelector(`.hpage[data-id="${id}"]`); if (!pg) return false;
+  const now = heroNums(id), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, out = "cubic-bezier(0.23,1,0.32,1)", st = pg.querySelector(".hstage"), img = st.querySelector("img");
+  const gone = (el, kf, o) => { el.animate(kf, { fill: "both", easing: out, ...o }).onfinish = () => el.remove(); };
+  const lit = img.cloneNode(); lit.className = star ? "hlit gold" : "hlit"; img.after(lit);
+  gone(lit, calm ? { opacity: [.5, 0] } : { maskPosition: ["0 200%", "0 -100%"], webkitMaskPosition: ["0 200%", "0 -100%"] }, { duration: star ? 900 : 600, easing: "cubic-bezier(0.4,0,0.4,1)" });
+  if (!calm) for (let i = 0; i < (star ? 16 : 8); i++) {
+    const m = document.createElement("i"); m.className = star ? "hmote gold" : "hmote"; m.style.left = 24 + Math.random() * 52 + "%"; img.after(m);
+    gone(m, { transform: ["translateY(0) scaleY(1)", `translateY(-${140 + Math.random() * 180}px) scaleY(.4)`], opacity: [0, 1, 0] }, { duration: 600 + Math.random() * 400, delay: Math.random() * 180 });
+  }
+  if (star && !calm) { const s = [...pg.querySelectorAll(".hname .stars > *")][S.heroes[id].stars - 1]; if (s) s.animate({ transform: ["scale(2.6) rotate(-40deg)", "scale(1)"], opacity: [0, 1] }, { duration: 450, delay: 250, fill: "backwards", easing: out }); }
+  for (const k in now) {
+    const el = pg.querySelector(`[data-n="${k}"]`), d = now[k] - was[k]; if (!el || d <= 0) continue;
+    const p = document.createElement("em"); p.className = "hplus"; p.textContent = "+" + d; el.closest("div").append(p);
+    gone(p, { transform: calm ? "none" : ["translateY(8px)", "none", "none"], opacity: [0, 1, 1, 0] }, { duration: 1300 });
+    if (calm) continue;
+    const t0 = performance.now(), dur = star ? 700 : 400;
+    el.textContent = was[k];
+    requestAnimationFrame(function step(t) { const q = Math.min(1, Math.max(0, (t - t0) / dur)); el.textContent = Math.round(was[k] + d * (1 - (1 - q) ** 3)); if (q < 1 && el.isConnected) requestAnimationFrame(step); });
+  }
+  return true;
 }
 
 // how much power the best free gear would add
@@ -118,7 +143,7 @@ function arenaHtml() {
 }
 
 let taps = 0;
-let bagTab = "all", bagSel = 0;   // open page and picked item of the bag
+let bagTab = "all", bagSel = 0, bagSort = "rarity";   // open page and picked item of the bag
 let qtab = "daily";   // open page of the Quests tab
 const VIEWS = {
   base() {
@@ -304,7 +329,7 @@ const ACT = {
     const o = S.heroes[id]; if (o.stars >= 5) return;
     const need = STAR_SHARDS[o.stars - 1], c = starCost(o.stars);
     if (o.shards < need || !canPay(c)) return;
-    SND.play("star"); pay(c); o.shards -= need; o.stars++; toast(`⭐ ${HEROES[id].name} reached ${o.stars} stars`); refreshSheet(); if (S.tab !== "base") render(); save();
+    const was = heroNums(id); SND.play("star"); pay(c); o.shards -= need; o.stars++; refreshSheet(); if (!grew(id, was, true)) toast(`⭐ ${HEROES[id].name} reached ${o.stars} stars`); if (S.tab !== "base") render(); save();
   },
   tower() {
     if (S.stage <= TOWER_UNLOCK) return toast(`The Endless Tower opens after Camp ${TOWER_UNLOCK}`);
@@ -369,7 +394,7 @@ const ACT = {
   },
   lvl(id) {
     const c = heroLvCost(id); if (S.heroes[id].lv >= heroCap() || !canPay(c)) return;
-    qAdd("lvl"); pay(c); S.heroes[id].lv++; toast(`⬆️ ${HEROES[id].name} reached level ${S.heroes[id].lv}`); const up = shareLv(); if (up.length) toast(`⬆️ ${roseTxt(up)}`); refreshSheet(); if (S.tab !== "base") render(); save();
+    const was = heroNums(id); qAdd("lvl"); pay(c); S.heroes[id].lv++; const up = shareLv(); if (up.length) toast(`⬆️ ${roseTxt(up)}`); refreshSheet(); if (!grew(id, was)) toast(`⬆️ ${HEROES[id].name} reached level ${S.heroes[id].lv}`); if (S.tab !== "base") render(); save();
   },
   team(id) {
     if (id === "miku") return toast("Miku leads the clan and always fights");
@@ -438,7 +463,7 @@ const ACT = {
       let h = `<div class="stitle2">${HEROES[hid].name} · ${SLOTS[sl].icon} ${SLOTS[sl].name}</div>`;
       h += cur ? `<h2 style="margin-top:12px">Equipped</h2>` + itemRow(cur, `<button class="b alt" data-act="unequip" data-arg="${hid}:${sl}">Remove</button>`) : `<p class="note" style="margin-top:8px">This slot is empty.</p>`;
       h += `<h2 style="margin-top:12px">Other items</h2>`;
-      h += list.length ? list.map(it => { const o = ownerOf(it.id); return itemRow(it, `<button class="b ${o ? "alt" : "teal"}" data-act="equip" data-arg="${hid}:${sl}:${it.id}">${!o ? "Equip" : cur ? "Swap" : "Take"}</button>`); }).join("")
+      h += list.length ? list.map(it => { const o = ownerOf(it.id); return itemRow(it, `<button class="b ${o ? "alt" : "teal"}" data-act="equip" data-arg="${hid}:${sl}:${it.id}">${!o ? "Equip" : cur ? "Swap" : "Take"}</button>`, !o && (!cur || itemPower(it) > itemPower(cur))); }).join("")
                        : `<p class="note">No items of this type. Win battles to get gear drops.</p>`;
       return h;
     }, hid);
@@ -462,16 +487,19 @@ const ACT = {
   bag(tab) {
     if (tab) { bagTab = tab; bagSel = 0; }
     openSheet(() => {
-      const list = S.inv.filter(i => bagTab === "all" || i.slot === bagTab).sort((a, b) => b.rarity - a.rarity || itemPower(b) - itemPower(a)), it = itemById(bagSel), o = it && ownerOf(it.id);
-      const junk = S.inv.filter(i => !i.rarity && !ownerOf(i.id)), v = it && salvageValue(it);
+      const sets = Object.keys(SETS), list = S.inv.filter(i => bagTab === "all" || i.slot === bagTab).sort((a, b) => (bagSort === "rarity" ? b.rarity - a.rarity : bagSort === "set" ? sets.indexOf(a.set) - sets.indexOf(b.set) : 0) || itemPower(b) - itemPower(a)), it = itemById(bagSel), o = it && ownerOf(it.id);
+      const junk = S.inv.filter(i => !i.rarity && !ownerOf(i.id)), v = it && salvageValue(it), fit = it && itemFor(it);
       return `<div class="stitle2">Bag <span class="lv">${S.inv.length} items</span></div>
         <div class="seg">${[["all", "All"], ...Object.keys(SLOTS).map(k => [k, SLOTS[k].name])].map(([k, t]) => `<button class="${bagTab === k ? "on" : ""}" data-act="bag" data-arg="${k}">${t}</button>`).join("")}</div>
-        <div class="bgrid">${list.map(i => { const w = ownerOf(i.id); return `<button class="${i.id === bagSel ? "on" : ""}" style="--rc:${RARITY[i.rarity].color}" data-act="bagsel" data-arg="${i.id}" aria-label="${i.name}, ${SETS[i.set].name}">${SLOTS[i.slot].icon}<small>Lv ${i.lvl}</small><i style="background:${SETS[i.set].col}"></i>${w ? `<img src="${ART.portrait(w)}" alt="">` : ""}</button>`; }).join("") || `<p class="note">Nothing here yet. Win battles to get gear</p>`}</div>
+        ${list.length > 1 ? `<div class="bsort"><span>Sort by</span>${[["rarity", "Rarity"], ["power", "Power"], ["set", "Set"]].map(([k, t]) => `<button aria-pressed="${bagSort === k}" data-act="bagsort" data-arg="${k}">${t}</button>`).join("")}</div>` : ""}
+        <div class="bgrid">${list.map(i => { const w = ownerOf(i.id); return `<button class="${i.id === bagSel ? "on" : ""}" style="--rc:${RARITY[i.rarity].color}" data-act="bagsel" data-arg="${i.id}" aria-label="${i.name}, ${SETS[i.set].name}${itemFor(i) ? ", better than worn" : ""}">${SLOTS[i.slot].icon}<small>Lv ${i.lvl}</small>${setMark(i.set)}${w ? `<img src="${ART.portrait(w)}" alt="">` : itemFor(i) ? `<i class="iup"></i>` : ""}</button>`; }).join("") || `<p class="note">Nothing here yet. Win battles to get gear</p>`}</div>
         <div class="bfoot">${it ? `<div class="bdet" style="--rc:${RARITY[it.rarity].color}"><div class="grow"><b>${it.name}</b><small>${RARITY[it.rarity].name} · Lv ${it.lvl}</small>${setTag(it.set)}<div>${itemStats(it)}</div><div class="subs">${subTxt(it)}</div><p class="note">2 pieces: ${SETS[it.set].t2}<br>3 pieces: ${SETS[it.set].t3}</p></div>
-          ${o ? `<small>Worn by ${HEROES[o].name}</small>` : `<button class="b alt" data-act="salvage" data-arg="${it.id}">Salvage<br><small>${costTxt(v)}</small></button>`}</div>`
+          ${o ? `<small>Worn by ${HEROES[o].name}</small>` : `<div class="bact">${fit ? `<button class="b teal" data-act="bagwear" data-arg="${fit}:${it.id}">Equip<br><small>${HEROES[fit].name}</small></button>` : ""}<button class="b alt" data-act="salvage" data-arg="${it.id}">Salvage<br><small>${costTxt(v)}</small></button></div>`}</div>`
         : junk.length ? `<button class="b alt upb" data-act="salvall"><span>Salvage all Common (${junk.length})</span><span>${costTxt({ scrap: junk.reduce((s, i) => s + salvageValue(i).scrap, 0) })}</span></button>` : `<p class="note" style="margin:0">Tap an item to see it or salvage it</p>`}</div>`;
     });
   },
+  bagsort(k) { bagSort = k; refreshSheet(); },
+  bagwear(arg) { const [hid, iid] = arg.split(":"), it = itemById(+iid); if (!it || ownerOf(it.id)) return; S.heroes[hid].eq[it.slot] = it.id; toast(`${HEROES[hid].name}: ${it.name} equipped`); refreshSheet(); render(); save(); },
   bagsel(id) { bagSel = bagSel === +id ? 0 : +id; const y = $("sheetBox").scrollTop; refreshSheet(); $("sheetBox").scrollTop = y; },
   salvall() {
     const junk = S.inv.filter(i => !i.rarity && !ownerOf(i.id)), sum = junk.reduce((s, i) => s + salvageValue(i).scrap, 0); if (!junk.length) return;

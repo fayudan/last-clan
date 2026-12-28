@@ -85,12 +85,28 @@ function rollRarity(stage, bonus = 0) {
 const dropItem = (lvl, bonus, minR = 0) => { const it = makeItem(rnd(Object.keys(SLOTS)), Math.max(minR, rollRarity(lvl, bonus)), lvl); S.inv.push(it); return it; };
 const itemStats = it => [it.atk ? `⚔️+${it.atk}` : "", it.hp ? `❤️+${it.hp}` : "", it.ki ? `⚡+${it.ki}% Ki` : ""].filter(Boolean).join(" ");
 const subTxt = it => Object.entries(it.sub || {}).map(([k, v]) => `<span>+${v}${SUBS[k][1]}</span>`).join("");
-const setTag = k => `<span class="set" style="--sc:${SETS[k].col}">${SETS[k].name}</span>`;
-const setLine = (k, n) => `<div class="sline" style="--sc:${SETS[k].col}"><b>${SETS[k].name} ${Math.min(n, 3)}/3</b><span class="${n > 1 ? "" : "off"}">${SETS[k].t2}</span><span class="${n > 2 ? "" : "off"}">${SETS[k].t3}</span></div>`;
-function itemRow(it, buttons = "") {
+// one drawn mark per set, so sets can be told apart without their colour
+const SET_MARK = {
+  gale: `<path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M3 9h10a3 3 0 1 0-3-3M3 14h14.5a3 3 0 1 1-3 3M3 19h6"/>`,
+  ember: `<path d="M13 1c1 5 6 7 6 13a7 7 0 0 1-14 1c0-3 1-5 3-7 0 2 1 3 2 3 2-3 3-6 3-10z"/>`,
+  claw: `<path d="M3 3c5 5 5 13 1 19 8-5 8-15-1-19zM10 1c5 6 5 15 1 22 8-6 8-17-1-22zM17 3c4 5 4 13 1 18 6-5 6-14-1-18z"/>`,
+  hammer: `<path d="M3 3h14l4 4-4 4h-3v12h-5V11H3z"/>`,
+  blood: `<path d="M12 1c4 7 7 10 7 14.5a7 7 0 0 1-14 0C5 11 8 8 12 1z"/>`,
+  peak: `<path d="M0 21 8.5 4l4.5 8 3-4 8 13z"/>`,
+};
+const setMark = k => `<svg class="smark" viewBox="0 0 24 24" fill="currentColor" style="color:${SETS[k].col}" aria-hidden="true">${SET_MARK[k]}</svg>`;
+const setTag = k => `<span class="set" style="--sc:${SETS[k].col}">${setMark(k)}${SETS[k].name}</span>`;
+// the team hero who gains most from a free item, against what that hero wears in the slot now
+function itemFor(it) {
+  if (ownerOf(it.id)) return null;
+  const worn = id => { const w = itemById(S.heroes[id].eq[it.slot]); return w ? itemPower(w) : 0; }, id = S.team.reduce((a, b) => worn(b) < worn(a) ? b : a);
+  return itemPower(it) > worn(id) ? id : null;
+}
+const setLine = (k, n) => `<div class="sline" style="--sc:${SETS[k].col}"><b>${setMark(k)}${SETS[k].name} ${Math.min(n, 3)}/3</b><span class="${n > 1 ? "" : "off"}">${SETS[k].t2}</span><span class="${n > 2 ? "" : "off"}">${SETS[k].t3}</span></div>`;
+function itemRow(it, buttons = "", up = false) {
   const o = ownerOf(it.id);
   return `<div class="item" style="--rc:${RARITY[it.rarity].color}"><div style="font-size:22px">${SLOTS[it.slot].icon}</div><div class="grow">
-    <div class="nm">${it.name} <span class="lv">Lv ${it.lvl} · ${RARITY[it.rarity].name}</span>${setTag(it.set)}</div><div class="st">${itemStats(it)}${o ? ` · on ${HEROES[o].name}` : ""}</div>${it.rarity ? `<div class="subs">${subTxt(it)}</div>` : ""}</div>${buttons}</div>`;
+    <div class="nm">${up ? `<i class="iup" role="img" aria-label="Better than the worn item"></i>` : ""}${it.name} <span class="lv">Lv ${it.lvl} · ${RARITY[it.rarity].name}</span>${setTag(it.set)}</div><div class="st">${itemStats(it)}${o ? ` · on ${HEROES[o].name}` : ""}</div>${it.rarity ? `<div class="subs">${subTxt(it)}</div>` : ""}</div>${buttons}</div>`;
 }
 const salvageValue = it => ({ scrap: worth("scrap", 0.03 * RARITY[it.rarity].mul, 30), ...(it.rarity ? { crystal: [0, 1, 3, 8][it.rarity] } : {}) });
 

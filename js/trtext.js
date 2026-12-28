@@ -1104,4 +1104,10 @@ Can get stronger = Güçlendirilebilir
 {} x 5m = {} x 5 dk
 {} x 30m = {} x 30 dk
 {} x 2h = {} x 2 sa
+Sort by = Sırala
+Rarity = Nadirlik
+Power = Güç
+Set = Set
+Better than the worn item = Takılı olandan iyi
+{}, {}, better than worn = {}, {}, takılı olandan iyi
 `;
