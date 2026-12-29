@@ -668,3 +668,8 @@ body:not(:has(#sheet:not([hidden]), #battle:not([hidden]))):has(#view.mapv) #toa
 @media not all and (min-width: 1000px) and (min-height: 560px) { body:has(#next:not([hidden])):not(:has(#sheet:not([hidden]), #battle:not([hidden]), #net:not([hidden]), #story:not([hidden]))) #toasts { bottom: calc(144px + env(safe-area-inset-bottom)); } }
 @media (max-height: 720px) { @media not all and (min-width: 1000px) and (min-height: 560px) { #next { top: 60px; bottom: auto; } } }
 @media (min-width: 1000px) and (min-height: 560px) { body:not(:has(#sheet:not([hidden]), #battle:not([hidden]), #net:not([hidden]), #story:not([hidden]))) #toasts { left: 120px; right: auto; bottom: 20px; } }
+
+/* reporting a name */
+.flag { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--mut, #9aa4d8); } .flag:active { color: #ff8a8a; } @media (hover: hover) { .flag:hover { color: #ff8a8a; } }
+.rival .name .flag { margin: -12px 0 -12px 2px; vertical-align: middle; } .oro .flag { position: absolute; z-index: 2; right: 8px; top: 8px; border-radius: 12px; background: #10173ab8; color: #dfe4ff; } .ptop .flag { margin-right: -12px; }
+.nwho { margin: 0; font: 700 20px/1.3 var(--disp); color: var(--champ); overflow-wrap: anywhere; } .nrul { font-size: 13px !important; } .nrul a { color: inherit; text-decoration: underline; }

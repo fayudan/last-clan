@@ -7,7 +7,7 @@ const ONLINE = (() => {
   const SERVER = LOCAL ? "http://localhost:8787" : "https://last-clan-server.vibeq2026.workers.dev";
   const ACC_KEY = "lastClan.account", CODE = /^[0-9a-f]{48}\.[0-9a-f]{48}$/, WIN_CRYSTAL = 15, WIN_PAID = 5;
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`).replace(/^.+$/, "\u2063$&\u2063"), net = $("net"), wait = ms => new Promise(r => setTimeout(r, ms));
-  let acc = null, state = "connecting", sent = "", pushing = false, lost = false, top = null, tab = "live", view = "", def = false, sel = null, going = false;
+  let acc = null, state = "connecting", sent = "", pushing = false, lost = false, top = null, tab = "live", view = "", def = false, sel = null, going = false, renamed = "";
   try { const a = JSON.parse(store.getItem(ACC_KEY)); if (a && CODE.test(`${a.id}.${a.token}`)) acc = a; } catch {}
   const keep = () => store && store.setItem(ACC_KEY, JSON.stringify(acc)), auth = (a = acc) => `${a.id}.${a.token}`;
   // status 0 = the server could not be reached
@@ -29,6 +29,18 @@ const ONLINE = (() => {
   for (const p of pics) if (p.complete) count(); else { p.addEventListener("load", count); p.addEventListener("error", count); }
   const stall = setInterval(() => { if (got >= pics.length) clearInterval(stall); else if (++quiet > 12) { got = pics.length - 1; count(); } }, 1000);   // nothing arrived for 12 s: play with what is here
 
+  // ---- names of other players and clans: a rude one can be reported, and is hidden for this player from then on ----
+  const RULES = "https://fayudan.github.io/last-clan/rules.html", ckey = (name, kind) => `${kind}:${name.toLowerCase()}`, hid = (name, kind) => !!(S.hid && S.hid[ckey(name, kind)]);
+  const who = (name, kind = "player") => hid(name, kind) ? (kind === "clan" ? "Hidden clan" : "Hidden player") : esc(name);
+  const flag = (name, kind = "player") => `<button class="flag" data-act="rpt" data-arg="${kind}:${encodeURIComponent(name)}" aria-label="Report this name"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4M6 4.5c4-2 7 2 12 0v9c-5 2-8-2-12 0"/></svg></button>`;
+  function report(arg) {
+    const kind = arg.split(":")[0], name = decodeURIComponent(arg.slice(kind.length + 1)), k = ckey(name, kind), clan = kind === "clan"; let done;
+    if (hid(name, kind)) { panel(`<h2>Show this name again?</h2><p class="note">You reported it and hid it for yourself</p><button class="b full" id="nrep">Show the name</button><button class="rst" id="ncancel">Go back</button>`); done = () => { delete S.hid[k]; }; }
+    else { panel(`<h2>Report this name?</h2><p class="nwho">${esc(name)}</p><p class="note">${clan ? "Is this clan's name rude or hurtful? We look at every report and can change the name. It is hidden for you right away" : "Is this player's name rude or hurtful? We look at every report and can change the name. It is hidden for you right away"}</p><p class="nerr" id="nerr" role="alert"></p><button class="b full" id="nrep">Report and hide</button><button class="rst" id="ncancel">Go back</button>`);
+      done = async () => { $("nrep").disabled = true; const r = await post("/report", { kind, name }); if (r.status !== 200) { if ($("nrep")) { $("nrep").disabled = false; $("nerr").textContent = "No connection. Try again"; } return false; } (S.hid ||= {})[k] = 1; toast("Thank you. The name was reported and hidden"); }; }
+    $("ncancel").onclick = unpanel; $("nrep").onclick = async () => { if (await done() === false) return; unpanel(); save(); refreshSheet(); };
+  }
+
   // ---- account and save ----
   function takeSave(raw) {
     if (!readSave(raw)) return false;
@@ -45,7 +57,7 @@ const ONLINE = (() => {
     if (r.status !== 200) return failed();
     // another phone played on: its save is newer than this one
     if (!inTest() && r.save && r.rev > (acc.rev || 0)) takeSave(r.save);
-    acc.rev = r.rev; acc.name = r.name; keep(); rank(r); setState("ready"); navigator.storage?.persist?.().catch(() => {});   // asks the browser not to clear the account
+    if (acc.name && acc.name !== r.name) renamed = r.name; acc.rev = r.rev; acc.name = r.name; keep(); rank(r); setState("ready"); navigator.storage?.persist?.().catch(() => {});   // asks the browser not to clear the account
   }
   // the rating on the map and the wins for the goal
   const rank = r => { const P = mine(); P.rating = r.rating; P.wins = r.wins; };
@@ -77,15 +89,15 @@ const ONLINE = (() => {
   // returns an error text; on success the page starts again
   async function remove() { const r = await post("/delete"); if (r.status !== 200 && r.status !== 401) return "No connection. Your account was not deleted"; wipe(); return ""; }
   function askName(done) {
-    panel(`<h2>Name your clan leader</h2><p class="note">Other players see this name. Your progress is saved online</p><form id="nform"><input id="nname" class="ninp" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Your name" placeholder="3 to 14 letters or digits"><p class="nerr" id="nerr" role="alert"></p><button class="b full">Start</button></form>
+    panel(`<h2>Name your clan leader</h2><p class="note">Other players see this name. Your progress is saved online</p><form id="nform"><input id="nname" class="ninp" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Your name" placeholder="3 to 14 letters or digits"><p class="nerr" id="nerr" role="alert"></p><button class="b full">Start</button></form><p class="note nrul">By starting you accept the <a href="${RULES}" target="_blank" rel="noopener">game rules</a> and the <a href="${RULES.replace("rules", "privacy")}" target="_blank" rel="noopener">privacy policy</a></p>
       <button class="rst" id="nhave">I have a code from another device</button>`);
     $("nform").onsubmit = async e => {
       e.preventDefault(); const b = e.target.querySelector("button"); b.disabled = true; $("nerr").textContent = ""; const r = await post("/join", { name: $("nname").value }, null); b.disabled = false;
-      if (r.status !== 200) return $("nerr").textContent = r.error === "taken" ? "This name is taken" : r.error === "name" ? "Use 3 to 14 letters, digits or spaces" : r.error === "busy" ? "Too many new players from here. Try again in an hour" : "No connection. Try again";
+      if (r.status !== 200) return $("nerr").textContent = r.error === "taken" ? "This name is taken" : r.error === "rude" ? "This name cannot be used. Pick another one" : r.error === "name" ? "Use 3 to 14 letters, digits or spaces" : r.error === "busy" ? "Too many new players from here. Try again in an hour" : "No connection. Try again";
       acc = { id: r.id, token: r.token, name: r.name, rev: 0 }; keep(); unpanel(); push(); done();
     };
     $("nhave").onclick = () => {
-      panel(`<h2>Bring your clan here</h2><p class="note">On the other device: Settings, then Move to another device</p><textarea id="ncode" class="svc" aria-label="Your account code" placeholder="Paste the code here"></textarea><p class="nerr" id="nerr" role="alert"></p><button class="b full" id="nuse">Continue</button><button class="rst" id="nback">Back</button>`);
+      panel(`<h2>Bring your clan here</h2><p class="note">On the other device: Settings, then Move to another device</p><textarea id="ncode" class="svc" aria-label="Your account code" placeholder="Paste the code here"></textarea><p class="nerr" id="nerr" role="alert"></p><button class="b full" id="nuse">Continue</button><button class="rst" id="nback">Go back</button>`);
       $("nback").onclick = () => askName(done); $("nuse").onclick = async () => { const e = await useCode($("ncode").value); if (e) $("nerr").textContent = e; else { unpanel(); done(); } };
     };
   }
@@ -128,14 +140,14 @@ const ONLINE = (() => {
         ${bench.length ? `<div class="fbench"><small>${sel ? `Swap with ${HEROES[sel].name}` : "On the bench"}</small>${bench.map(id => `<button class="${sel ? "go" : ""}" data-act="ppick" data-arg="${id}" aria-label="${HEROES[id].name}">${avatar(id, 44)}</button>`).join("")}</div>` : ""}
         ${styleHtml(ids)}${back}`;
     }
-    if (view === "log") return seg + head + `<div class="arow2"><h2>History</h2></div>${top && top.log.length ? `<ul class="flog">${top.log.map(f => `<li class="${f.win === 1 ? "won" : ""}"><span class="w">${f.win === 1 ? "Won" : f.win ? "Draw" : "Lost"}</span><div class="grow"><b>${esc(f.name)}</b><small>${f.attack ? "You attacked" : "Attacked you"} · ${ago(f.at)}</small></div><span class="d">${f.d > 0 ? "+" : ""}${f.d}</span>${f.back ? `<button class="b" data-act="aback" data-arg="${f.id}">Revenge</button>` : ""}</li>`).join("")}</ul><p class="note">Revenge is free, once per attack, within a day</p>` : `<p class="note">No fights yet. Attack a rival, or wait until somebody attacks you</p>`}${back}`;
-    if (view === "rank") return seg + head + `<div class="arow2"><h2>Ranking</h2></div>${top && top.top.length ? `<ol class="ptop">${top.top.map((r, i) => `<li class="${r.you ? "you" : ""}"><i>${i + 1}</i><span>${esc(r.name)}</span><b>${r.rating}</b></li>`).join("")}</ol>` : `<p class="note">Nobody has fought yet</p>`}
+    if (view === "log") return seg + head + `<div class="arow2"><h2>History</h2></div>${top && top.log.length ? `<ul class="flog">${top.log.map(f => `<li class="${f.win === 1 ? "won" : ""}"><span class="w">${f.win === 1 ? "Won" : f.win ? "Draw" : "Lost"}</span><div class="grow"><b>${who(f.name)}</b><small>${f.attack ? "You attacked" : "Attacked you"} · ${ago(f.at)}</small></div><span class="d">${f.d > 0 ? "+" : ""}${f.d}</span>${f.back ? `<button class="b" data-act="aback" data-arg="${f.id}">Revenge</button>` : ""}${flag(f.name)}</li>`).join("")}</ul><p class="note">Revenge is free, once per attack, within a day</p>` : `<p class="note">No fights yet. Attack a rival, or wait until somebody attacks you</p>`}${back}`;
+    if (view === "rank") return seg + head + `<div class="arow2"><h2>Ranking</h2></div>${top && top.top.length ? `<ol class="ptop">${top.top.map((r, i) => `<li class="${r.you ? "you" : ""}"><i>${i + 1}</i><span>${r.you ? esc(r.name) : who(r.name)}</span><b>${r.rating}</b>${r.you ? "" : flag(r.name)}</li>`).join("")}</ol>` : `<p class="note">Nobody has fought yet</p>`}
       <p class="note" style="margin-top:12px">Every Monday your league pays: Bronze 💠60, Silver 💠120, Gold 💠200, Diamond 💠300, if you attacked in the week before</p>${back}`;
     const n = fresh(), own = arenaPower(arenaTeam(false));
     return seg + head + `<div class="anav">${[["team", "My teams"], ["log", "History"], ["rank", "Ranking"]].map(([k, t]) => `<button class="b alt" data-act="aview" data-arg="${k}">${t}${k === "log" && n ? `<i>${n}</i>` : ""}</button>`).join("")}</div>
       <div class="arow2"><h2>Rivals</h2><button class="b alt" data-act="amore" ${top && top.foes ? "" : "disabled"}>New rivals</button></div>
       <p class="note">You fight a copy of their team. Your power ${fmt(own)}. The first ${WIN_PAID} wins each day pay 💠${WIN_CRYSTAL} each</p>
-      ${top && top.foes ? top.foes.map((f, i) => `<div class="card rival ${f.done ? "done" : ""}"><div class="grow"><div class="name">${esc(f.name)}</div><div class="desc">${league(f.rating)[1]} ${f.rating} · Power ${fmt(f.power)}</div><div class="rh">${f.show.map(h => `<span>${avatar(h.id, 40)}<small>${h.lv}</small></span>`).join("")}</div></div>
+      ${top && top.foes ? top.foes.map((f, i) => `<div class="card rival ${f.done ? "done" : ""}"><div class="grow"><div class="name">${who(f.name)}${flag(f.name)}</div><div class="desc">${league(f.rating)[1]} ${f.rating} · Power ${fmt(f.power)}</div><div class="rh">${f.show.map(h => `<span>${avatar(h.id, 40)}<small>${h.lv}</small></span>`).join("")}</div></div>
         <button class="b" data-act="afoe" data-arg="${i}" ${f.done || !top.left ? "disabled" : ""}>${f.done ? "Fought" : "Fight"}</button></div>`).join("") : `<p class="note">Looking for rivals…</p>`}
       <button class="b alt full" data-act="pfriend">Fight a friend's team</button>`;
   }
@@ -149,7 +161,7 @@ const ONLINE = (() => {
   }
   const go = async what => { const e = await attack(what); if (e) toast(e); };
   function friend() {
-    panel(`<h2>Fight a friend's team</h2><p class="note">Type your friend's player name. You fight a copy of their defense team. Points do not change and no attack is used</p><form id="nform"><input id="nname" class="ninp" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Your friend's name" placeholder="Player name"><p class="nerr" id="nerr" role="alert"></p><button class="b full">Fight</button></form><button class="rst" id="ncancel">Back</button>`);
+    panel(`<h2>Fight a friend's team</h2><p class="note">Type your friend's player name. You fight a copy of their defense team. Points do not change and no attack is used</p><form id="nform"><input id="nname" class="ninp" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Your friend's name" placeholder="Player name"><p class="nerr" id="nerr" role="alert"></p><button class="b full">Fight</button></form><button class="rst" id="ncancel">Go back</button>`);
     $("ncancel").onclick = unpanel; $("nform").onsubmit = async e => { e.preventDefault(); const c = $("nname").value.trim(); if (!c) return; const t = await attack({ friend: c }); if (t && $("nerr")) $("nerr").textContent = t; };
   }
 
@@ -178,7 +190,7 @@ const ONLINE = (() => {
     function begin(m) {
       foe = m.foe; n = m.n; q = []; next = null; busy = false;
       if (!game) {
-        unpanel(); closeSheet(); if (!initBattle(m.raid ? `Orochi Lv ${m.raid.lv}` : esc(foe.name), "pvp")) return ws.close(); game = B; if (m.raid) { B.raid = m.raid; B.maxRounds = RAID.rounds; }
+        unpanel(); closeSheet(); if (!initBattle(m.raid ? `Orochi Lv ${m.raid.lv}` : who(foe.name), "pvp")) return ws.close(); game = B; if (m.raid) { B.raid = m.raid; B.maxRounds = RAID.rounds; }
         B.net = { step, send, quit, skip, cur: null, info, hit: (t, d) => { const i = hits.findIndex(h => h[0] === U.indexOf(t)); if (i < 0) return [d, false]; const h = hits.splice(i, 1)[0]; return [h[1], !!h[2]]; }, pick: t => U[picks.shift()] || t };
         U = m.units.map(x => { const u = unitAt(x.kind, x.side, x.hp, 1, x.cell, { isHero: !x.boss, boss: x.boss, spd: x.spd, kiMul: x.kiMul, healMul: x.healMul, rel: x.rel, rv: x.rv, sty: x.sty, set: x.set }); B.units.push(u); return u; });
         openBattleUI(); U.forEach((u, i) => { u.tMax = m.units[i].tMax; });
@@ -210,7 +222,7 @@ const ONLINE = (() => {
     if (dayTurned(P.date)) { P.date = dayKey(); P.paid = 0; }
     if (e.win === "you" && r && P.paid < WIN_PAID) { P.paid++; S.res.crystal += WIN_CRYSTAL; h = rwChips({ crystal: WIN_CRYSTAL }); }
     if (e.win === "you") qAdd("win");
-    const why = { left: "You left the fight", away: "You were away, so Auto finished the fight", lost: "The connection was lost. Auto finishes the fight, see History" }[e.why] || `against ${esc(f.name)}`;
+    const why = { left: "You left the fight", away: "You were away, so Auto finished the fight", lost: "The connection was lost. Auto finishes the fight, see History" }[e.why] || `against ${who(f.name)}`;
     if (r) { P.rating = r[0]; if (e.win === "you") P.wins = (P.wins || 0) + 1; if (top) top.me.rating = r[0]; }
     return `<h2 class="rt">${{ you: "Victory", foe: "Defeat", draw: "Draw", none: "Connection lost" }[e.win]}</h2><div class="desc">${why}</div>${r ? `<div style="margin-top:8px">${r[0]} points <b>(${r[1] > 0 ? "+" : ""}${r[1]})</b></div>` : `<div class="desc" style="margin-top:8px">${e.win === "none" ? "" : "A friendly fight. Your points did not change"}</div>`}${h}`;
   }
@@ -220,10 +232,11 @@ const ONLINE = (() => {
     aview(k) { view = k; sel = null; if (k === "log" && top && top.log.length) { mine().seen = top.log[0].id; save(); } refreshSheet(); $("sheetBox").scrollTop = 0; }, adef(k) { def = !!k; sel = null; refreshSheet(); },
     pcell(i) { const { ids, cells } = squad(), at = ids.find(id => cells[id] === +i); if (!sel) { sel = at || null; return refreshSheet(); } if (at) cells[at] = cells[sel]; cells[sel] = +i; setSquad(ids, cells); },
     ppick(id) { const { ids, cells } = squad(); if (!sel) return toast("Tap a hero in the formation first, then the one to swap in"); cells[id] = cells[sel]; const out = sel; delete cells[out]; setSquad(ids.map(x => x === out ? id : x), cells); },
-    amore: () => refresh(true), afoe(i) { go({ foe: +i }); }, aback(id) { go({ back: +id }); }, pfriend: friend,
+    amore: () => refresh(true), afoe(i) { go({ foe: +i }); }, aback(id) { go({ back: +id }); }, pfriend: friend, rpt: report,
   });
   // after the tutorial: asks to keep the code, again every three days until it is kept
-  function remind() { if (!acc || S.codeKept || window.desktop || inTest() || TUTOR.on() || S.stage < 6 || ST || !$("sheet").hidden || Date.parse(dayKey()) - Date.parse(S.codeAsk) < 3 * 864e5) return; ACT.keepsafe(); }
+  function remind() { if (renamed) { panel(`<h2>Your name was changed</h2><p class="note">It was reported and it was against the game rules. Your new name:</p><p class="nwho">${esc(renamed)}</p><button class="b full" id="nok">Continue</button>`); renamed = ""; $("nok").onclick = unpanel; return; }
+    if (!acc || S.codeKept || window.desktop || inTest() || TUTOR.on() || S.stage < 6 || ST || !$("sheet").hidden || Date.parse(dayKey()) - Date.parse(S.codeAsk) < 3 * 864e5) return; ACT.keepsafe(); }
   boot();
-  return { net: { post, esc, push, panel, unpanel, play, down }, remind, loaded, remove, start, html, open() { sel = null; view = ""; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
+  return { net: { post, esc, who, flag, push, panel, unpanel, play, down }, remind, loaded, remove, start, html, open() { sel = null; view = ""; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
 })();
