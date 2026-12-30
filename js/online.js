@@ -13,7 +13,9 @@ const ONLINE = (() => {
   // status 0 = the server could not be reached
   async function post(path, body, a = acc, opts = {}) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 12000);
-    try { const r = await fetch(SERVER + path, { method: "POST", signal: c.signal, headers: { "content-type": "application/json", ...(a ? { Authorization: auth(a) } : {}) }, body: JSON.stringify(body || {}), ...opts }); const d = await r.json().catch(() => ({})); if (typeof d.now === "number") setTime(d.now); return { status: r.status, ...d }; }
+    try { const r = await fetch(SERVER + path, { method: "POST", signal: c.signal, headers: { "content-type": "application/json", ...(a ? { Authorization: auth(a) } : {}) }, body: JSON.stringify(body || {}), ...opts }); const d = await r.json().catch(() => ({})); if (typeof d.now === "number") setTime(d.now);
+      if (r.status === 401 && a && a === acc && acc.next) { acc.token = acc.next; delete acc.next; keep(); return post(path, body, acc, opts); }   // the new code had arrived, only the answer was lost
+      return { status: r.status, ...d }; }
     catch { return { status: 0 }; } finally { clearTimeout(t); }
   }
 
@@ -43,8 +45,8 @@ const ONLINE = (() => {
 
   // ---- account and save ----
   function takeSave(raw) {
-    if (!readSave(raw)) return false;
-    store.setItem(SAVE_KEY, raw); load(); V.walkers = []; S.tab = "base"; SND.applyOpts(); closeSheet(); render(); return true;
+    if (!cleanSave(raw)) return false;
+    store.removeItem(REAL_KEY); store.setItem(SAVE_KEY, raw); load(); V.walkers = []; S.tab = "base"; SND.applyOpts(); closeSheet(); render(); return true;
   }
   // a first connection that fails is tried again by itself
   let again = 0; const failed = () => { setState("down"); clearTimeout(again); again = setTimeout(() => { if (state === "down") boot(); }, 4000); };
@@ -67,7 +69,7 @@ const ONLINE = (() => {
     const r = await post("/save", { rev: acc.rev || 0, save: raw }, acc, last && raw.length < 60000 ? { keepalive: true } : {}); pushing = false;
     if (r.status === 200) { acc.rev = r.rev; sent = raw; keep(); }
     else if (r.status === 0) down();
-    else if (r.status === 401) { panel(`<h2>This account was deleted</h2><p class="note">It was deleted on another device</p><button class="b full" id="nload">Continue</button>`); $("nload").onclick = wipe; }
+    else if (r.status === 401) { panel(`<h2>You were signed out</h2><p class="note">The account was deleted, or its code was changed on another device</p><button class="b full" id="nload">Continue</button>`); $("nload").onclick = wipe; }
     else if (r.status === 409) {
       const l = await post("/load"); if (l.status !== 200) return;
       if (l.save === raw) { acc.rev = l.rev; sent = raw; keep(); return; }   // it had arrived, only the answer was lost
@@ -84,6 +86,12 @@ const ONLINE = (() => {
   }
   addEventListener("offline", down); setInterval(() => push(), 60000);
   document.addEventListener("visibilitychange", () => { if (document.hidden) push(true); else if (state === "ready") post("/top"); });   // coming back sets the clock
+  // for a code that got into the wrong hands: every other device is signed out. The new one is kept before it is sent
+  async function newCode() {
+    if (!acc) return "No connection. Try again"; if (!acc.next) { acc.next = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, "0")).join(""); keep(); }
+    const r = await post("/newcode", { token: acc.next }); if (r.status !== 200) return "No connection. Try again";
+    if (acc.next) { acc.token = acc.next; delete acc.next; keep(); } return "";
+  }
   // forget this player on this device
   function wipe() { acc = null; wiped = true; for (const k of Object.keys(store)) if (k === ACC_KEY || k.startsWith(SAVE_KEY)) store.removeItem(k); location.reload(); }
   // returns an error text; on success the page starts again
@@ -157,7 +165,7 @@ const ONLINE = (() => {
     if (going) return ""; going = true; await push();   // the server reads the team from the newest save
     const r = await post("/attack", what); going = false;
     if (r.status === 200) { if (top) top.left = r.left; closeSheet(); unpanel(); panel(`<h2>Entering the Arena</h2><i class="nspin"></i>`); play(r); return ""; }
-    if (r.status === 0) return "No connection. Try again"; if (r.error === "left") return "No attacks left today. Revenge is still free"; if (r.error === "nobody") return what.friend ? "No player has this name" : "This rival is gone. Get new rivals"; refresh(); return "This fight is not open any more";
+    if (r.status === 0) return "No connection. Try again"; if (r.status === 429) return "Too many tries. Wait a little"; if (r.error === "left") return "No attacks left today. Revenge is still free"; if (r.error === "nobody") return what.friend ? "No player has this name" : "This rival is gone. Get new rivals"; refresh(); return "This fight is not open any more";
   }
   const go = async what => { const e = await attack(what); if (e) toast(e); };
   function friend() {
@@ -237,6 +245,6 @@ const ONLINE = (() => {
   // after the tutorial: asks to keep the code, again every three days until it is kept
   function remind() { if (renamed) { panel(`<h2>Your name was changed</h2><p class="note">It was reported and it was against the game rules. Your new name:</p><p class="nwho">${esc(renamed)}</p><button class="b full" id="nok">Continue</button>`); renamed = ""; $("nok").onclick = unpanel; return; }
     if (!acc || S.codeKept || window.desktop || inTest() || TUTOR.on() || S.stage < 6 || ST || !$("sheet").hidden || Date.parse(dayKey()) - Date.parse(S.codeAsk) < 3 * 864e5) return; ACT.keepsafe(); }
-  boot();
-  return { net: { post, esc, who, flag, push, panel, unpanel, play, down }, remind, loaded, remove, start, html, open() { sel = null; view = ""; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
+  document.addEventListener("DOMContentLoaded", boot);   // a fast answer must not arrive before the last script
+  return { net: { post, esc, who, flag, push, panel, unpanel, play, down }, remind, loaded, remove, newCode, start, html, open() { sel = null; view = ""; openSheet(html); if (tab === "live") refresh(); }, result, useCode, get code() { return acc ? auth() : ""; }, get name() { return acc ? acc.name : ""; }, get state() { return state; }, push };
 })();

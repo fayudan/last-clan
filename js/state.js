@@ -285,11 +285,15 @@ const BAK_KEY = SAVE_KEY + ".bak";
 function readSave(raw) { try { const s = JSON.parse(raw); return s && s.res && s.heroes && s.heroes.miku && s.stage > 0 && Array.isArray(s.team) ? s : null; } catch { return null; } }
 // save code: the whole save as text, to keep or to move to another phone. Codes come from outside, so any text that could be markup is refused
 const saveCode = () => btoa(Array.from(new TextEncoder().encode(JSON.stringify(S)), b => String.fromCharCode(b)).join(""));
+// text that could run as part of the page never belongs in a save
+function cleanSave(raw) {
+  const s = readSave(raw); let ok = !!s; if (ok) JSON.parse(raw, (k, v) => { if (/[<>"&]/.test(k) || typeof v === "string" && /[<>"&]/.test(v)) ok = false; return v; });
+  return ok && Object.keys(s.heroes).every(id => Object.hasOwn(HEROES, id)) ? s : null;
+}
 function readCode(code) {
   try {
-    const raw = new TextDecoder().decode(Uint8Array.from(atob(code.replace(/\s/g, "")), c => c.charCodeAt(0))), s = readSave(raw); let ok = !!s && !s.test;
-    JSON.parse(raw, function (k, v) { if (/[<>"&]/.test(k) || (typeof v === "string" && /[<>"&]/.test(v))) ok = false; return v; });
-    return ok && Object.keys(s.heroes).every(id => HEROES[id]) && s.team.every(id => s.heroes[id]) && RES_OK(s) ? raw : null;
+    const raw = new TextDecoder().decode(Uint8Array.from(atob(code.replace(/\s/g, "")), c => c.charCodeAt(0))), s = cleanSave(raw);
+    return s && !s.test && s.team.every(id => s.heroes[id]) && RES_OK(s) ? raw : null;
   } catch { return null; }
 }
 const RES_OK = s => Object.keys(RES).every(r => Number.isFinite(s.res[r]) && s.res[r] >= 0);

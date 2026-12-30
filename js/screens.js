@@ -610,7 +610,7 @@ const ACT = {
   savecode() {
     const code = ONLINE.code;
     openSheet(() => `<div class="stitle2">Move to another device</div><p class="note">Your progress is saved online. This code opens your clan on another phone or PC. Anyone who has it can play as you, so do not share it</p>
-      <textarea id="svout" class="svc" readonly aria-label="Your account code">${code}</textarea><button class="b teal full" data-act="codecopy">Copy code</button>
+      <textarea id="svout" class="svc" readonly aria-label="Your account code">${code}</textarea><button class="b teal full" data-act="codecopy">Copy code</button><button class="rst" data-act="newask">Somebody else has my code</button>
       <h2 style="margin-top:20px">Use a code</h2><textarea id="svin" class="svc" placeholder="Paste an account code or an old save code" aria-label="Code to use"></textarea>
       <p class="note">Loading replaces the progress on this device</p><button class="b full" data-act="codeload">Load and replace</button>`);
   },
@@ -618,6 +618,11 @@ const ACT = {
     const t = $("svout"), ok = () => { S.codeKept = true; save(); toast("Code copied. Keep it somewhere safe"); }, old = () => { t.select(); document.execCommand("copy") ? ok() : toast("Hold the code and copy it"); };
     if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(ok, old); else old();
   },
+  newask() {
+    openSheet(() => `<div class="stitle2">Change your code?</div><p class="note">The old code stops working and every other device is signed out. Keep the new code somewhere safe</p><p class="nerr" id="derr" role="alert"></p>
+      <div class="hact"><button class="b alt" data-act="savecode">Keep my code</button><button class="b" data-act="newcode">Make a new code</button></div>`);
+  },
+  async newcode() { const b = document.querySelector('[data-act="newcode"]'); b.disabled = true; const e = await ONLINE.newCode(); if (e) { if ($("derr")) $("derr").textContent = e; b.disabled = false; return; } S.codeKept = false; save(); ACT.savecode(); toast("Your code is new. The old one no longer works"); },
   codeshare() { navigator.share({ title: LANG.say("Last Clan account code"), text: ONLINE.code }).then(() => { S.codeKept = true; save(); toast("Keep it somewhere safe"); }, () => {}); },
   // browsers may clear a site that is not opened for a while, and the code is the only way back in
   keepsafe() {

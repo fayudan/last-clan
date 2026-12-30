@@ -22,7 +22,7 @@ const CLAN = (() => {
   function take(r) { d = r; if (r.me) turn(r.me); if (sheetFn === html) refreshSheet(); }
   async function load(body = {}) {
     if (busy) return ""; busy = true; await push(); const r = await post("/clan", body); busy = false;
-    if (r.status === 0) { down(); return "No connection. Try again"; } if (r.status !== 200) return ERR[r.error] || "The clan did not answer. Try again"; take(r); return "";
+    if (r.status === 0) { down(); return "No connection. Try again"; } if (r.status !== 200) return r.status === 429 ? "Too many tries. Wait a little" : ERR[r.error] || "The clan did not answer. Try again"; take(r); return "";
   }
   const run = async body => { const e = await load(body); if (e) toast(e); };
 
@@ -50,7 +50,7 @@ const CLAN = (() => {
   async function fight() {
     if (busy) return; busy = true; await push(); const r = await post("/raid"); busy = false;
     if (r.status === 200) { closeSheet(); panel(`<h2>Orochi wakes</h2><i class="nspin"></i>`); return play(r); }
-    if (r.status === 0) return down(); toast(r.error === "left" ? "No tries left today" : r.error === "wait" ? "You can fight for this clan from Monday" : "The boss did not answer. Try again"); load();
+    if (r.status === 0) return down(); toast(r.error === "left" ? "No tries left today" : r.status === 429 ? "Too many tries. Wait a little" : r.error === "wait" ? "You can fight for this clan from Monday" : "The boss did not answer. Try again"); load();
   }
   // the text of the result screen
   function result() {
