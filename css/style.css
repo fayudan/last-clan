@@ -250,17 +250,18 @@
 
   /* heroes: portrait tiles + full-screen hero page (--c = element color) */
   .hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-  .htile { position: relative; aspect-ratio: 4 / 5; padding: 0; overflow: hidden; border: 1px solid var(--edge2); border-radius: 14px; text-align: left;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, #273161), #1c254e 85%); box-shadow: var(--glow); transition: transform .12s; }
+  .htile { position: relative; aspect-ratio: 9 / 15; padding: 0; overflow: hidden; border: 1px solid var(--edge2); border-radius: 14px; text-align: left;
+    background: color-mix(in srgb, var(--c) 18%, #10152f); box-shadow: var(--glow); transition: transform .12s; }
   .htile:active { transform: scale(.98); }
   .htile.in { border-color: var(--champ2); }
-  .htile > img { position: absolute; top: calc(30% - var(--y) * var(--z) * 1.65%); left: 50%; height: calc(165% * var(--z)); max-width: none; transform: translateX(calc(-1 * var(--x))); }
-  .htile::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, #182046 88%); }
-  .htile.lock > img, .hpage.lock .hstage > img { filter: brightness(.22) saturate(.4); }
+  /* art/card-*.webp (araclar/banner.py): the face is always in the middle, 27% from the top, so any crop keeps it */
+  .htile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+  .htile::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, #0c1129d9 80%); }
+  .htile.lock > img { filter: brightness(.34) saturate(.25); } .hpage.lock .hstage > img { filter: brightness(.22) saturate(.4); }
   .htile > span { position: absolute; z-index: 1; }
   .htile .hlv { top: 8px; left: 8px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: rgba(24, 32, 70, .72); }
   .htile .tag { top: 8px; right: 8px; margin: 0; padding: 3px 8px; background: rgba(24, 32, 70, .72); } .htile .tag.team { background: var(--crim); }
-  .htile .hcap { left: 12px; right: 12px; bottom: 12px; } .hcap b { display: block; font-size: 19px; line-height: 1.3; font-weight: 700; } .hcap small { font-size: 12px; color: var(--t2); }
+  .htile .hcap { left: 12px; right: 12px; bottom: 12px; text-shadow: 0 1px 6px #0c1129; } .hcap b { display: block; font-size: 24px; line-height: 1.3; font-weight: 700; } .hcap small { font-size: 12px; color: var(--t2); }
 
   #sheetBox:has(.hpage, .sm) { height: 100%; max-height: none; padding: 0; border: 0; border-radius: 0; }
   #sheetBox:has(.hpage, .sm) > .x { position: absolute; z-index: 3; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #182046a8; color: var(--t1); }
@@ -526,7 +527,8 @@
     #bdock { position: absolute; top: 0; right: 0; bottom: 0; width: 400px; overflow-y: auto; padding: 20px 16px; background: var(--bg); border-left: 1px solid var(--edge2); }
 
     main[data-tab="heroes"] > .btns { grid-template-columns: repeat(4, 1fr) !important; } main[data-tab="heroes"] > .btns .b { min-height: 48px; font-size: 15px; }
-    .hgrid { grid-template-columns: repeat(4, 1fr); gap: 16px; } .htile { aspect-ratio: auto; height: max(230px, (100vh - 270px) / 2); } .hcap b { font-size: 24px; } .hcap small, .hcap .stars { font-size: 14px; }
+    /* eight tall banners side by side; the one under the pointer opens */
+    .hgrid { display: flex; gap: 10px; height: max(340px, 100vh - 262px); } .htile { flex: 1 1 0; min-width: 0; aspect-ratio: auto; height: 100%; } .htile .tag { top: 38px; left: 8px; right: auto; } .htile .hup { top: 8px; right: 8px; bottom: auto; } .hcap b { font-size: 24px; } .hcap small, .hcap .stars { font-size: 14px; }
 
     .mtop .seg { max-width: 640px; } .mapv #map { height: 100%; min-height: 720px; } .mdock > div { max-width: 900px; margin: 0 auto; gap: 12px; background: none; } .mode b { font-size: 15px; } .mode small { font-size: 13px; }
     .node.pic .n { font-size: 14px; } .node.pic.cur .n { font-size: 16px; } .node img.mi { width: 76px; height: 76px; } .node.pic.cur img.mi { width: 96px; height: 96px; margin: -28px; } .mhero { width: 80px; }
@@ -550,9 +552,10 @@
     .stap { font-size: 20px; } .ncard { max-width: 400px; }
     ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { border-radius: 5px; background: #435082; border: 2px solid var(--bg); } ::-webkit-scrollbar-track { background: transparent; }
   }
+  @media (min-width: 1000px) and (max-width: 1240px) and (min-height: 560px) { .htile .hcap b { font-size: 18px; } }
   @media (min-width: 1000px) and (min-height: 560px) and (hover: hover) {
     .b:hover:not(:disabled), .seg button:hover:not(:disabled), .slot:hover, .arow:hover { filter: brightness(1.14); } #tabs button:hover { color: var(--t1); } #tabs button:hover .ic { opacity: 1; filter: none; }
-    .htile, .mode, .hb { transition: border-color .15s, transform .12s; } .htile:hover, .mode:hover, .hb:hover, .ppick button:hover { border-color: var(--champ); } .node.pic:hover .n { border-color: var(--champ); color: #fff6ea; }
+    .mode, .hb { transition: border-color .15s, transform .12s; } .htile { transition: border-color .15s, transform .12s, flex-grow .3s cubic-bezier(.23, 1, .32, 1); } .htile:hover, .htile:focus-visible { flex-grow: 1.9; } .htile:hover, .mode:hover, .hb:hover, .ppick button:hover { border-color: var(--champ); } .node.pic:hover .n { border-color: var(--champ); color: #fff6ea; }
   }
 
 /* the full-screen ink scene of an ultimate (js/ink.js) */
