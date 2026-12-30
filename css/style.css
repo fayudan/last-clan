@@ -377,6 +377,7 @@
   #bheroes { gap: 8px; padding: 24px 12px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #182046d9 60%); }
   .hb { flex: 1; width: auto; max-width: 132px; height: 112px; padding: 0 8px 8px; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); background: linear-gradient(color-mix(in srgb, var(--c) 32%, #232d5c), #232d5c 80%); backdrop-filter: none; -webkit-backdrop-filter: none; transition: transform .15s, border-color .15s; }
   .hb img { position: absolute; inset: 0; width: 100%; height: 84px; margin: 0; border-radius: 11px 11px 0 0; object-fit: cover; object-position: 50% 20%; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+  .hb[data-ult="goro"] img { object-position: 50% 85%; }   /* his head sits lower in the picture */
   .hb .nm { position: relative; display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; text-shadow: 0 1px 3px #000; } .hb .nm span { font-size: 12px; font-weight: 500; }
   .hb .bar { position: relative; height: 7px; margin-top: 4px; } .hb .bar.ki { height: 5px; margin-top: 3px; } .hb .fill { box-shadow: none; } .hb .hp .fill { background: #5fd36e; }
   .hb.cur { border-color: #fff; } .hb.ready { border: 2px solid var(--champ); background: linear-gradient(#6a5320, #232d5c 80%); } .hb.ready .ki .fill { background: var(--champ); }
