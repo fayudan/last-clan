@@ -257,7 +257,7 @@
   /* art/card-*.webp (araclar/banner.py): the face is always in the middle, 27% from the top, so any crop keeps it */
   .htile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
   .htile::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, #0c1129d9 80%); }
-  .htile.lock > img { filter: brightness(.34) saturate(.25); } .hpage.lock .hstage > img { filter: brightness(.22) saturate(.4); }
+  .htile.lock > img, .hpage.lock .hstage > img { filter: brightness(.34) saturate(.25); }
   .htile > span { position: absolute; z-index: 1; }
   .htile .hlv { top: 8px; left: 8px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: rgba(24, 32, 70, .72); }
   .htile .tag { top: 8px; right: 8px; margin: 0; padding: 3px 8px; background: rgba(24, 32, 70, .72); } .htile .tag.team { background: var(--crim); }
@@ -266,8 +266,8 @@
   #sheetBox:has(.hpage, .sm) { height: 100%; max-height: none; padding: 0; border: 0; border-radius: 0; }
   #sheetBox:has(.hpage, .sm) > .x { position: absolute; z-index: 3; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #182046a8; color: var(--t1); }
   .hpage { min-height: 100%; display: flex; flex-direction: column; }
-  .hstage { position: relative; flex: 1; min-height: 300px; overflow: hidden; background: linear-gradient(color-mix(in srgb, var(--c) 22%, #18204666), #18204699 60%, #182046), url(../art/bg-arena.jpg) center 60% / cover; }
-  .hstage > img { position: absolute; left: 50%; top: calc(24px + env(safe-area-inset-top)); height: calc(100% - 40px - env(safe-area-inset-top)); max-width: none; transform: translateX(-50%); filter: drop-shadow(0 12px 16px #000a); }
+  .hstage { position: relative; flex: 1; min-height: 300px; overflow: hidden; background: color-mix(in srgb, var(--c) 18%, #10152f); }
+  .hstage > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 16%; }
   .hstage::after { content: ""; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, var(--bg)); }
   .hname { position: absolute; z-index: 1; left: 16px; bottom: 8px; text-shadow: 0 1px 4px #000; } .hname .name { font-size: 32px; line-height: 1.15; font-weight: 800; } .hname .el { margin: 0 4px 0 0; text-shadow: none; } .hname .desc { color: var(--t1); } .hname .stars { font-size: 16px; }
   .hstage .info { position: absolute; z-index: 1; right: 16px; bottom: 12px; float: none; width: 40px; height: 40px; background: #182046a8; }
@@ -651,7 +651,7 @@ body:not(:has(#sheet:not([hidden]), #battle:not([hidden]))):has(#view.mapv) #toa
 .bact { display: flex; flex-direction: column; gap: 8px; flex: none; }
 
 /* level and star up on the hero page */
-.hstage > .hlit { filter: brightness(0) invert(1); opacity: .9; pointer-events: none; -webkit-mask: linear-gradient(#0000, #000 45%, #000 55%, #0000) 0 200% / 100% 50% no-repeat; mask: linear-gradient(#0000, #000 45%, #000 55%, #0000) 0 200% / 100% 50% no-repeat; } .hstage > .hlit.gold { filter: brightness(0) invert(1) sepia(.45) saturate(1.5); }
+.hstage > .hlit { filter: brightness(1.9); opacity: .9; pointer-events: none; -webkit-mask: linear-gradient(#0000, #000 45%, #000 55%, #0000) 0 200% / 100% 50% no-repeat; mask: linear-gradient(#0000, #000 45%, #000 55%, #0000) 0 200% / 100% 50% no-repeat; } .hstage > .hlit.gold { filter: brightness(1.9) sepia(.6) saturate(1.6); }
 @media (prefers-reduced-motion: reduce) { .hstage > .hlit { -webkit-mask: none; mask: none; } }
 .hmote { position: absolute; bottom: 12%; width: 3px; height: 26px; border-radius: 2px; background: linear-gradient(#fff, #7fdcff00); opacity: 0; pointer-events: none; } .hmote.gold { background: linear-gradient(#fff3c0, #ffb52000); }
 .hstats > div { position: relative; } .hplus { position: absolute; left: 0; right: 0; top: -24px; font-style: normal; font-weight: 700; font-size: 15px; color: #8dffa8; text-shadow: 0 1px 3px #000; pointer-events: none; } .hname .stars > * { display: inline-block; }

@@ -43,7 +43,7 @@ function heroTile(id) {
 }
 function heroPage(id) {
   const d = HEROES[id], own = S.heroes[id];
-  const stage = `<div class="hstage"><img src="art/${id}-big.webp" alt=""><div class="hname"><div class="name">${d.name}</div><div class="desc">${elTag(id)} ${d.role}</div>${own ? `<div class="stars">${starTxt(own.stars).replace(/./g, "<span>$&</span>")}</div>` : ""}</div>
+  const stage = `<div class="hstage"><img src="art/card-${id}${isPC() ? "-4k" : ""}.webp" alt=""><div class="hname"><div class="name">${d.name}</div><div class="desc">${elTag(id)} ${d.role}</div>${own ? `<div class="stars">${starTxt(own.stars).replace(/./g, "<span>$&</span>")}</div>` : ""}</div>
     <button class="info" data-act="hinfo" data-arg="${id}" aria-label="About ${d.name}">i</button></div>`;
   if (!own) return `<div class="hpage lock" data-id="${id}" style="--c:${elCol(id)}">${stage}<div class="hpanel"><div class="name">🔒 Not in your clan yet</div><div class="desc">${unlockTxt(d)}</div></div></div>`;
   const st = heroStats(id), cost = heroLvCost(id), inTeam = S.team.includes(id), capped = own.lv >= heroCap();
